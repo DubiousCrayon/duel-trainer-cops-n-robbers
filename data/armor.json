@@ -1,0 +1,20 @@
+{
+  "_notes": [
+    "Armor is a second health bar: hits drain armor first, overflow goes to health.",
+    "Gas ignores armor. Healing items only restore health; steel plates only restore armor.",
+    "UNVERIFIED: headshots_bypass_armor and plates_require_unbroken_vest are guesses - check in video."
+  ],
+  "max_health": 100,
+  "segment_size": 25,
+  "headshot_multiplier": 1.5,
+  "headshots_bypass_armor": false,
+  "plates_require_unbroken_vest": true,
+  "vests": {
+    "none":    {"name": "No vest", "protection": 0,   "damage_taken_mult": 1.0},
+    "light":   {"name": "Light",   "protection": 25,  "damage_taken_mult": 1.0},
+    "medium":  {"name": "Medium",  "protection": 50,  "damage_taken_mult": 1.0},
+    "assault": {"name": "Assault", "protection": 75,  "damage_taken_mult": 1.0},
+    "heavy":   {"name": "Heavy",   "protection": 100, "damage_taken_mult": 1.0},
+    "bastion": {"name": "Bastion", "protection": 125, "damage_taken_mult": 0.75}
+  }
+}

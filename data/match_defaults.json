@@ -1,0 +1,44 @@
+{
+  "_notes": [
+    "Default match settings. The host can change all of these in the lobby before starting.",
+    "'schema' drives the lobby settings UI and the allowed ranges."
+  ],
+  "settings": {
+    "mode": "rounds",
+    "rounds_to_win": 3,
+    "kills_to_win": 10,
+    "round_time_limit_s": 180,
+    "match_time_limit_s": 900,
+    "pre_round_countdown_s": 5,
+    "round_end_delay_s": 4,
+    "respawn_delay_s": 3,
+    "start_with_full_armor": true,
+    "spare_magazines": 4,
+    "infinite_ammo": false,
+    "loadout_change_between_rounds": true,
+    "start_in_vehicle": true,
+    "suicide_point_to_opponent": true,
+    "max_heal_items": 8,
+    "max_plates": 8,
+    "max_grenades": 3
+  },
+  "schema": [
+    {"key": "mode", "label": "Mode", "type": "enum", "options": ["rounds", "kills"], "option_labels": ["Rounds (one life each)", "Kills (respawns)"]},
+    {"key": "rounds_to_win", "label": "Rounds to win (Rounds mode)", "type": "int", "min": 1, "max": 15},
+    {"key": "kills_to_win", "label": "Kills to win (Kills mode)", "type": "int", "min": 1, "max": 100},
+    {"key": "round_time_limit_s", "label": "Round time limit, s (0 = none)", "type": "int", "min": 0, "max": 1800, "step": 15},
+    {"key": "match_time_limit_s", "label": "Match time limit, s (Kills mode, 0 = none)", "type": "int", "min": 0, "max": 7200, "step": 30},
+    {"key": "pre_round_countdown_s", "label": "Countdown before fight, s", "type": "int", "min": 0, "max": 30},
+    {"key": "round_end_delay_s", "label": "Pause between rounds, s", "type": "int", "min": 1, "max": 30},
+    {"key": "respawn_delay_s", "label": "Respawn delay, s (Kills mode)", "type": "int", "min": 0, "max": 30},
+    {"key": "start_with_full_armor", "label": "Start with full armor", "type": "bool"},
+    {"key": "spare_magazines", "label": "Spare magazines", "type": "int", "min": 0, "max": 20},
+    {"key": "infinite_ammo", "label": "Infinite spare ammo", "type": "bool"},
+    {"key": "loadout_change_between_rounds", "label": "Change loadout between rounds", "type": "bool"},
+    {"key": "start_in_vehicle", "label": "Spawn in your car", "type": "bool"},
+    {"key": "suicide_point_to_opponent", "label": "Self-kills score for opponent", "type": "bool"},
+    {"key": "max_heal_items", "label": "Max healing items each", "type": "int", "min": 0, "max": 30},
+    {"key": "max_plates", "label": "Max steel plates each", "type": "int", "min": 0, "max": 30},
+    {"key": "max_grenades", "label": "Max grenades each", "type": "int", "min": 0, "max": 10}
+  ]
+}

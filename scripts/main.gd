@@ -1,0 +1,118 @@
+extends Node
+## Root scene: swaps between menu, settings, lobby and arena based on network
+## and match state. Also handles dev command-line options (see README).
+
+const MainMenu := preload("res://scripts/ui/main_menu.gd")
+const SettingsMenu := preload("res://scripts/ui/settings_menu.gd")
+const Lobby := preload("res://scripts/ui/lobby.gd")
+const Arena := preload("res://scripts/game/arena_placeholder.gd")
+
+var _current: Node
+var _current_kind := ""
+var _dev := {}
+
+
+func _ready() -> void:
+	Net.session_started.connect(func(): _go("lobby"))
+	Net.session_ended.connect(func(reason): _go("menu", reason))
+	MatchManager.state_changed.connect(_on_match_state)
+	_go("menu")
+	_parse_dev_args()
+
+
+func _go(kind: String, message := "") -> void:
+	if _current:
+		_current.queue_free()
+	_current_kind = kind
+	match kind:
+		"menu":
+			var m := MainMenu.new()
+			m.status_message = message
+			m.open_settings.connect(func(): _go("settings"))
+			_current = m
+		"settings":
+			var s := SettingsMenu.new()
+			s.closed.connect(func(): _go("menu"))
+			_current = s
+		"lobby":
+			_current = Lobby.new()
+		"arena":
+			_current = Arena.new()
+	add_child(_current)
+
+
+func _on_match_state(s: int) -> void:
+	if not Net.is_online():
+		return
+	if s == MatchManager.State.LOBBY:
+		if _current_kind != "lobby":
+			_go("lobby")
+	elif _current_kind != "arena":
+		_go("arena")
+
+
+# ---------------------------------------------------------------- dev / automated testing
+# Usage:  godot --path . -- --host --name=A --auto-ready --auto-start
+#         godot --path . -- --join=127.0.0.1 --name=B --auto-ready
+# Extra:  --port=N  --set=key:value,key:value (host match settings)
+#         --die-every=SECONDS (report own death that long into each fight)
+#         --quit-on-match-end
+
+func _parse_dev_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		_dev[kv[0]] = kv[1] if kv.size() > 1 else "true"
+	if _dev.is_empty():
+		return
+	var port := int(_dev.get("port", Net.DEFAULT_PORT))
+	var name := str(_dev.get("name", Settings.player_name))
+	if _dev.has("host"):
+		Net.host(port, name)
+		if _dev.has("set"):
+			for pair in str(_dev.set).split(","):
+				var p := pair.split(":")
+				if p.size() == 2:
+					MatchManager.set_setting(p[0], p[1] if not p[1].is_valid_float() else float(p[1]))
+	elif _dev.has("join"):
+		Net.join(str(_dev.join), port, name)
+	if _dev.has("auto-ready"):
+		Net.session_started.connect(func(): Net.set_ready.call_deferred(true))
+		Net.players_changed.connect(_dev_ready_again)
+		if Net.is_host():
+			Net.set_ready(true)
+	if _dev.has("auto-start"):
+		Net.players_changed.connect(_dev_try_start)
+	if _dev.has("die-every"):
+		MatchManager.state_changed.connect(_dev_die_later)
+	if _dev.has("quit-on-match-end"):
+		MatchManager.state_changed.connect(func(s):
+			if s == MatchManager.State.MATCH_END:
+				print("DEV: match over, scores %s" % JSON.stringify(MatchManager.scores))
+				get_tree().create_timer(1.0).timeout.connect(func(): get_tree().quit()))
+	Net.session_ended.connect(func(reason): print("DEV: session ended: %s" % reason))
+	if _dev.has("screenshot"):
+		get_tree().create_timer(float(_dev.get("screenshot-delay", 3.0))).timeout.connect(func():
+			get_viewport().get_texture().get_image().save_png(str(_dev.screenshot))
+			get_tree().quit())
+
+
+func _dev_ready_again() -> void:
+	if MatchManager.state == MatchManager.State.LOBBY and Net.players.has(Net.my_id()) and not Net.players[Net.my_id()].ready:
+		Net.set_ready(true)
+
+
+func _dev_try_start() -> void:
+	if Net.players.size() >= 2 and MatchManager.can_start():
+		MatchManager.start_match.call_deferred()
+
+
+func _dev_die_later(s: int) -> void:
+	if s != MatchManager.State.ACTIVE:
+		return
+	var r := MatchManager.round_number
+	while true:
+		await get_tree().create_timer(float(_dev["die-every"])).timeout
+		if not MatchManager.is_fighting() or MatchManager.round_number != r:
+			return
+		print("DEV: reporting my death in round %d" % r)
+		MatchManager.report_my_death(Net.opponent_id())

@@ -1,0 +1,49 @@
+# Duel Trainer
+
+A private 1v1 vehicle-combat practice arena: same cars, same kit, a tiny city
+block with a gas station in the middle, and fights to sharpen car positioning
+and third-person gunfights. It's an original game, built only for two players' practice.
+
+**Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
+The arena, character, cars and guns get built next, after the gameplay video review
+(see [docs/VIDEO_CHECKLIST.md](docs/VIDEO_CHECKLIST.md)).
+
+## Running it
+1. Install **Godot 4.8** (standard version, not .NET): https://godotengine.org/download
+2. In Godot's Project Manager, click **Import** and pick this folder's `project.godot`.
+3. Press **F5** (Run).
+
+## Playing together online
+Both of you install **Tailscale** (free, https://tailscale.com/download) and sign in.
+Then add your brother to your tailnet, or share your machine with him. This gives each PC a private
+`100.x.y.z` address that works across the internet with no router setup.
+
+- **Host:** click *Host a duel*.
+- **Joiner:** type the host's Tailscale IP (Tailscale app → your PC's address) and click *Join*.
+- Both pick loadouts and click *Ready*. The host sets the match rules and clicks *Start match*.
+
+Both of you play by the **host's** numbers. The lobby shows a "Data" code to confirm it.
+
+## Tuning numbers
+Every gameplay number lives in `data/*.json`: guns, armor, healing, cars, grenades,
+movement, camera, and match defaults. Values that are placeholder guesses are listed
+in each file's `_notes` / `unverified` section.
+
+- **From the Godot editor:** edit the JSON files directly.
+- **From an exported game:** look in the `tuning/defaults/` folder next to the .exe.
+  Copy a file up into `tuning/`, then keep and change only the values you want.
+
+## Tests
+```bash
+godot --headless --path . -s tests/run_tests.gd
+```
+
+Dev command-line flags, for testing a full match without clicking through menus:
+```bash
+godot --path . -- --host --name=A --auto-ready --auto-start --set=rounds_to_win:2
+```
+```bash
+godot --path . -- --join=127.0.0.1 --name=B --auto-ready --die-every=2
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's put together.

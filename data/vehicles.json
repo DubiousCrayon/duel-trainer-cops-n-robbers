@@ -1,0 +1,16 @@
+{
+  "_notes": [
+    "Ratings (0-100) are the in-game stat bars. tuning.json 'vehicle_rating_map' turns them into real physics values.",
+    "Cars have no health, can't be destroyed, can be pushed by other cars. You can't shoot from inside.",
+    "trunk_rows / cargo_slots are kept for reference only - not used in duels."
+  ],
+  "vehicles": {
+    "fukurou_tensa":     {"name": "Fukurou Tensa",     "top_speed": 30, "acceleration": 40, "handling": 30, "trunk_rows": 2, "cargo_slots": 1},
+    "longhorn_van":      {"name": "Longhorn Van",      "top_speed": 30, "acceleration": 20, "handling": 30, "trunk_rows": 8, "cargo_slots": 6},
+    "longhorn_titan":    {"name": "Longhorn Titan",    "top_speed": 55, "acceleration": 45, "handling": 60, "trunk_rows": 6, "cargo_slots": 6},
+    "royal_e":           {"name": "Royal E",           "top_speed": 62, "acceleration": 70, "handling": 50, "trunk_rows": 3, "cargo_slots": 2},
+    "royal_j":           {"name": "Royal J",           "top_speed": 65, "acceleration": 85, "handling": 60, "trunk_rows": 6, "cargo_slots": 4},
+    "longhorn_wild":     {"name": "Longhorn Wild",     "top_speed": 75, "acceleration": 90, "handling": 20, "trunk_rows": 3, "cargo_slots": 1},
+    "buletti_soltempra": {"name": "Buletti Soltempra", "top_speed": 90, "acceleration": 95, "handling": 40, "trunk_rows": 2, "cargo_slots": 0}
+  }
+}

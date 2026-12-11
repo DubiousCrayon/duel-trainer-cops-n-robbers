@@ -1,0 +1,236 @@
+extends Node
+## Two-player networking. One player hosts (acts as the server), the other joins
+## by IP address (use your Tailscale IP to avoid router setup).
+##
+## The host is the authority for match state, loadouts and data tables. When the
+## other player joins, the host sends its data tables and match settings so both
+## games run with identical numbers.
+
+signal session_started              # we are now hosting, or the host accepted us
+signal session_ended(reason: String)
+signal players_changed
+
+const DEFAULT_PORT := 24565
+const PROTOCOL_VERSION := 1
+
+## peer_id -> {"name": String, "ready": bool, "loadout": Dictionary}
+var players: Dictionary = {}
+var _pending_name := ""
+
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+func is_online() -> bool:
+	var p := multiplayer.multiplayer_peer
+	return p != null and not (p is OfflineMultiplayerPeer) \
+		and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+func is_host() -> bool:
+	return is_online() and multiplayer.is_server()
+
+
+func my_id() -> int:
+	return multiplayer.get_unique_id()
+
+
+func opponent_id() -> int:
+	for id in players:
+		if id != my_id():
+			return id
+	return 0
+
+
+func player_name(id: int) -> String:
+	return str(players.get(id, {}).get("name", "?"))
+
+
+# ---------------------------------------------------------------- session
+
+func host(port: int, name: String) -> Error:
+	_close_peer()
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(port, 1)   # 1 client max: it's a duel
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	Data.restore_local()
+	MatchManager.reset_to_lobby_local()
+	players = {1: _new_player(name)}
+	players[1].loadout = Loadout.default_loadout(Data)
+	players_changed.emit()
+	session_started.emit()
+	print("Net: hosting on port %d" % port)
+	return OK
+
+
+func join(address: String, port: int, name: String) -> Error:
+	_close_peer()
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(address, port)
+	if err != OK:
+		return err
+	multiplayer.multiplayer_peer = peer
+	_pending_name = name
+	print("Net: connecting to %s:%d" % [address, port])
+	return OK
+
+
+func leave(reason := "You left the session") -> void:
+	var was_connected := multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+	_close_peer()
+	players.clear()
+	Data.restore_local()
+	MatchManager.reset_to_lobby_local()
+	players_changed.emit()
+	if was_connected:
+		session_ended.emit(reason)
+
+
+func _close_peer() -> void:
+	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+
+
+static func _new_player(name: String) -> Dictionary:
+	return {"name": name.strip_edges().substr(0, 20) if name.strip_edges() != "" else "Player",
+		"ready": false, "loadout": {}}
+
+
+# ---------------------------------------------------------------- lobby actions
+
+func set_ready(value: bool) -> void:
+	if is_host():
+		_apply_ready(1, value)
+	elif is_online():
+		_req_ready.rpc_id(1, value)
+
+
+func set_loadout(l: Dictionary) -> void:
+	if is_host():
+		_apply_loadout(1, l)
+	elif is_online():
+		_req_loadout.rpc_id(1, l)
+
+
+func all_ready() -> bool:
+	if players.is_empty():
+		return false
+	for id in players:
+		if not players[id].ready:
+			return false
+	return true
+
+
+func clear_ready() -> void:
+	if not is_host():
+		return
+	for id in players:
+		players[id].ready = false
+	_broadcast_players()
+
+
+# ---------------------------------------------------------------- multiplayer callbacks
+
+func _on_peer_connected(id: int) -> void:
+	if multiplayer.is_server():
+		print("Net: peer %d connected, waiting for hello" % id)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if players.erase(id):
+		print("Net: %d left" % id)
+		_broadcast_players()
+		MatchManager.on_player_left(id)
+
+
+func _on_connected_to_server() -> void:
+	_hello.rpc_id(1, _pending_name, PROTOCOL_VERSION, str(ProjectSettings.get_setting("application/config/version")))
+
+
+func _on_connection_failed() -> void:
+	leave("Could not connect. Check the address, that the host is hosting, and Tailscale is on.")
+
+
+func _on_server_disconnected() -> void:
+	leave("The host closed the session.")
+
+
+# ---------------------------------------------------------------- RPCs
+
+@rpc("any_peer", "reliable")
+func _hello(name: String, protocol: int, game_version: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var my_version := str(ProjectSettings.get_setting("application/config/version"))
+	if protocol != PROTOCOL_VERSION or game_version != my_version:
+		_rejected.rpc_id(id, "Version mismatch: host has %s, you have %s. Update both copies." % [my_version, game_version])
+		get_tree().create_timer(0.5).timeout.connect(func(): multiplayer.multiplayer_peer.disconnect_peer(id))
+		return
+	if MatchManager.state != MatchManager.State.LOBBY:
+		_rejected.rpc_id(id, "A match is in progress.")
+		get_tree().create_timer(0.5).timeout.connect(func(): multiplayer.multiplayer_peer.disconnect_peer(id))
+		return
+	players[id] = _new_player(name)
+	players[id].loadout = Loadout.sanitize(Loadout.default_loadout(Data), Data, MatchManager.settings)
+	_welcome.rpc_id(id, Data.tables, MatchManager.settings)
+	_broadcast_players()
+	print("Net: %s joined as peer %d" % [players[id].name, id])
+
+
+@rpc("authority", "reliable")
+func _welcome(host_tables: Dictionary, match_settings: Dictionary) -> void:
+	Data.apply_host_tables(host_tables)
+	MatchManager.apply_settings_from_host(match_settings)
+	print("Net: joined. Data fingerprint %s" % Data.fingerprint())
+	session_started.emit()
+
+
+@rpc("authority", "reliable")
+func _rejected(reason: String) -> void:
+	leave(reason)
+
+
+@rpc("any_peer", "reliable")
+func _req_ready(value: bool) -> void:
+	if multiplayer.is_server():
+		_apply_ready(multiplayer.get_remote_sender_id(), value)
+
+
+@rpc("any_peer", "reliable")
+func _req_loadout(l: Dictionary) -> void:
+	if multiplayer.is_server():
+		_apply_loadout(multiplayer.get_remote_sender_id(), l)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_players(p: Dictionary) -> void:
+	players = p
+	players_changed.emit()
+
+
+func _apply_ready(id: int, value: bool) -> void:
+	if players.has(id):
+		players[id].ready = value
+		_broadcast_players()
+
+
+func _apply_loadout(id: int, l: Dictionary) -> void:
+	if players.has(id):
+		players[id].loadout = Loadout.sanitize(l, Data, MatchManager.settings)
+		_broadcast_players()
+
+
+func _broadcast_players() -> void:
+	if multiplayer.is_server() and is_online():
+		_sync_players.rpc(players)

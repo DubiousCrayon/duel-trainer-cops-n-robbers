@@ -1,0 +1,10 @@
+{
+  "_notes": [
+    "No official numbers are published for grenades. Everything here is a placeholder to tune from video."
+  ],
+  "grenades": {
+    "smoke": {"name": "Smoke Grenade", "fuse_s": 1.5, "radius_m": 7.0, "duration_s": 20.0, "damage_per_s": 0, "ignores_armor": false},
+    "gas":   {"name": "Gas Grenade",   "fuse_s": 1.5, "radius_m": 5.0, "duration_s": 8.0,  "damage_per_s": 10, "ignores_armor": true}
+  },
+  "throw": {"speed_m_s": 18.0, "upward_angle_deg": 12.0, "cook_allowed": false}
+}

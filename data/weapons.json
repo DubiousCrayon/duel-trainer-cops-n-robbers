@@ -1,0 +1,112 @@
+{
+  "_notes": [
+    "Weapon numbers from MetaForge's table (mid-Nov 2026). Damage and RPM are the same at every Mk.",
+    "Mk1 -> Mk2: same mag and full-damage range, but damage drops off later (see tuning.json ballistics.mk2_falloff_stretch).",
+    "Mk3: bigger mag and a few extra metres of full damage.",
+    "Anything under 'classes' is a default for every gun of that class; a gun can override any of it.",
+    "UNVERIFIED (placeholders until we review gameplay video): bullet_speed, falloff_steps, falloff_beyond, recoil, reload/aim/draw times except where a gun lists its own, bloom values."
+  ],
+  "classes": {
+    "rifle": {
+      "slot": "primary",
+      "bullet_speed": 800,
+      "first_person_ads": true,
+      "falloff_steps": [{"extra_m": 25, "mult": 0.75}, {"extra_m": 55, "mult": 0.5}],
+      "falloff_beyond": 0.35,
+      "spread": {"aim": [0.1, 0.15], "stand": [2, 5], "crouch": [1.5, 5], "move": [2.5, 5], "jump": [6.5, 8]},
+      "bloom_per_shot": 0.2,
+      "bloom_recovery_per_s": 1.5,
+      "recoil": {"vertical_deg": 0.9, "horizontal_deg": 0.35, "recovery_per_s": 6.0},
+      "reload_time": 2.5,
+      "fast_reload_time": 2.2,
+      "aim_time": 0.3,
+      "draw_time": 0.35
+    },
+    "lmg": {
+      "slot": "primary",
+      "bullet_speed": 780,
+      "first_person_ads": false,
+      "falloff_steps": [{"extra_m": 25, "mult": 0.75}, {"extra_m": 55, "mult": 0.5}],
+      "falloff_beyond": 0.35,
+      "spread": {"aim": [0.15, 0.3], "stand": [2.5, 6], "crouch": [2, 6], "move": [3, 6], "jump": [7, 9]},
+      "bloom_per_shot": 0.15,
+      "bloom_recovery_per_s": 1.2,
+      "recoil": {"vertical_deg": 1.0, "horizontal_deg": 0.45, "recovery_per_s": 5.0},
+      "reload_time": 5.0,
+      "fast_reload_time": 4.6,
+      "aim_time": 0.4,
+      "draw_time": 0.5
+    },
+    "smg": {
+      "slot": "primary",
+      "bullet_speed": 400,
+      "first_person_ads": true,
+      "falloff_steps": [{"extra_m": 15, "mult": 0.75}, {"extra_m": 35, "mult": 0.5}],
+      "falloff_beyond": 0.3,
+      "spread": {"aim": [0.1, 0.15], "stand": [2, 5], "crouch": [1.5, 5], "move": [2.5, 5], "jump": [6.5, 8]},
+      "bloom_per_shot": 0.12,
+      "bloom_recovery_per_s": 2.0,
+      "recoil": {"vertical_deg": 0.5, "horizontal_deg": 0.25, "recovery_per_s": 8.0},
+      "reload_time": 2.3,
+      "fast_reload_time": 2.0,
+      "aim_time": 0.25,
+      "draw_time": 0.35
+    },
+    "shotgun": {
+      "slot": "primary",
+      "bullet_speed": 400,
+      "first_person_ads": false,
+      "pellets": 8,
+      "pellet_spread_deg": 3.5,
+      "falloff_steps": [{"extra_m": 5, "mult": 0.6}, {"extra_m": 15, "mult": 0.3}],
+      "falloff_beyond": 0.12,
+      "spread": {"aim": [0.5, 0.8], "stand": [2, 4], "crouch": [1.5, 4], "move": [2.5, 4], "jump": [5, 7]},
+      "bloom_per_shot": 0.3,
+      "bloom_recovery_per_s": 1.5,
+      "recoil": {"vertical_deg": 3.0, "horizontal_deg": 0.6, "recovery_per_s": 5.0},
+      "reload_time": 3.0,
+      "fast_reload_time": 2.6,
+      "aim_time": 0.3,
+      "draw_time": 0.4
+    },
+    "pistol": {
+      "slot": "secondary",
+      "bullet_speed": 350,
+      "first_person_ads": false,
+      "falloff_steps": [{"extra_m": 15, "mult": 0.75}, {"extra_m": 35, "mult": 0.5}],
+      "falloff_beyond": 0.3,
+      "spread": {"aim": [0.1, 0.2], "stand": [1.8, 4.5], "crouch": [1.4, 4.5], "move": [2.2, 4.5], "jump": [6, 7.5]},
+      "bloom_per_shot": 0.25,
+      "bloom_recovery_per_s": 2.0,
+      "recoil": {"vertical_deg": 1.6, "horizontal_deg": 0.3, "recovery_per_s": 7.0},
+      "reload_time": 1.8,
+      "fast_reload_time": 1.5,
+      "aim_time": 0.2,
+      "draw_time": 0.25
+    }
+  },
+  "weapons": {
+    "drm14":      {"name": "DRM-14",     "class": "rifle",   "fire_mode": "semi", "damage": 34, "rpm": 240,  "tiers": {"1": {"mag": 10, "full_range": 95}, "2": {"mag": 10, "full_range": 95}, "3": {"mag": 20, "full_range": 100}}},
+    "kl545":      {"name": "KL-545",     "class": "rifle",   "fire_mode": "auto", "damage": 15, "rpm": 600,  "tiers": {"1": {"mag": 30, "full_range": 45}, "2": {"mag": 30, "full_range": 45}, "3": {"mag": 45, "full_range": 50}}},
+    "rc556":      {"name": "RC 5.56",    "class": "rifle",   "fire_mode": "auto", "damage": 16, "rpm": 667,  "tiers": {"1": {"mag": 30, "full_range": 55}, "2": {"mag": 30, "full_range": 55}, "3": {"mag": 50, "full_range": 60}}},
+    "sr_reaper":  {"name": "SR Reaper",  "class": "rifle",   "fire_mode": "auto", "damage": 17, "rpm": 750,  "tiers": {"1": {"mag": 20, "full_range": 65}, "2": {"mag": 20, "full_range": 65}, "3": {"mag": 40, "full_range": 70}}},
+    "star_h":     {"name": "STAR-H",     "class": "rifle",   "fire_mode": "auto", "damage": 21, "rpm": 500,  "tiers": {"1": {"mag": 20, "full_range": 50}, "2": {"mag": 20, "full_range": 50}, "3": {"mag": 40, "full_range": 55}}},
+    "lm249":      {"name": "LM 249",     "class": "lmg",     "fire_mode": "auto", "damage": 18, "rpm": 706,  "tiers": {"2": {"mag": 200, "full_range": 75}}},
+    "ap_scalar":  {"name": "AP Scalar",  "class": "smg",     "fire_mode": "auto", "damage": 14, "rpm": 1000, "tiers": {"1": {"mag": 25, "full_range": 30}, "2": {"mag": 25, "full_range": 30}, "3": {"mag": 45, "full_range": 34}}},
+    "cb45":       {"name": "CB45",       "class": "smg",     "fire_mode": "auto", "damage": 14, "rpm": 545,  "tiers": {"1": {"mag": 25, "full_range": 34}, "2": {"mag": 25, "full_range": 34}, "3": {"mag": 40, "full_range": 40}}},
+    "jp7":        {"name": "JP-7",       "class": "smg",     "fire_mode": "auto", "damage": 15, "rpm": 750,  "tiers": {"1": {"mag": 25, "full_range": 27}, "2": {"mag": 25, "full_range": 27}, "3": {"mag": 40, "full_range": 31}}},
+    "mc10":       {"name": "MC-10",      "class": "smg",     "fire_mode": "auto", "damage": 12, "rpm": 667,  "tiers": {"1": {"mag": 20, "full_range": 25}, "2": {"mag": 20, "full_range": 25}, "3": {"mag": 40, "full_range": 29}}},
+    "pdw90":      {"name": "PDW90",      "class": "smg",     "fire_mode": "auto", "damage": 13, "rpm": 857,  "tiers": {"1": {"mag": 50, "full_range": 31}, "2": {"mag": 50, "full_range": 31}, "3": {"mag": 50, "full_range": 35}}},
+    "harris500":  {"name": "Harris 500", "class": "shotgun", "fire_mode": "semi", "damage": 9,  "rpm": 120,  "tiers": {"1": {"mag": 5, "full_range": 7}, "2": {"mag": 5, "full_range": 7}, "3": {"mag": 7, "full_range": 9}}},
+    "ordr12":     {"name": "ORDR-12",    "class": "shotgun", "fire_mode": "semi", "damage": 9,  "rpm": 171,  "tiers": {"1": {"mag": 6, "full_range": 7}, "2": {"mag": 6, "full_range": 7}, "3": {"mag": 8, "full_range": 9}}},
+    "tag12k":     {"name": "TAG-12K",    "class": "shotgun", "fire_mode": "semi", "damage": 9,  "rpm": 240,  "tiers": {"1": {"mag": 5, "full_range": 8}, "2": {"mag": 5, "full_range": 8}, "3": {"mag": 8, "full_range": 10}}},
+    "dp9":        {"name": "DP-9",       "class": "pistol",  "fire_mode": "semi", "damage": 18, "rpm": 333,  "tiers": {"1": {"mag": 14, "full_range": 20}}},
+    "lbr44":      {"name": "LBR-44",     "class": "pistol",  "fire_mode": "semi", "damage": 34, "rpm": 200,  "tiers": {"1": {"mag": 6, "full_range": 35}}},
+    "vulture50":  {"name": "Vulture 50", "class": "pistol",  "fire_mode": "semi", "damage": 36, "rpm": 240,  "tiers": {"1": {"mag": 7, "full_range": 40}}}
+  },
+  "per_weapon_notes": {
+    "drm14": "Known: Mk1 reload 2.5 s (2.2 fast), aim 0.3 s, draw 0.35 s; spread profile measured.",
+    "ap_scalar": "Known: Mk1 reload 2.3 s (2.0 fast), aim 0.25 s, draw 0.35 s.",
+    "lm249": "Known: reload 5 s (4.6 fast). Mk2 only."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "_notes": [
+    "kind: heal = instant heal when the use finishes; hot = heal over time after use; plate = restores armor segments.",
+    "Cooldown starts when the use finishes and is per item type.",
+    "All of these can be used inside a car with the same timings.",
+    "UNVERIFIED: whether jumping cancels painkillers/injectors, plate cooldowns, and whether healing slows you."
+  ],
+  "items": {
+    "afak":               {"name": "AFAK",                 "kind": "heal",  "heal": 100, "use_time": 9.0, "cooldown": 8.0, "cancel_on_move": true,  "cancel_on_jump": true,  "usable_in_vehicle": true},
+    "painkillers":        {"name": "Painkillers",          "kind": "heal",  "heal": 25,  "use_time": 1.8, "cooldown": 3.0, "cancel_on_move": false, "cancel_on_jump": false, "usable_in_vehicle": true},
+    "painkillers_epic":   {"name": "Painkillers (Epic)",   "kind": "heal",  "heal": 40,  "use_time": 1.8, "cooldown": 3.0, "cancel_on_move": false, "cancel_on_jump": false, "usable_in_vehicle": true},
+    "injector_epic":      {"name": "Injector (Epic)",      "kind": "hot",   "heal_per_s": 8,  "duration": 5.0, "use_time": 0.9, "cooldown": 4.0, "cancel_on_move": false, "cancel_on_jump": false, "usable_in_vehicle": true},
+    "injector_legendary": {"name": "Injector (Legendary)", "kind": "hot",   "heal_per_s": 16, "duration": 5.0, "use_time": 0.9, "cooldown": 0.0, "cancel_on_move": false, "cancel_on_jump": false, "usable_in_vehicle": true},
+    "plate":              {"name": "Steel Plate",          "kind": "plate", "segments": 1, "use_time": 1.3, "cooldown": 0.0, "cancel_on_move": false, "cancel_on_jump": false, "usable_in_vehicle": true},
+    "plate_legendary":    {"name": "Steel Plate (Legendary)", "kind": "plate", "segments": 2, "use_time": 1.6, "cooldown": 0.0, "cancel_on_move": false, "cancel_on_jump": false, "usable_in_vehicle": true}
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "_notes": [
+    "Feel/physics values. Anything marked in 'unverified' is a placeholder until we check gameplay video.",
+    "Distances in metres, speeds in m/s unless the key says otherwise."
+  ],
+  "unverified": [
+    "player.walk_speed", "player.crouch_walk_speed", "player.ads_speed_mult", "player.jump_velocity",
+    "camera.*", "vehicle_rating_map.*", "vehicle.exit_damage.*",
+    "ballistics.mk2_falloff_stretch", "ballistics.spread_raw_to_degrees", "ballistics.bullet_gravity"
+  ],
+  "player": {
+    "_sprint_note": "Measured sprint speeds by what you're holding (75 m track test). No stamina.",
+    "sprint_speed": {"consumable": 6.78, "empty": 6.45, "weapon": 6.13, "plate": 5.7},
+    "walk_speed": 3.6,
+    "crouch_walk_speed": 2.2,
+    "ads_speed_mult": 0.6,
+    "ads_blocks_sprint": true,
+    "jump_velocity": 4.6,
+    "gravity": 9.8,
+    "has_stamina": false
+  },
+  "camera": {
+    "fov": 75.0,
+    "ads_zoom": 0.12,
+    "default_shoulder": "right",
+    "shoulder_offset": [0.55, 0.35, 0.0],
+    "distance": 2.6,
+    "first_person_ads_fov": 55.0,
+    "first_person_ads_removes_bloom": true
+  },
+  "vehicle": {
+    "enter_is_instant": true,
+    "enter_radius_m": 1.4,
+    "enter_only_at_doors": true,
+    "exit_time_s": 0.3,
+    "exit_side": "driver",
+    "exit_damage": {
+      "_note": "Damage when bailing out, by fraction of that car's top speed. Below safe = 0, above lethal = death, curve in between.",
+      "safe_speed_fraction": 0.30,
+      "lethal_speed_fraction": 0.85,
+      "curve_exponent": 1.6,
+      "ignores_armor": false
+    },
+    "ram": {
+      "knockdown_s": 1.2,
+      "min_speed_kmh": 8.0,
+      "damage": 0,
+      "can_shoot_while_down": false
+    },
+    "can_shoot_from_inside": false,
+    "can_heal_inside": true,
+    "destructible": false
+  },
+  "vehicle_rating_map": {
+    "_note": "rating -> value is linear between the two points given.",
+    "top_speed_kmh": {"at_0": 10.0, "at_100": 210.0},
+    "zero_to_100_kmh_s": {"at_0": 16.0, "at_100": 3.0},
+    "steer_grip": {"at_0": 0.55, "at_100": 1.0}
+  },
+  "ballistics": {
+    "bullet_gravity": 9.8,
+    "mk2_falloff_stretch": 1.3,
+    "min_damage_per_hit": 1,
+    "spread_raw_to_degrees": 0.573,
+    "_spread_note": "Spread values in weapons.json are the game's x100 numbers; treated as radians x100, so raw 5 = 0.05 rad = ~2.9 degrees."
+  },
+  "cover": {
+    "bushes_hide_nameplate": true,
+    "bushes_block_bullets": false,
+    "see_inside_bush_only_when_inside": true
+  }
+}
