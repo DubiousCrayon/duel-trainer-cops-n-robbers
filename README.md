@@ -6,7 +6,24 @@ and third-person gunfights. It's an original game, built only for two players' p
 
 **Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
 Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
-Next: the camera, on-foot movement, cars, guns, and the arena.
+Playable now: the on-foot character and over-the-shoulder camera, in a grey-box test yard.
+Next: guns and damage, then cars, then the gas-station arena.
+
+## Trying it alone
+Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
+Tick "Show FPS + speed" there to see your speed in m/s; the floor has 1 m squares,
+with a brighter line every 5 m.
+
+## Default controls (rebind in Settings)
+| | |
+|---|---|
+| Move / sprint | WASD / hold Shift |
+| Crouch (toggle) / jump | C / Space |
+| Aim / first-person sights | Right mouse / B while aiming |
+| Swap shoulder | X |
+| Holster | Z |
+| Pause | Esc |
+| Test: "I died" | F5 |
 
 ## Running it
 1. Install **Godot 4.8** (standard version, not .NET): https://godotengine.org/download

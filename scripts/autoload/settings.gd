@@ -36,10 +36,10 @@ const ACTIONS := {
 var player_name := "Player"
 var last_address := "127.0.0.1"
 var last_port := 24565
-var mouse_sensitivity := 0.25      # degrees per mouse pixel
+var mouse_sensitivity := 0.15      # degrees per mouse pixel
 var ads_sensitivity_mult := 0.8
 var invert_y := false
-var fov := 75.0
+var fov := 90.0                    # HORIZONTAL degrees (measured game default: 90)
 var master_volume := 0.8
 var show_fps := false
 var binds: Dictionary = {}         # action -> binding string
@@ -76,7 +76,7 @@ func save() -> void:
 	cf.set_value("input", "mouse_sensitivity", mouse_sensitivity)
 	cf.set_value("input", "ads_sensitivity_mult", ads_sensitivity_mult)
 	cf.set_value("input", "invert_y", invert_y)
-	cf.set_value("video", "fov", fov)
+	cf.set_value("video", "fov_h", fov)
 	cf.set_value("video", "show_fps", show_fps)
 	cf.set_value("audio", "master_volume", master_volume)
 	for action in binds:
@@ -96,7 +96,7 @@ func _load() -> void:
 	mouse_sensitivity = cf.get_value("input", "mouse_sensitivity", mouse_sensitivity)
 	ads_sensitivity_mult = cf.get_value("input", "ads_sensitivity_mult", ads_sensitivity_mult)
 	invert_y = cf.get_value("input", "invert_y", invert_y)
-	fov = cf.get_value("video", "fov", fov)
+	fov = cf.get_value("video", "fov_h", fov)
 	show_fps = cf.get_value("video", "show_fps", show_fps)
 	master_volume = cf.get_value("audio", "master_volume", master_volume)
 	for action in ACTIONS:

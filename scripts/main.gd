@@ -5,7 +5,7 @@ extends Node
 const MainMenu := preload("res://scripts/ui/main_menu.gd")
 const SettingsMenu := preload("res://scripts/ui/settings_menu.gd")
 const Lobby := preload("res://scripts/ui/lobby.gd")
-const Arena := preload("res://scripts/game/arena_placeholder.gd")
+const Arena := preload("res://scripts/game/arena.gd")
 
 var _current: Node
 var _current_kind := ""
@@ -22,6 +22,7 @@ func _ready() -> void:
 
 func _go(kind: String, message := "") -> void:
 	if _current:
+		_current.name = "_old"
 		_current.queue_free()
 	_current_kind = kind
 	match kind:
@@ -38,6 +39,8 @@ func _go(kind: String, message := "") -> void:
 			_current = Lobby.new()
 		"arena":
 			_current = Arena.new()
+	# Fixed names so node paths (used by RPCs) match on both players' games.
+	_current.name = kind.capitalize()
 	add_child(_current)
 
 
@@ -54,7 +57,8 @@ func _on_match_state(s: int) -> void:
 # ---------------------------------------------------------------- dev / automated testing
 # Usage:  godot --path . -- --host --name=A --auto-ready --auto-start
 #         godot --path . -- --join=127.0.0.1 --name=B --auto-ready
-# Extra:  --port=N  --set=key:value,key:value (host match settings)
+# Extra:  --dev-move=move_forward+sprint (hold actions once the fight starts)
+#         --port=N  --set=key:value,key:value (host match settings)
 #         --die-every=SECONDS (report own death that long into each fight)
 #         --quit-on-match-end
 
@@ -82,6 +86,23 @@ func _parse_dev_args() -> void:
 			Net.set_ready(true)
 	if _dev.has("auto-start"):
 		Net.players_changed.connect(_dev_try_start)
+	if _dev.has("dev-move"):
+		MatchManager.state_changed.connect(func(s):
+			if s == MatchManager.State.ACTIVE:
+				for a in str(_dev["dev-move"]).split("+"):
+					Input.action_press(a))
+	if _dev.has("log-speed"):
+		var t := Timer.new()
+		t.wait_time = 0.5
+		t.autostart = true
+		add_child(t)
+		t.timeout.connect(func():
+			if _current is Node3D and _current.get("local_player"):
+				var p: Player = _current.local_player
+				print("DEV: pos %s  speed %.2f m/s  floor %s" % [p.global_position.snappedf(0.01), Vector2(p.velocity.x, p.velocity.z).length(), p.is_on_floor()])
+				for other in _current.players.values():
+					if other != p:
+						print("DEV: remote %s at %s" % [other.display_name, other.global_position.snappedf(0.01)]))
 	if _dev.has("die-every"):
 		MatchManager.state_changed.connect(_dev_die_later)
 	if _dev.has("quit-on-match-end"):

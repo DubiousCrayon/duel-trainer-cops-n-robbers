@@ -19,7 +19,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 24)
 	_add_slider(grid, "Mouse sensitivity", 0.02, 1.0, 0.01, Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
 	_add_slider(grid, "Aim (ADS) sensitivity multiplier", 0.1, 2.0, 0.05, Settings.ads_sensitivity_mult, func(v): Settings.ads_sensitivity_mult = v)
-	_add_slider(grid, "Field of view", 60.0, 100.0, 1.0, Settings.fov, func(v): Settings.fov = v)
+	_add_slider(grid, "Field of view (horizontal, game default 90)", 70.0, 110.0, 1.0, Settings.fov, func(v): Settings.fov = v)
 	_add_slider(grid, "Volume", 0.0, 1.0, 0.05, Settings.master_volume, func(v): Settings.master_volume = v)
 	var inv := CheckBox.new()
 	inv.button_pressed = Settings.invert_y
