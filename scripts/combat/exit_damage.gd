@@ -1,20 +1,12 @@
 class_name ExitDamage
 extends RefCounted
-## Damage for bailing out of a moving car.
-## Below safe_speed_fraction of that car's top speed: no damage.
-## At or above lethal_speed_fraction: enough to kill (health + full armor).
-## In between: rises along a curve (curve_exponent > 1 = gentle at first, steep near the top).
+## Damage for bailing out of a moving car, by the car's actual speed.
+## Measured on the rental: 87 km/h -> 42, 116 km/h -> 73, which fits
+## damage = k * kmh^2 (k ~ 0.0055). So any car above ~135 km/h is lethal
+## without armor, and slow exits (below min_speed_kmh) do nothing.
 
 
-static func damage(speed_kmh: float, top_speed_kmh: float, cfg: Dictionary, lethal_amount: int) -> int:
-	if top_speed_kmh <= 0.0:
+static func damage(speed_kmh: float, cfg: Dictionary) -> int:
+	if speed_kmh <= float(cfg.get("min_speed_kmh", 25.0)):
 		return 0
-	var frac := speed_kmh / top_speed_kmh
-	var safe := float(cfg.get("safe_speed_fraction", 0.3))
-	var lethal := float(cfg.get("lethal_speed_fraction", 0.85))
-	if frac <= safe:
-		return 0
-	if frac >= lethal:
-		return lethal_amount
-	var t := (frac - safe) / (lethal - safe)
-	return int(round(pow(t, float(cfg.get("curve_exponent", 1.6))) * lethal_amount))
+	return int(round(float(cfg.get("k_per_kmh2", 0.0055)) * speed_kmh * speed_kmh))

@@ -43,7 +43,7 @@ func _test_data() -> void:
 	eq(float(data.weapon("kl545", 1).falloff_stretch), 1.0, "Mk1 no falloff stretch")
 	check(float(data.weapon("kl545", 2).falloff_stretch) > 1.0, "Mk2 stretches falloff")
 	var phys: Dictionary = data.vehicle_physics("fukurou_tensa")
-	check(absf(phys.top_speed_kmh - 70.0) < 0.01, "Tensa top speed 30 -> 70 km/h")
+	check(absf(phys.top_speed_kmh - 115.0) < 0.01, "Tensa top speed 30 -> 115 km/h (measured rental)")
 	eq(data.fingerprint().length(), 8, "fingerprint")
 
 
@@ -143,10 +143,10 @@ func _run(u: ItemUser, seconds: float, moving: bool, jump_first: bool, in_vehicl
 
 func _test_exit_damage() -> void:
 	var cfg: Dictionary = data.tables.tuning.vehicle.exit_damage
-	eq(ExitDamage.damage(40, 190, cfg, 200), 0, "slow bail = no damage")
-	eq(ExitDamage.damage(180, 190, cfg, 200), 200, "near top speed = lethal")
-	var mid := ExitDamage.damage(110, 190, cfg, 200)
-	check(mid > 0 and mid < 200, "mid speed = partial damage (%d)" % mid)
+	eq(ExitDamage.damage(10, cfg), 0, "slow bail = no damage")
+	eq(ExitDamage.damage(87, cfg), 42, "87 km/h = 42 (measured)")
+	eq(ExitDamage.damage(116, cfg), 74, "116 km/h ~ 73 (measured)")
+	check(ExitDamage.damage(150, cfg) >= 100, "fast cars at full speed are lethal without armor")
 
 
 func _test_match_rules() -> void:

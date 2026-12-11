@@ -47,13 +47,5 @@ is chosen so neither player gets a "host advantage" in feel:
   screen counts.
 - **Damage, deaths, items, scoring**: decided only by the host, then broadcast.
 
-## What is built vs. waiting on video
-| Built and tested | Waiting on gameplay video |
-|---|---|
-| All weapon/armor/heal/car/grenade data | Third-person camera position, ADS zoom, first-person sights |
-| Damage, falloff, headshots, armor, gas | On-foot movement feel (accel, jump, crouch) |
-| Heal/plate timings, cancel rules, cooldowns | Car handling (grip, drift, braking) |
-| Bail-out damage curve | Recoil patterns, bullet speed, spread feel |
-| Match modes, timers, scoring, rematch | Knockdown, enter/exit animations |
-| Host/join, lobby, loadouts, match settings | Arena layout scale (gas station, roads, bushes) |
-| Rebindable keys, sensitivity, FOV | Grenade throw arc, smoke/gas cloud size |
+## Measurements
+Gameplay values are calibrated from the reference clips. See [MEASUREMENTS.md](MEASUREMENTS.md).

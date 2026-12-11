@@ -5,8 +5,8 @@ block with a gas station in the middle, and fights to sharpen car positioning
 and third-person gunfights. It's an original game, built only for two players' practice.
 
 **Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
-The arena, character, cars and guns get built next, after the gameplay video review
-(see [docs/VIDEO_CHECKLIST.md](docs/VIDEO_CHECKLIST.md)).
+Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
+Next: the camera, on-foot movement, cars, guns, and the arena.
 
 ## Running it
 1. Install **Godot 4.8** (standard version, not .NET): https://godotengine.org/download
