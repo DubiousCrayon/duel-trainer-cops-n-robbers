@@ -16,8 +16,7 @@
     "vehicle.exit_damage.ignores_armor",
     "vehicle.ram.min_speed_kmh",
     "ballistics.mk2_falloff_stretch",
-    "ballistics.bullet_gravity",
-    "health_regen.*"
+    "ballistics.bullet_gravity"
   ],
   "player": {
     "_sprint_note": "Measured sprint speeds by what you're holding (75 m track test). No stamina.",
@@ -111,7 +110,8 @@
       "_note": "Cars slide: 20-30 deg drift in sweeping bends, 60-90 deg in hard turns, ~25% speed loss mid-slide. Measured on rental.",
       "brake_decel_m_s2": 9.5,
       "drift_style": "slidey",
-      "slide_speed_loss": 0.25
+      "slide_speed_loss": 0.25,
+      "drift_grows_with_speed": true
     },
     "push": {
       "_note": "Equal-mass push: pusher drops to ~half speed, pushed car sticks to bumper, barely rotates, stops ~0.8 s after release."
@@ -126,13 +126,13 @@
     }
   },
   "vehicle_rating_map": {
-    "_note": "Calibrated so the rental (assumed rating 30/40/30) gets the measured 115 km/h and 0-100 in ~6.2 s.",
+    "_note": "Calibrated on the rental (Fukurou Spark, ratings 27/38/40): 115 km/h top speed and 0-100 in ~6.2 s were measured. Other cars are scaled from it.",
     "top_speed_kmh": {
-      "at_0": 70.0,
-      "at_100": 220.0
+      "at_0": 75.0,
+      "at_100": 225.0
     },
     "zero_to_100_kmh_s": {
-      "at_0": 9.0,
+      "at_0": 8.5,
       "at_100": 2.5
     },
     "steer_grip": {
@@ -153,9 +153,7 @@
     "see_inside_bush_only_when_inside": true
   },
   "health_regen": {
-    "_note": "Possibly seen once: flat 4.9 s after damage, then ~16 HP/s. Unconfirmed - off until confirmed.",
-    "enabled": false,
-    "delay_s": 4.9,
-    "per_s": 16.0
+    "_note": "No passive regen in PvP (the regen in the clip was a non-criminal mechanic).",
+    "enabled": false
   }
 }

@@ -35,7 +35,7 @@ func eq(a, b, what: String) -> void:
 func _test_data() -> void:
 	eq(data.weapon_ids().size(), 17, "17 guns loaded")
 	eq(data.weapon_ids("secondary").size(), 3, "3 pistols")
-	eq(data.vehicle_ids().size(), 7, "7 cars")
+	eq(data.vehicle_ids().size(), 8, "8 cars incl. rental")
 	var w: Dictionary = data.weapon("kl545", 3)
 	eq(int(w.mag), 45, "KL-545 Mk3 mag")
 	eq(int(w.full_range), 50, "KL-545 Mk3 full range")
@@ -43,7 +43,8 @@ func _test_data() -> void:
 	eq(float(data.weapon("kl545", 1).falloff_stretch), 1.0, "Mk1 no falloff stretch")
 	check(float(data.weapon("kl545", 2).falloff_stretch) > 1.0, "Mk2 stretches falloff")
 	var phys: Dictionary = data.vehicle_physics("fukurou_tensa")
-	check(absf(phys.top_speed_kmh - 115.0) < 0.01, "Tensa top speed 30 -> 115 km/h (measured rental)")
+	check(absf(data.vehicle_physics("fukurou_spark").top_speed_kmh - 115.5) < 0.01, "rental 27 -> ~115 km/h (measured)")
+	check(phys.top_speed_kmh > 115.5, "Tensa a bit faster than the rental")
 	eq(data.fingerprint().length(), 8, "fingerprint")
 
 

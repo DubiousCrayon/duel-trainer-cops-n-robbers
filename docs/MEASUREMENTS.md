@@ -58,7 +58,7 @@ There's no speedometer in the game, so speeds come from timing road markings (±
 | Steel plate | Applied from the inventory onto the vest; 1.3 s each (+0.2 s for the first), auto-chains until full with a 0.3 s gap | high |
 
 ## Still unknown
-- Health regeneration: seen once (flat for ~4.9 s after damage, then +16 HP/s). Turned off until confirmed.
+- Health regen: none in PvP (confirmed; the regen in the clip was a non-criminal mechanic).
 - Whether armor absorbs bail-out damage.
 - First-person sights (B), and how far you can look up or down.
 - What someone outside a bush sees of a player inside it, and whether nametags hide.
