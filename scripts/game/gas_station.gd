@@ -16,11 +16,11 @@ extends WorldKit
 ## the only plants you can walk into: they hide you and your nameplate, bullets pass
 ## through, and on your own screen the bush you're in fades away so you can see out.
 
-const ASPHALT := Color(0.2, 0.2, 0.22)
-const ROAD := Color(0.16, 0.16, 0.17)
-const WALK := Color(0.55, 0.54, 0.5)
-const CONCRETE := Color(0.62, 0.61, 0.58)
-const SHOP_WALL := Color(0.86, 0.83, 0.74)
+const ASPHALT := "lot"          # textured surfaces (see Surfaces)
+const ROAD := "road"
+const WALK := "sidewalk"
+const CONCRETE := "concrete"
+const SHOP_WALL := "stucco"
 const TRIM := Color(0.75, 0.2, 0.15)
 const METAL := Color(0.45, 0.47, 0.5)
 const LEAF := Color(0.2, 0.42, 0.17)
@@ -141,21 +141,20 @@ func _shards(at: Vector3, size: Vector3) -> void:
 
 # ---------------------------------------------------------------- building blocks
 
-func _visual(center: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+## `look` is a Color or a Surfaces name ("lot", "stucco", ...).
+func _visual(center: Vector3, size: Vector3, look: Variant) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var b := BoxMesh.new()
 	b.size = size
 	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	m.material_override = mat
+	m.material_override = _look(look)
 	m.position = center
 	add_child(m)
 	return m
 
 
 ## A wall piece from (x0, y0, z0) to (x1, y1, z1) corners.
-func _block(a: Vector3, b: Vector3, color: Color) -> StaticBody3D:
+func _block(a: Vector3, b: Vector3, color: Variant) -> StaticBody3D:
 	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
 	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
 	return _box((lo + hi) * 0.5, hi - lo, color)
@@ -327,9 +326,9 @@ func _roads() -> void:
 
 
 func _stadium() -> void:
-	var wall := Color(0.32, 0.34, 0.4)
-	var seat_a := Color(0.2, 0.32, 0.6)
-	var seat_b := Color(0.55, 0.2, 0.2)
+	var wall := "stadium"
+	var seat_a := Color(0.28, 0.33, 0.42)
+	var seat_b := Color(0.46, 0.3, 0.26)
 	for s in [-1, 1]:
 		_box(Vector3(0, 2.5, s * 49.0), Vector3(99, 5, 1), wall)
 		_box(Vector3(s * 49.0, 2.5, 0), Vector3(1, 5, 99), wall)
