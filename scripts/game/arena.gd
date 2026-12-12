@@ -13,6 +13,7 @@ var world: WorldKit
 var combat: Node
 var grenades: Node
 var players: Dictionary = {}     # peer_id -> Player
+var sound_cues: SoundCues        # where noises are, for the HUD's sound indicators
 var cars: Dictionary = {}        # owner peer_id -> Car
 var _car_holder: Node3D
 var local_player: Player
@@ -31,6 +32,9 @@ func _ready() -> void:
 	grenades.arena = self
 	grenades.combat = combat
 	add_child(grenades)
+	sound_cues = SoundCues.new()
+	sound_cues.name = "SoundCues"
+	add_child(sound_cues)
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	var holder := Node3D.new()
@@ -58,6 +62,7 @@ func _ready() -> void:
 	_hud = Hud.new()
 	_hud.player = local_player
 	_hud.combat = combat
+	_hud.sounds = sound_cues
 	ui.add_child(_hud)
 	_pause = _build_pause()
 	ui.add_child(_pause)

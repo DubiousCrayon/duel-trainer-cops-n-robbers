@@ -31,6 +31,8 @@ scripts/
     car.gd           A car (physics body), its network sync, pushing and ramming.
     combat.gd        Bullets, hits, health, healing items (host decides).
     grenades.gd      Smoke and gas grenades.
+    sound_cues.gd    Sound visualisation: noise sources -> HUD direction icons (data/sounds.json).
+    bush_mesh.gd     The one bush shape, built per size.
     world_kit.gd     Base for maps: sky, ground, boxes, hooks for glass and bushes.
     gas_station.gd   The duel map: city block, gas station, road, stadium wall.
     training_yard.gd Grey-box test map with a 1 m checker floor.
@@ -65,3 +67,13 @@ is chosen so neither player gets a "host advantage" in feel:
 
 ## Measurements
 Gameplay values are calibrated from the reference clips. See [MEASUREMENTS.md](MEASUREMENTS.md).
+
+## Sound cues
+Anything that makes noise is a "cue": a kind (`footsteps`, `car_engine`, ...), a position
+and a hearing radius. Nodes in the group `sound_source` report theirs every frame through
+`sound_cues(out)` (Player, Car). One-off noises call `arena.sound_cues.emit(...)`. The HUD
+draws an icon on a ring around the crosshair for every cue within earshot, skipping your
+own. Kinds, icons and distances are in `data/sounds.json`. A new sound means a new kind
+there, plus a source that reports it; the HUD needs no changes (an unknown icon is a dot).
+The cues are worked out on each machine from the player and car state the two games
+already share, so they add no network traffic.

@@ -35,6 +35,7 @@ func setup(owner_peer: int, vid: String, color: Color) -> void:
 	owner_id = owner_peer
 	vehicle_id = vid if Data.tables.vehicles.vehicles.has(vid) else Data.vehicle_ids()[0]
 	name = "Car%d" % owner_peer
+	add_to_group(SoundCues.GROUP)
 	set_multiplayer_authority(owner_peer)
 	_p = CarModel.params(Data.vehicle_physics(vehicle_id), Data.tables.tuning.vehicle)
 	mass = 1200.0
@@ -55,6 +56,19 @@ func setup(owner_peer: int, vid: String, color: Color) -> void:
 
 func is_sim() -> bool:
 	return is_multiplayer_authority()
+
+
+## Engine noise while someone is in the driver's seat (see SoundCues).
+func sound_cues(out: Array) -> void:
+	if driver == 0:
+		return
+	var cfg: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
+	var r := minf(float(cfg.get("idle_m", 25.0)) + speed_kmh() * float(cfg.get("per_kmh_m", 0.3)), float(cfg.get("max_m", 70.0)))
+	out.append({"kind": "car_engine", "pos": global_position + Vector3(0, 0.6, 0), "radius": r, "key": sound_key()})
+
+
+func sound_key() -> String:
+	return "car:%d" % owner_id
 
 
 func speed_kmh() -> float:

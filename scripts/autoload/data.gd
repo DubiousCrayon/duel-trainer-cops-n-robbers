@@ -12,7 +12,7 @@ extends Node
 
 signal tables_changed
 
-const FILES: Array[String] = ["weapons", "armor", "consumables", "grenades", "vehicles", "tuning", "match_defaults"]
+const FILES: Array[String] = ["weapons", "armor", "consumables", "grenades", "vehicles", "tuning", "match_defaults", "sounds"]
 
 var tables: Dictionary = {}
 var using_host_tables := false

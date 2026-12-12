@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_car_model()
 	_test_bushes()
 	_test_car_shape()
+	_test_sound_cues()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -343,3 +344,15 @@ func _test_car_shape() -> void:
 	eq(str(CarShape.bullet_hit_local(Vector3(-10, 1.1, 0.56), Vector3(10, 1.1, 0.56)).get("part", "")), "pillar", "door pillar stops bullets")
 	eq(CarShape.bullet_hit_local(Vector3(-10, 0.15, 0), Vector3(10, 0.15, 0)).is_empty(), true, "shoot under the car")
 	eq(str(CarShape.bullet_hit_local(Vector3(-10, 0.2, 1.3), Vector3(10, 0.2, 1.3)).get("part", "")), "wheel", "wheels stop bullets")
+
+
+func _test_sound_cues() -> void:
+	var ear := Vector3.ZERO
+	# Camera yaw 0 looks down -Z.
+	check(absf(SoundCues.screen_angle(0.0, ear, Vector3(0, 0, -10))) < 0.01, "sound ahead -> top of ring")
+	check(absf(SoundCues.screen_angle(0.0, ear, Vector3(10, 0, 0)) - PI * 0.5) < 0.01, "sound to the right -> right")
+	check(absf(SoundCues.screen_angle(0.0, ear, Vector3(-10, 0, 0)) + PI * 0.5) < 0.01, "sound to the left -> left")
+	check(absf(absf(SoundCues.screen_angle(0.0, ear, Vector3(0, 0, 10))) - PI) < 0.01, "sound behind -> bottom")
+	check(absf(SoundCues.screen_angle(PI * 0.5, ear, Vector3(-10, 0, 0))) < 0.01, "turned left, sound on the left is ahead")
+	eq(SoundCues.strength(ear, Vector3(0, 0, 20), 14.0), 0.0, "out of earshot")
+	check(absf(SoundCues.strength(ear, Vector3(0, 0, 7), 14.0) - 0.5) < 0.001, "half way = half strength")

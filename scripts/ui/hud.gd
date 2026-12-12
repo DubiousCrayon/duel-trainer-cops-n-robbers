@@ -9,6 +9,7 @@ extends Control
 
 var player: Player
 var combat: Node
+var sounds: SoundCues
 
 const LIME := Color(0.78, 0.94, 0.24)
 const ARMOR_BLUE := Color(0.23, 0.62, 0.91)
@@ -116,6 +117,7 @@ func _draw() -> void:
 	_draw_health(vp, k)
 	_draw_slots(vp, k)
 	_draw_reticle(vp)
+	_draw_sound_cues(vp)
 	_draw_item_use(vp, k)
 	_draw_car_ui(vp, k)
 	if Settings.show_fps:
@@ -356,3 +358,67 @@ func _ping_ms() -> int:
 		if pp:
 			return int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	return 0
+
+
+# ---------------------------------------------------------------- sound indicators
+
+## One icon per sound you can hear, on a ring around the crosshair: top = ahead,
+## right = to your right, bottom = behind. Louder/closer = more solid. Your own
+## footsteps and your own car's engine are left out.
+func _draw_sound_cues(vp: Vector2) -> void:
+	if sounds == null or player == null or player.cam == null or player.dead:
+		return
+	var cfg: Dictionary = Data.tables.get("sounds", {}).get("indicator", {})
+	var ignore := ["player:%d" % player.peer_id]
+	if player.car:
+		ignore.append(player.car.sound_key())
+	var ear := player.global_position + Vector3(0, 1.5, 0)
+	var yaw: float = player.cam.yaw + player.cam.recoil.x
+	var c := vp * 0.5
+	var r := vp.y * float(cfg.get("ring_radius_frac", 0.28))
+	var icon := float(cfg.get("icon_px", 26)) * vp.y / 1080.0
+	var half_arc := deg_to_rad(float(cfg.get("arc_deg", 16))) * 0.5
+	var min_a := float(cfg.get("min_alpha", 0.3))
+	var fade_s := maxf(0.01, float(cfg.get("fade_s", 0.3)))
+	for h: Dictionary in sounds.heard(ear, ignore):
+		var a := SoundCues.screen_angle(yaw, ear, h.pos)
+		var alpha := lerpf(min_a, 1.0, float(h.strength)) * clampf(float(h.left) / fade_s, 0.0, 1.0)
+		var col := Color(1, 1, 1, alpha)
+		var shadow := Color(0, 0, 0, alpha * 0.45)
+		var dir := Vector2(sin(a), -cos(a))
+		draw_arc(c, r, a - half_arc - PI * 0.5, a + half_arc - PI * 0.5, 12, shadow, 4.0 * vp.y / 1080.0, true)
+		draw_arc(c, r, a - half_arc - PI * 0.5, a + half_arc - PI * 0.5, 12, col, 2.0 * vp.y / 1080.0, true)
+		var at := c + dir * (r - icon * 0.95)
+		var kind_icon := str(sounds.kind_info(str(h.kind)).get("icon", ""))
+		_sound_icon(kind_icon, at + Vector2(1, 1), icon, shadow)
+		_sound_icon(kind_icon, at, icon, col)
+
+
+func _sound_icon(kind: String, at: Vector2, size: float, col: Color) -> void:
+	match kind:
+		"footsteps":
+			# Two shoe prints, one a step ahead of the other.
+			for f in [[-0.2, 0.12, -0.12], [0.2, -0.14, 0.12]]:
+				var p := at + Vector2(f[0], f[1]) * size
+				var rot := float(f[2])
+				_ellipse(p + Vector2(0, -0.08).rotated(rot) * size, Vector2(0.13, 0.22) * size, rot, col)
+				_ellipse(p + Vector2(0, 0.2).rotated(rot) * size, Vector2(0.1, 0.1) * size, rot, col)
+		"car":
+			# A car seen from the front: roof/windshield outline over a body with wheels.
+			var s := size
+			var cabin := PackedVector2Array([at + Vector2(-0.28, -0.05) * s, at + Vector2(-0.2, -0.32) * s,
+				at + Vector2(0.2, -0.32) * s, at + Vector2(0.28, -0.05) * s])
+			draw_polyline(cabin, col, maxf(1.5, s * 0.07), true)
+			draw_rect(Rect2(at + Vector2(-0.45, -0.07) * s, Vector2(0.9, 0.27) * s), col)
+			draw_rect(Rect2(at + Vector2(-0.4, 0.2) * s, Vector2(0.16, 0.14) * s), col)
+			draw_rect(Rect2(at + Vector2(0.24, 0.2) * s, Vector2(0.16, 0.14) * s), col)
+		_:
+			draw_circle(at, size * 0.2, col)
+
+
+func _ellipse(center: Vector2, radii: Vector2, rot: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 12:
+		var t := TAU * i / 12.0
+		pts.append(center + Vector2(cos(t) * radii.x, sin(t) * radii.y).rotated(rot))
+	draw_colored_polygon(pts, col)

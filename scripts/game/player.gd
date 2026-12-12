@@ -75,6 +75,7 @@ func setup(id: int, local: bool, name_text: String, color: Color) -> void:
 	name = "P%d" % id
 	set_multiplayer_authority(id)
 	_p = Data.tables.tuning.player
+	add_to_group(SoundCues.GROUP)
 	_build_body(color)
 	_rng.randomize()
 	if is_local:
@@ -752,6 +753,31 @@ func jumped_this_frame() -> bool:
 
 
 # ---------------------------------------------------------------- replication
+
+## Noise this player makes right now (see SoundCues). Works the same for your own
+## character and the other player's copy, from the shared movement flags.
+var _snd_was_air := false
+
+func sound_cues(out: Array) -> void:
+	var key := "player:%d" % peer_id
+	var was_air := _snd_was_air
+	_snd_was_air = airborne
+	if dead or in_vehicle or not visible:
+		return
+	var cfg: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("footsteps", {})
+	var pos := global_position + Vector3(0, 0.1, 0)
+	if was_air and not airborne:
+		out.append({"kind": "footsteps", "pos": pos, "radius": float(cfg.get("land_m", 16.0)), "key": key})
+		return
+	if airborne or not moving:
+		return
+	var r := float(cfg.get("walk_m", 14.0))
+	if sprinting:
+		r = float(cfg.get("sprint_m", 24.0))
+	elif crouching:
+		r = float(cfg.get("crouch_m", 5.0))
+	out.append({"kind": "footsteps", "pos": pos, "radius": r, "key": key})
+
 
 func _flags() -> int:
 	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 \

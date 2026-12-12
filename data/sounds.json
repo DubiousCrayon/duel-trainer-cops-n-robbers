@@ -1,0 +1,33 @@
+{
+  "_notes": [
+    "Sound visualisation (the icons around the crosshair that show where a noise is coming from).",
+    "kinds: one entry per kind of sound. icon = which symbol the HUD draws (footsteps, car, or anything else = a dot). hold_s = how long a cue lingers after the last report.",
+    "sources: how far each built-in noise carries, in metres. Anyone within that distance sees the icon; it fades with distance.",
+    "UNVERIFIED: all distances are guesses until we measure them in the game."
+  ],
+  "indicator": {
+    "ring_radius_frac": 0.28,
+    "icon_px": 32,
+    "arc_deg": 16,
+    "min_alpha": 0.3,
+    "hold_s": 0.4,
+    "fade_s": 0.3
+  },
+  "kinds": {
+    "footsteps": {"icon": "footsteps", "hold_s": 0.45},
+    "car_engine": {"icon": "car", "hold_s": 0.5}
+  },
+  "sources": {
+    "footsteps": {
+      "walk_m": 14.0,
+      "sprint_m": 24.0,
+      "crouch_m": 5.0,
+      "land_m": 16.0
+    },
+    "car_engine": {
+      "idle_m": 25.0,
+      "per_kmh_m": 0.3,
+      "max_m": 70.0
+    }
+  }
+}

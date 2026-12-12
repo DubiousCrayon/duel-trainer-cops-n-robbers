@@ -31,6 +31,15 @@ concrete medians, and a stadium wall as the boundary.
   can be shot through (they don't break). The body, the roof, the pillars and the
   wheels stop bullets, so a car is real cover.
 
+## Sound indicators
+Noises near you show as an icon on a ring around the crosshair, pointing where they come
+from: top = ahead, bottom = behind. They are more solid the closer they are.
+- **Footsteps:** heard within about 14 m walking, 24 m sprinting, 5 m crouch-walking and
+  16 m landing a jump.
+- **Car engines:** heard within 25 m at idle, up to 70 m at speed.
+- Your own steps and your own car don't show.
+- All distances are guesses for now; they're in `data/sounds.json`.
+
 ## Trying it alone
 Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
 Tick "Show FPS + speed" there to see your speed in m/s; the floor has 1 m squares,
