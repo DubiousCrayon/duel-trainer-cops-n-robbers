@@ -4,8 +4,8 @@ extends CharacterBody3D
 ## broadcasts its state ~60x/s; the other player's copy interpolates ~100 ms behind.
 ## Movement numbers come from data/tuning.json "player" (measured from clips).
 
-const STAND_HEIGHT := 1.8
-const CROUCH_HEIGHT := 1.2
+const STAND_HEIGHT := 1.85
+const CROUCH_HEIGHT := 1.25
 const RADIUS := 0.35
 const INTERP_DELAY := 0.1
 
@@ -14,17 +14,25 @@ var is_local := false
 var display_name := ""
 var frozen := true                 # countdown etc.
 var input_blocked := false         # pause menu open
+var dead := false
 var cam: PlayerCamera
+var combat: Node                   # arena's Combat node
 
 # replicated state
 var aiming := false
 var crouching := false
 var sprinting := false
 var holding := "weapon"            # weapon | empty | consumable | plate (sets sprint speed)
+var equipped := "primary"          # primary | secondary | "" (holstered)
 var body_yaw := 0.0
 var aim_yaw := 0.0
 var aim_pitch := 0.0
 var moving := false
+
+# weapons (local player only)
+var weapons: Dictionary = {}       # "primary"/"secondary" -> WeaponState
+var _last_equipped := "primary"
+var _aim_t := 0.0                  # 0..1 how settled the aim is (aim_time)
 
 var _p: Dictionary                 # tuning.player
 var _crouch_t := 0.0
@@ -35,8 +43,10 @@ var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _visual: Node3D
 var _gun: MeshInstance3D
+var _flash: MeshInstance3D
 var _nameplate: Label3D
 var _snapshots: Array = []
+var _rng := RandomNumberGenerator.new()
 
 
 func setup(id: int, local: bool, name_text: String, color: Color) -> void:
@@ -47,10 +57,28 @@ func setup(id: int, local: bool, name_text: String, color: Color) -> void:
 	set_multiplayer_authority(id)
 	_p = Data.tables.tuning.player
 	_build_body(color)
+	_rng.randomize()
 	if is_local:
 		cam = PlayerCamera.new()
 		add_child(cam)
 		cam.setup(Data.tables.tuning.camera, self, self)
+
+
+## Fresh guns and full mags from the loadout (start of round / respawn).
+func reset_loadout() -> void:
+	var lo: Dictionary = Net.players.get(peer_id, {}).get("loadout", {})
+	if lo.is_empty():
+		lo = Loadout.default_loadout(Data)
+	var spare := int(MatchManager.settings.get("spare_magazines", 4))
+	var inf := bool(MatchManager.settings.get("infinite_ammo", false))
+	weapons.clear()
+	var pw := WeaponState.new()
+	pw.setup(Data.weapon(str(lo.primary), int(lo.get("primary_mk", 1))), spare, inf)
+	weapons["primary"] = pw
+	var sw := WeaponState.new()
+	sw.setup(Data.weapon(str(lo.secondary), 1), spare, inf)
+	weapons["secondary"] = sw
+	_equip("primary")
 
 
 func place(xform: Transform3D) -> void:
@@ -58,10 +86,25 @@ func place(xform: Transform3D) -> void:
 	velocity = Vector3.ZERO
 	var fwd := -xform.basis.z
 	body_yaw = atan2(-fwd.x, -fwd.z)
+	dead = false
+	crouching = false
 	if cam:
 		cam.yaw = body_yaw
-		cam.pitch = -0.08
+		cam.pitch = 0.0
+		cam.recoil = Vector2.ZERO
 	_snapshots.clear()
+
+
+func current_weapon() -> WeaponState:
+	return weapons.get(equipped)
+
+
+func current_height() -> float:
+	return lerpf(STAND_HEIGHT, CROUCH_HEIGHT, smoothstep(0.0, 1.0, _crouch_t))
+
+
+func head_height() -> float:
+	return float(Data.tables.tuning.camera.get("pivot_height_m", 1.62)) - (STAND_HEIGHT - current_height())
 
 
 # ---------------------------------------------------------------- body
@@ -83,18 +126,18 @@ func _build_body(color: Color) -> void:
 	mat.albedo_color = color
 	var body := MeshInstance3D.new()
 	var cm := CapsuleMesh.new()
-	cm.radius = RADIUS
-	cm.height = 1.45
+	cm.radius = 0.3
+	cm.height = 1.5
 	body.mesh = cm
-	body.position.y = 0.725
+	body.position.y = 0.75
 	body.material_override = mat
 	_visual.add_child(body)
 	var head := MeshInstance3D.new()
 	var hm := SphereMesh.new()
-	hm.radius = 0.15
-	hm.height = 0.3
+	hm.radius = 0.16
+	hm.height = 0.32
 	head.mesh = hm
-	head.position.y = 1.62
+	head.position.y = STAND_HEIGHT - 0.17
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = Color(0.85, 0.7, 0.55)
 	head.material_override = skin
@@ -107,6 +150,18 @@ func _build_body(color: Color) -> void:
 	gmat.albedo_color = Color(0.12, 0.12, 0.12)
 	_gun.material_override = gmat
 	_visual.add_child(_gun)
+	_flash = MeshInstance3D.new()
+	var fm := SphereMesh.new()
+	fm.radius = 0.09
+	fm.height = 0.18
+	_flash.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = Color(1.0, 0.7, 0.25)
+	_flash.material_override = fmat
+	_flash.position = Vector3(0, 0, -0.35)
+	_flash.visible = false
+	_gun.add_child(_flash)
 
 	_nameplate = Label3D.new()
 	_nameplate.text = display_name
@@ -114,18 +169,18 @@ func _build_body(color: Color) -> void:
 	_nameplate.no_depth_test = true
 	_nameplate.font_size = 48
 	_nameplate.pixel_size = 0.004
-	_nameplate.position.y = 2.05
 	_nameplate.modulate = Color(1, 1, 1, 0.9)
 	_nameplate.visible = not is_local
 	add_child(_nameplate)
 
 
-func head_height() -> float:
-	return lerpf(1.6, 1.6 - float(_p.get("crouch_camera_drop_m", 0.5)), smoothstep(0.0, 1.0, _crouch_t))
-
-
 func set_nameplate_hidden(hidden: bool) -> void:
 	_nameplate.visible = not hidden and not is_local
+
+
+func show_muzzle_flash() -> void:
+	_flash.visible = true
+	get_tree().create_timer(0.04).timeout.connect(func(): _flash.visible = false)
 
 
 # ---------------------------------------------------------------- local control
@@ -135,29 +190,59 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		cam.look(event.relative.x, event.relative.y)
-	elif event.is_action_pressed("shoulder_swap"):
+		return
+	if dead:
+		return
+	if event.is_action_pressed("shoulder_swap"):
 		cam.swap_shoulder()
 	elif event.is_action_pressed("crouch") and not frozen:
 		crouching = not crouching
 	elif event.is_action_pressed("holster"):
-		holding = "empty" if holding == "weapon" else "weapon"
+		_equip("" if equipped != "" else _last_equipped)
+	elif event.is_action_pressed("weapon_primary"):
+		_equip("primary")
+	elif event.is_action_pressed("weapon_secondary"):
+		_equip("secondary")
+	elif event.is_action_pressed("reload") and current_weapon():
+		current_weapon().start_reload()
+	elif event.is_action_pressed("first_person_aim") and aiming and current_weapon() \
+			and bool(current_weapon().stats.get("first_person_ads", false)):
+		cam.first_person = not cam.first_person
+
+
+func _equip(slot: String) -> void:
+	if slot == equipped and current_weapon():
+		return
+	if current_weapon():
+		current_weapon().cancel_reload()
+	equipped = slot if weapons.has(slot) else ""
+	if equipped != "":
+		_last_equipped = equipped
+		current_weapon().on_draw()
+	holding = "weapon" if equipped != "" else "empty"
+	if cam:
+		cam.first_person = false
 
 
 func _physics_process(delta: float) -> void:
 	if is_local:
 		_local_move(delta)
-		_send_state.rpc(global_position, velocity, body_yaw, cam.yaw, cam.pitch, _flags())
+		_local_shoot(delta)
+		_send_state.rpc(global_position, velocity, body_yaw, cam.yaw + cam.recoil.x, cam.pitch + cam.recoil.y, _flags())
 	else:
 		_interpolate()
 	_update_visuals(delta)
 
 
 func _local_move(delta: float) -> void:
-	var can_act := not frozen and not input_blocked
+	var can_act := not frozen and not input_blocked and not dead
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_act else Vector2.ZERO
 	aiming = can_act and holding == "weapon" and Input.is_action_pressed("aim")
+	if not aiming:
+		cam.first_person = false
+	var firing := can_act and holding == "weapon" and Input.is_action_pressed("fire")
 	moving = input.length() > 0.1
-	sprinting = moving and Input.is_action_pressed("sprint") and not crouching \
+	sprinting = moving and Input.is_action_pressed("sprint") and not crouching and not firing \
 		and not (aiming and bool(_p.get("ads_blocks_sprint", true)))
 
 	var speed := float(_p.walk_speed)
@@ -195,20 +280,78 @@ func _local_move(delta: float) -> void:
 	velocity.y -= float(_p.gravity) * delta
 	move_and_slide()
 
-	# Facing: turn toward movement; lock to the camera while aiming.
+	# Facing: turn toward movement; lock to the camera while aiming or shooting.
 	var turn := deg_to_rad(float(_p.body_turn_rate_deg_s)) * delta
-	if aiming:
+	if aiming or firing:
 		body_yaw = rotate_toward(body_yaw, cam.yaw, turn * 2.0)
 	elif cur.length() > 0.5:
 		body_yaw = rotate_toward(body_yaw, atan2(-cur.x, -cur.y), turn)
 	aim_yaw = cam.yaw
 	aim_pitch = cam.pitch
 	cam.aiming = aiming
+	_crouch_t = move_toward(_crouch_t, 1.0 if crouching else 0.0, delta / maxf(0.01, float(_p.crouch_transition_s)))
 	cam.head_height = head_height()
+	cam.fp_eye = global_position + Vector3(0, current_height() - 0.12, 0) + cam.forward_flat() * 0.15
 
-	# Crouch height
-	var ct := float(_p.crouch_transition_s)
-	_crouch_t = move_toward(_crouch_t, 1.0 if crouching else 0.0, delta / maxf(0.01, ct))
+
+func _local_shoot(delta: float) -> void:
+	var w := current_weapon()
+	var can_act := not frozen and not input_blocked and not dead
+	var trigger := can_act and holding == "weapon" and Input.is_action_pressed("fire")
+	if w == null:
+		cam.recovering = true
+		return
+	var aim_time := maxf(0.01, float(w.stats.get("aim_time", 0.3)))
+	_aim_t = move_toward(_aim_t, 1.0 if aiming else 0.0, delta / aim_time)
+	var shots := w.tick(delta, trigger)
+	cam.recovery_rate = float(w.stats.get("recoil", {}).get("recovery_rate_per_s", 6.0))
+	cam.recovering = not trigger or w.mag <= 0 or w.is_reloading()
+	for i in shots:
+		_fire_shot(w)
+
+
+func _fire_shot(w: WeaponState) -> void:
+	# Aim point: what's under the crosshair (camera ray), then shoot from the muzzle toward it.
+	var space := get_world_3d().direct_space_state
+	var target := cam.aim_point(space, 600.0, [get_rid()])
+	var muzzle := global_position + Vector3(0, current_height() - 0.4, 0) \
+		+ Basis(Vector3.UP, cam.yaw) * Vector3(0.22 * cam.shoulder, 0, -0.5)
+	var base_dir := (target - muzzle).normalized()
+
+	var stance := "stand"
+	if not is_on_floor():
+		stance = "jump"
+	elif moving:
+		stance = "move"
+	elif crouching:
+		stance = "crouch"
+	var raw_to_deg := float(Data.tables.tuning.ballistics.spread_raw_to_degrees)
+	var hip := Ballistics.spread_degrees(w.stats, stance, w.bloom, raw_to_deg)
+	var aimed := Ballistics.spread_degrees(w.stats, "aim", w.bloom, raw_to_deg, cam.first_person)
+	var spread := lerpf(hip, aimed, _aim_t) if is_on_floor() else hip
+
+	var dirs: Array = []
+	var pellets := int(w.stats.get("pellets", 1))
+	for i in pellets:
+		var cone := spread
+		if pellets > 1:
+			cone += float(w.stats.get("pellet_spread_deg", 3.0))
+		dirs.append(_random_in_cone(base_dir, cone))
+	combat.fire_local(peer_id, muzzle, dirs, str(w.stats.id), int(w.stats.mk))
+	cam.add_recoil(w.recoil_kick())
+	show_muzzle_flash()
+
+
+func _random_in_cone(dir: Vector3, half_angle_deg: float) -> Vector3:
+	if half_angle_deg <= 0.0001:
+		return dir
+	var r := sqrt(_rng.randf()) * tan(deg_to_rad(half_angle_deg))
+	var a := _rng.randf() * TAU
+	var right := dir.cross(Vector3.UP).normalized()
+	if right.length() < 0.1:
+		right = Vector3.RIGHT
+	var up := right.cross(dir).normalized()
+	return (dir + right * cos(a) * r + up * sin(a) * r).normalized()
 
 
 func jumped_this_frame() -> bool:
@@ -218,7 +361,8 @@ func jumped_this_frame() -> bool:
 # ---------------------------------------------------------------- replication
 
 func _flags() -> int:
-	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 | int(holding == "weapon") << 4
+	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 \
+		| int(holding == "weapon") << 4 | int(dead) << 5
 
 
 @rpc("authority", "unreliable_ordered", "call_remote")
@@ -260,20 +404,22 @@ func _interpolate() -> void:
 
 func _update_visuals(delta: float) -> void:
 	if not is_local:
-		var ct := float(_p.crouch_transition_s)
-		_crouch_t = move_toward(_crouch_t, 1.0 if crouching else 0.0, delta / maxf(0.01, ct))
-	var c := smoothstep(0.0, 1.0, _crouch_t)
-	var h := lerpf(STAND_HEIGHT, CROUCH_HEIGHT, c)
+		_crouch_t = move_toward(_crouch_t, 1.0 if crouching else 0.0, delta / maxf(0.01, float(_p.crouch_transition_s)))
+	if combat:
+		dead = combat.is_dead(peer_id)
+	var h := current_height()
 	_capsule.height = h
 	_shape.position.y = h * 0.5
 	_visual.scale = Vector3(1, h / STAND_HEIGHT, 1)
-	_visual.rotation.y = body_yaw
+	_visual.rotation = Vector3(-PI * 0.5 if dead else 0.0, body_yaw, 0)
+	_visual.position.y = 0.3 if dead else 0.0
 	_nameplate.position.y = h + 0.25
-	# Gun: raised and pointing where you aim when aiming, low when running.
-	_gun.visible = holding == "weapon"
+	# Hide your own body in first-person sights.
+	_visual.visible = not (is_local and cam and cam.first_person)
+	_gun.visible = holding == "weapon" and not dead
 	if aiming:
-		_gun.position = Vector3(0.22, 1.35, -0.35)
+		_gun.position = Vector3(0.22, STAND_HEIGHT - 0.42, -0.35)
 		_gun.rotation = Vector3(aim_pitch, aim_yaw - body_yaw, 0)
 	else:
-		_gun.position = Vector3(0.25, 0.95, -0.25)
+		_gun.position = Vector3(0.25, 1.0, -0.25)
 		_gun.rotation = Vector3(-0.5 if sprinting else -0.2, 0, 0)

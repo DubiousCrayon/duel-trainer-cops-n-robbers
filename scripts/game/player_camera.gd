@@ -7,12 +7,17 @@ extends Node3D
 ## A SpringArm pulls the camera in when a wall is behind you.
 
 var yaw := 0.0
-var pitch := -0.08
+var pitch := 0.0
 var aiming := false
+var first_person := false        # B while aiming (rifles/SMGs)
+var recoil := Vector2.ZERO       # radians (yaw, pitch-up), added on top of where you look
+var recovering := true
 var shoulder := 1.0            # +1 right, -1 left
 var head_height := 1.6
+var fp_eye := Vector3.ZERO       # first-person eye position (world), set by the player
 var target: Node3D
 
+var recovery_rate := 6.0         # per second, set from the current gun
 var _cfg: Dictionary
 var _ads_t := 0.0
 var _shoulder_t := 1.0
@@ -55,6 +60,10 @@ func look(dx_px: float, dy_px: float) -> void:
 	pitch = clampf(pitch, deg_to_rad(float(lim[0])), deg_to_rad(float(lim[1])))
 
 
+func add_recoil(kick_deg: Vector2) -> void:
+	recoil += Vector2(deg_to_rad(kick_deg.x), deg_to_rad(kick_deg.y))
+
+
 func swap_shoulder() -> void:
 	shoulder = -shoulder
 
@@ -88,13 +97,21 @@ func _process(delta: float) -> void:
 	var off := Vector3(lerpf(float(hip_off[0]), float(ads_off[0]), a) * s,
 		lerpf(float(hip_off[1]), float(ads_off[1]), a), 0.0)
 
+	if recovering:
+		recoil = recoil.lerp(Vector2.ZERO, clampf(delta * recovery_rate, 0.0, 1.0))
+
+	rotation = Vector3(0, yaw + recoil.x, 0)
+	_pitch_node.rotation = Vector3(clampf(pitch + recoil.y, -1.45, 1.45), 0, 0)
+	var base_v := horizontal_to_vertical_fov(Settings.fov, _aspect())
+	if first_person:
+		global_position = fp_eye
+		_arm.position = Vector3.ZERO
+		_arm.spring_length = 0.0
+		camera.fov = float(_cfg.get("first_person_ads_fov", 45.0))
+		return
 	global_position = target.global_position + Vector3(0, head_height, 0)
-	rotation = Vector3(0, yaw, 0)
-	_pitch_node.rotation = Vector3(pitch, 0, 0)
 	_arm.position = off
 	_arm.spring_length = lerpf(float(_cfg.get("distance", 1.9)), float(_cfg.get("ads_distance", 1.1)), a)
-
-	var base_v := horizontal_to_vertical_fov(Settings.fov, _aspect())
 	var ratio := float(_cfg.get("ads_fov", 56.5)) / maxf(1.0, float(_cfg.get("fov", 59.0)))
 	camera.fov = lerpf(base_v, base_v * ratio, a)
 

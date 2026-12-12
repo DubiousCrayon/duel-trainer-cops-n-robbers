@@ -4,6 +4,8 @@ extends Control
 signal closed
 
 var _waiting_action := ""
+var _cm360: Label
+var _dpi: SpinBox
 var _bind_buttons: Dictionary = {}
 
 
@@ -11,13 +13,21 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = UI.theme()
 	var root := UI.vbox(12)
-	root.custom_minimum_size = Vector2(760, 0)
+	root.custom_minimum_size = Vector2(900, 0)
 	root.add_child(UI.label("Settings", 32))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
-	_add_slider(grid, "Mouse sensitivity", 0.02, 1.0, 0.01, Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
+	_add_slider(grid, "Mouse sensitivity (degrees per mouse dot)", 0.001, 1.0, 0.0001, Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v, true)
+	grid.add_child(UI.label("Your mouse DPI (for the readout only)", 14, Color(0.7, 0.7, 0.7)))
+	var dpi_row := UI.hbox()
+	_dpi = UI.spin(100, 32000, Settings.mouse_dpi, 50)
+	_dpi.value_changed.connect(func(v): Settings.mouse_dpi = int(v); _refresh_cm360())
+	dpi_row.add_child(_dpi)
+	_cm360 = UI.label("", 14, Color(0.7, 0.9, 0.7))
+	dpi_row.add_child(_cm360)
+	grid.add_child(dpi_row)
 	_add_slider(grid, "Aim (ADS) sensitivity multiplier", 0.1, 2.0, 0.05, Settings.ads_sensitivity_mult, func(v): Settings.ads_sensitivity_mult = v)
 	_add_slider(grid, "Field of view (horizontal, game default 90)", 70.0, 110.0, 1.0, Settings.fov, func(v): Settings.fov = v)
 	_add_slider(grid, "Volume", 0.0, 1.0, 0.05, Settings.master_volume, func(v): Settings.master_volume = v)
@@ -27,6 +37,7 @@ func _ready() -> void:
 	grid.add_child(UI.label("Invert mouse Y"))
 	grid.add_child(inv)
 	root.add_child(grid)
+	_refresh_cm360()
 
 	root.add_child(HSeparator.new())
 	var head := UI.hbox()
@@ -59,20 +70,44 @@ func _ready() -> void:
 	add_child(UI.centered(UI.panel(root, 24)))
 
 
-func _add_slider(grid: GridContainer, text: String, lo: float, hi: float, step: float, value: float, setter: Callable) -> void:
+func _add_slider(grid: GridContainer, text: String, lo: float, hi: float, step: float, value: float, setter: Callable, logarithmic := false) -> void:
 	grid.add_child(UI.label(text))
 	var row := UI.hbox()
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = step
+	s.exp_edit = logarithmic
 	s.value = value
 	s.custom_minimum_size = Vector2(260, 0)
-	var v := UI.label(str(value))
-	s.value_changed.connect(func(x): setter.call(x); v.text = str(snappedf(x, step)))
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var box := UI.spin(lo, hi, value, step)
+	box.custom_minimum_size = Vector2(130, 0)
+	var syncing := [false]
+	s.value_changed.connect(func(x):
+		if syncing[0]: return
+		syncing[0] = true
+		setter.call(x)
+		box.value = x
+		syncing[0] = false
+		_refresh_cm360())
+	box.value_changed.connect(func(x):
+		if syncing[0]: return
+		syncing[0] = true
+		setter.call(x)
+		s.value = x
+		syncing[0] = false
+		_refresh_cm360())
 	row.add_child(s)
-	row.add_child(v)
+	row.add_child(box)
 	grid.add_child(row)
+
+
+func _refresh_cm360() -> void:
+	if _cm360 == null:
+		return
+	var dots_per_360 := 360.0 / maxf(0.00001, Settings.mouse_sensitivity)
+	_cm360.text = "= %.1f cm of mouse movement per full turn at %d DPI" % [dots_per_360 / float(_dpi.value) * 2.54, int(_dpi.value)]
 
 
 func _refresh_binds() -> void:

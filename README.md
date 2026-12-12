@@ -6,8 +6,9 @@ and third-person gunfights. It's an original game, built only for two players' p
 
 **Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
 Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
-Playable now: the on-foot character and over-the-shoulder camera, in a grey-box test yard.
-Next: guns and damage, then cars, then the gas-station arena.
+Playable now: on-foot movement, the over-the-shoulder camera, and guns with damage,
+armor, recoil, reloads, rounds and respawns, in a grey-box test yard.
+Next: healing items and plates, then cars, then the gas-station arena.
 
 ## Trying it alone
 Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
@@ -17,6 +18,8 @@ with a brighter line every 5 m.
 ## Default controls (rebind in Settings)
 | | |
 |---|---|
+| Shoot / reload | Left mouse / R |
+| Primary / secondary weapon | 1 / 2 |
 | Move / sprint | WASD / hold Shift |
 | Crouch (toggle) / jump | C / Space |
 | Aim / first-person sights | Right mouse / B while aiming |
@@ -49,6 +52,12 @@ in each file's `_notes` / `unverified` section.
 - **From the Godot editor:** edit the JSON files directly.
 - **From an exported game:** look in the `tuning/defaults/` folder next to the .exe.
   Copy a file up into `tuning/`, then keep and change only the values you want.
+
+## Settings
+Settings & keybinds are on the main menu and in the pause menu (Esc). They save to
+`%APPDATA%\Godot\app_userdata\Duel Trainer\settings.cfg` and persist between sessions.
+Mouse sensitivity goes down to 0.001 degrees per mouse dot (for high-DPI mice); type an exact value
+in the box next to the slider, and enter your DPI to see the cm-per-360 readout.
 
 ## Tests
 ```bash

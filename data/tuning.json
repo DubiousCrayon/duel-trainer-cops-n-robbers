@@ -51,12 +51,12 @@
     "ads_distance": 1.1,
     "shoulder_offset": [
       0.45,
-      0.35,
+      0.0,
       0.0
     ],
     "ads_shoulder_offset": [
       0.4,
-      0.3,
+      -0.02,
       0.0
     ],
     "pivot": "head",
@@ -76,7 +76,9 @@
       "moving_gap_deg": 3.4,
       "ads_gap_deg": 0.7,
       "settle_s": 0.6
-    }
+    },
+    "pivot_height_m": 1.62,
+    "_framing_note": "Pivot at eye level: the head sits right at crosshair height, matching a user screenshot (head centre ~0.47 of screen height)."
   },
   "vehicle": {
     "enter_is_instant": true,

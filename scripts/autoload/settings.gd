@@ -1,6 +1,7 @@
 extends Node
 ## Per-player settings (not shared with the other player): keybinds, mouse
-## sensitivity, name, last address. Saved to user://settings.cfg.
+## sensitivity, name, last address. Saved to user://settings.cfg, which on Windows is
+## %APPDATA%\Godot\app_userdata\Duel Trainer\settings.cfg - kept between sessions.
 
 signal changed
 
@@ -38,6 +39,7 @@ var last_address := "127.0.0.1"
 var last_port := 24565
 var mouse_sensitivity := 0.15      # degrees per mouse pixel
 var ads_sensitivity_mult := 0.8
+var mouse_dpi := 800
 var invert_y := false
 var fov := 90.0                    # HORIZONTAL degrees (measured game default: 90)
 var master_volume := 0.8
@@ -76,6 +78,7 @@ func save() -> void:
 	cf.set_value("input", "mouse_sensitivity", mouse_sensitivity)
 	cf.set_value("input", "ads_sensitivity_mult", ads_sensitivity_mult)
 	cf.set_value("input", "invert_y", invert_y)
+	cf.set_value("input", "mouse_dpi", mouse_dpi)
 	cf.set_value("video", "fov_h", fov)
 	cf.set_value("video", "show_fps", show_fps)
 	cf.set_value("audio", "master_volume", master_volume)
@@ -96,6 +99,7 @@ func _load() -> void:
 	mouse_sensitivity = cf.get_value("input", "mouse_sensitivity", mouse_sensitivity)
 	ads_sensitivity_mult = cf.get_value("input", "ads_sensitivity_mult", ads_sensitivity_mult)
 	invert_y = cf.get_value("input", "invert_y", invert_y)
+	mouse_dpi = cf.get_value("input", "mouse_dpi", mouse_dpi)
 	fov = cf.get_value("video", "fov_h", fov)
 	show_fps = cf.get_value("video", "show_fps", show_fps)
 	master_volume = cf.get_value("audio", "master_volume", master_volume)

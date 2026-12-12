@@ -16,6 +16,8 @@ func _init() -> void:
 	_test_exit_damage()
 	_test_match_rules()
 	_test_loadout()
+	_test_weapon_state()
+	_test_hit_test()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -183,3 +185,57 @@ func _test_loadout() -> void:
 	eq(int(l.grenades.smoke) + int(l.grenades.get("gas", 0)), 3, "grenades capped")
 	var lm := Loadout.sanitize({"primary": "lm249", "primary_mk": 1}, data, {})
 	eq(int(lm.primary_mk), 2, "LM 249 forced to Mk2")
+
+
+func _test_weapon_state() -> void:
+	var w := WeaponState.new()
+	w.setup(data.weapon("pdw90", 1), 2)
+	eq([w.mag, w.reserve], [50, 100], "PDW90 mag 50 + 2 spare")
+	var dt := 1.0 / 60.0
+	var shots := 0
+	var t := 0.0
+	while t < 1.0:
+		shots += w.tick(dt, true)
+		t += dt
+	check(shots >= 14 and shots <= 15, "857 rpm = 14-15 shots in 1 s at 60 fps (got %d)" % shots)
+	var k1 := w.recoil_kick()
+	check(k1.y > 0.3 and k1.y < 0.7, "SMG kick ~0.4-0.6 deg")
+	while w.mag > 0:
+		w.tick(dt, true)
+	eq(w.is_reloading(), false, "auto-reload waits a moment")
+	var waited := 0
+	while not w.is_reloading() and waited < 60:
+		w.tick(dt, false)
+		waited += 1
+	check(waited >= 10 and waited <= 14, "auto-reload starts ~0.2 s after empty (%d frames)" % waited)
+	t = dt
+	while w.is_reloading():
+		w.tick(dt, false)
+		t += dt
+	check(absf(t - 2.6) < 0.05, "PDW90 reload 2.6 s (measured) got %.2f" % t)
+	eq(w.mag, 50, "mag refilled")
+	var semi := WeaponState.new()
+	semi.setup(data.weapon("drm14", 1), 1)
+	var s1 := 0
+	for i in 60:
+		s1 += semi.tick(dt, true)
+	eq(s1, 1, "semi-auto fires once per click")
+	semi.on_draw()
+	eq(semi.tick(dt, false) + semi.tick(dt, true), 0, "can't fire during draw time")
+	var a := WeaponState._wobble(7)
+	eq(a, WeaponState._wobble(7), "recoil wobble pattern is fixed")
+
+
+func _test_hit_test() -> void:
+	var feet := Vector3(0, 0, -10)
+	var body := HitTest.segment_vs_player(Vector3(0, 1.0, 0), Vector3(0, 1.0, -20), feet, 1.85)
+	check(not body.is_empty() and not body.head, "body hit at chest height")
+	check(absf(body.point.z - (-10 + 0.32)) < 0.02, "hit on the front of the body")
+	var head := HitTest.segment_vs_player(Vector3(0, 1.7, 0), Vector3(0, 1.7, -20), feet, 1.85)
+	check(not head.is_empty() and head.head, "headshot at 1.7 m")
+	var over := HitTest.segment_vs_player(Vector3(0, 2.2, 0), Vector3(0, 2.2, -20), feet, 1.85)
+	check(over.is_empty(), "miss over the head")
+	var crouch := HitTest.segment_vs_player(Vector3(0, 1.6, 0), Vector3(0, 1.6, -20), feet, 1.25)
+	check(crouch.is_empty(), "shot at standing chest height misses a crouched player")
+	var side := HitTest.segment_vs_player(Vector3(0.5, 1.0, 0), Vector3(0.5, 1.0, -20), feet, 1.85)
+	check(side.is_empty(), "0.5 m to the side misses")

@@ -86,6 +86,24 @@ func _parse_dev_args() -> void:
 			Net.set_ready(true)
 	if _dev.has("auto-start"):
 		Net.players_changed.connect(_dev_try_start)
+	if _dev.has("dev-track"):
+		# Test only: keep the crosshair on the opponent's chest as shown on THIS screen.
+		get_tree().physics_frame.connect(func():
+			if not (_current is Node3D) or _current.get("local_player") == null:
+				return
+			var me: Player = _current.local_player
+			var opp: Player = _current.players.get(Net.opponent_id())
+			if opp == null or me.cam == null:
+				return
+			var from: Vector3 = me.cam.camera.global_position
+			var to: Vector3 = opp.global_position + Vector3(0, 1.1, 0) + opp.velocity * 0.035
+			var d := (to - from).normalized()
+			me.cam.yaw = atan2(-d.x, -d.z) - me.cam.recoil.x
+			me.cam.pitch = asin(d.y) - me.cam.recoil.y)
+	if _dev.has("dev-pitch"):
+		MatchManager.state_changed.connect(func(s):
+			if s == MatchManager.State.ACTIVE and _current.get("local_player"):
+				_current.local_player.cam.pitch = deg_to_rad(float(_dev["dev-pitch"])))
 	if _dev.has("dev-move"):
 		MatchManager.state_changed.connect(func(s):
 			if s == MatchManager.State.ACTIVE:

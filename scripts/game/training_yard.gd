@@ -42,6 +42,8 @@ func _ready() -> void:
 	spawns = [
 		Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, -50)),   # faces +Z
 		Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 50)),          # faces -Z
+		Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-55, 0.1, 0)),
+		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(55, 0.1, 0)),
 	]
 
 

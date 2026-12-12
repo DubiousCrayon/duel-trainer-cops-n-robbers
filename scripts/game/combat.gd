@@ -1,0 +1,293 @@
+extends Node
+## Bullets, hits, health and deaths for a match.
+##
+## - The shooter's game spawns the bullet instantly (no input delay) and tells the others.
+## - Every game simulates every bullet for tracers/impacts.
+## - Only the HOST decides player hits and damage. For the other player's bullets it
+##   tests against where players were on THAT player's screen (lag compensation),
+##   so a shot that hit on your screen counts.
+## - The host owns everyone's health/armor and broadcasts changes.
+
+signal health_changed(peer_id: int)
+signal hit_confirmed(headshot: bool, killed: bool)   # on the shooter's game
+
+const HISTORY_S := 1.0
+const MAX_BULLET_TIME := 3.0
+
+var arena: Node                      # arena.gd (has .players, .world)
+var health: Dictionary = {}          # peer_id -> HealthState (host: authoritative; others: mirror)
+var _history: Dictionary = {}        # host: peer_id -> [[t, feet, height, dead], ...]
+var _bullets: Array = []
+var _fx_root: Node3D
+var _tracer_mesh: BoxMesh
+var _tracer_mat: StandardMaterial3D
+var _puff_mesh: SphereMesh
+var _puff_mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	name = "Combat"
+	_fx_root = Node3D.new()
+	add_child(_fx_root)
+	_tracer_mesh = BoxMesh.new()
+	_tracer_mesh.size = Vector3(0.025, 0.025, 2.2)
+	_tracer_mat = StandardMaterial3D.new()
+	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tracer_mat.albedo_color = Color(1.0, 0.85, 0.3)
+	_puff_mesh = SphereMesh.new()
+	_puff_mesh.radius = 0.08
+	_puff_mesh.height = 0.16
+	_puff_mat = StandardMaterial3D.new()
+	_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_puff_mat.albedo_color = Color(0.8, 0.75, 0.6)
+	for id in Net.players:
+		health[id] = HealthState.new()
+
+
+func now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func is_dead(id: int) -> bool:
+	return health.has(id) and (health[id] as HealthState).is_dead()
+
+
+# ---------------------------------------------------------------- health / spawning (host)
+
+## Host: full health + the vest from that player's loadout, then tell everyone.
+func reset_health(id: int) -> void:
+	if not Net.is_host():
+		return
+	var lo: Dictionary = Net.players.get(id, {}).get("loadout", {})
+	var hs: HealthState = health[id]
+	hs.setup(Data.tables.armor, str(lo.get("vest", "none")), bool(MatchManager.settings.get("start_with_full_armor", true)))
+	_broadcast_health(id)
+
+
+func _broadcast_health(id: int) -> void:
+	var hs: HealthState = health[id]
+	_sync_health.rpc(id, hs.hp, hs.max_hp, hs.armor, hs.armor_max, hs.vest_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_health(id: int, hp: int, max_hp: int, armor: int, armor_max: int, vest: String) -> void:
+	if not health.has(id):
+		health[id] = HealthState.new()
+	var hs: HealthState = health[id]
+	hs.hp = hp
+	hs.max_hp = max_hp
+	hs.armor = armor
+	hs.armor_max = armor_max
+	hs.vest_id = vest
+	health_changed.emit(id)
+
+
+# ---------------------------------------------------------------- firing
+
+## Called by the local player's game when its gun fires. dirs: one per pellet.
+func fire_local(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, mk: int) -> void:
+	_spawn_bullets(shooter, origin, dirs, weapon_id, mk, 0.0)
+	_remote_fire.rpc(shooter, origin, dirs, weapon_id, mk)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote")
+func _remote_fire(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, mk: int) -> void:
+	if multiplayer.get_remote_sender_id() != shooter:
+		return
+	var rewind := 0.0
+	if Net.is_host():
+		rewind = _one_way_latency(shooter) + Player.INTERP_DELAY
+		if "--dev-no-lagcomp" in OS.get_cmdline_user_args():
+			rewind = 0.0
+	_spawn_bullets(shooter, origin, dirs, weapon_id, mk, rewind)
+	var p: Player = arena.players.get(shooter)
+	if p:
+		p.show_muzzle_flash()
+
+
+func _spawn_bullets(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, mk: int, rewind: float) -> void:
+	var w: Dictionary = Data.weapon(weapon_id, mk)
+	for d in dirs:
+		var tracer := MeshInstance3D.new()
+		tracer.mesh = _tracer_mesh
+		tracer.material_override = _tracer_mat
+		tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fx_root.add_child(tracer)
+		_bullets.append({"pos": origin, "vel": (d as Vector3).normalized() * float(w.bullet_speed),
+			"origin": origin, "shooter": shooter, "w": w, "rewind": rewind, "age": 0.0, "tracer": tracer})
+
+
+func _one_way_latency(peer: int) -> float:
+	var mp := multiplayer.multiplayer_peer
+	if mp is ENetMultiplayerPeer:
+		var pp: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(peer)
+		if pp:
+			return pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 2000.0
+	return 0.0
+
+
+# ---------------------------------------------------------------- simulation
+
+func _physics_process(delta: float) -> void:
+	if Net.is_host():
+		_record_history()
+	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
+	if space == null:
+		return
+	var g := float(Data.tables.tuning.ballistics.bullet_gravity)
+	var keep: Array = []
+	for b in _bullets:
+		var from: Vector3 = b.pos
+		var vel: Vector3 = b.vel
+		vel.y -= g * delta
+		var to := from + vel * delta
+		b.age = float(b.age) + delta
+		var hit := _trace(space, from, to, b)
+		if not hit.is_empty():
+			_impact(b, hit)
+			(b.tracer as Node).queue_free()
+			continue
+		if float(b.age) > MAX_BULLET_TIME:
+			(b.tracer as Node).queue_free()
+			continue
+		b.pos = to
+		b.vel = vel
+		var tr: MeshInstance3D = b.tracer
+		tr.global_position = to - vel.normalized() * 1.1
+		if vel.length() > 0.01:
+			tr.look_at(to + vel, Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT)
+		keep.append(b)
+	_bullets = keep
+
+
+## Earliest of: world geometry, or a player (host: authoritative, others: visual only).
+func _trace(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, b: Dictionary) -> Dictionary:
+	var best := {}
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var wh := space.intersect_ray(q)
+	if wh:
+		best = {"kind": "world", "point": wh.position, "t": from.distance_to(wh.position) / maxf(0.0001, from.distance_to(to))}
+	var t_query := now() - float(b.rewind)
+	for id in arena.players:
+		if id == int(b.shooter) or is_dead(id):
+			continue
+		var feet: Vector3
+		var height: float
+		if Net.is_host():
+			var snap := _history_at(id, t_query)
+			if snap.is_empty():
+				continue
+			feet = snap.feet
+			height = snap.height
+		else:
+			var p: Player = arena.players[id]
+			feet = p.global_position
+			height = p.current_height()
+		var ph := HitTest.segment_vs_player(from, to, feet, height)
+		if not ph.is_empty() and (best.is_empty() or float(ph.t) < float(best.t)):
+			best = {"kind": "player", "id": id, "point": ph.point, "t": ph.t, "head": ph.head}
+	return best
+
+
+func _impact(b: Dictionary, hit: Dictionary) -> void:
+	_spawn_puff(hit.point, hit.kind == "player")
+	if hit.kind != "player" or not Net.is_host():
+		return
+	var victim: int = hit.id
+	var w: Dictionary = b.w
+	var dist := (b.origin as Vector3).distance_to(hit.point)
+	var hs_mult := float(Data.tables.armor.get("headshot_multiplier", 1.5))
+	var dmg := Ballistics.damage_at(w, dist, bool(hit.head), hs_mult, int(Data.tables.tuning.ballistics.min_damage_per_hit))
+	var bypass := bool(hit.head) and bool(Data.tables.armor.get("headshots_bypass_armor", false))
+	_apply_damage(int(b.shooter), victim, dmg, bypass, bool(hit.head))
+
+
+## Host only.
+func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool, headshot := false) -> void:
+	if not MatchManager.is_fighting():
+		return
+	var hs: HealthState = health[victim]
+	if hs.is_dead():
+		return
+	var res := hs.apply_damage(amount, ignores_armor)
+	print("Combat: %s -> %s  %d dmg%s  (hp %d, armor %d)" % [Net.player_name(attacker) if attacker else "world", Net.player_name(victim), amount, " HEAD" if headshot else "", hs.hp, hs.armor])
+	_broadcast_health(victim)
+	if attacker != 0 and attacker != victim:
+		if attacker == Net.my_id():
+			hit_confirmed.emit(headshot, res.killed)
+		else:
+			_hit_confirm.rpc_id(attacker, headshot, res.killed)
+	if res.killed:
+		MatchManager.report_kill(attacker, victim)
+
+
+## Host only: damage not from a bullet (bail-out, gas...).
+func damage_env(victim: int, amount: int, ignores_armor: bool) -> void:
+	_apply_damage(0, victim, amount, ignores_armor)
+
+
+## Anyone: ask the host to apply environmental damage to me (e.g. I bailed out of my car).
+func request_self_damage(amount: int, ignores_armor: bool) -> void:
+	if Net.is_host():
+		damage_env(Net.my_id(), amount, ignores_armor)
+	else:
+		_req_self_damage.rpc_id(1, amount, ignores_armor)
+
+
+@rpc("any_peer", "reliable")
+func _req_self_damage(amount: int, ignores_armor: bool) -> void:
+	if multiplayer.is_server():
+		damage_env(multiplayer.get_remote_sender_id(), clampi(amount, 0, 1000), ignores_armor)
+
+
+@rpc("authority", "reliable")
+func _hit_confirm(headshot: bool, killed: bool) -> void:
+	hit_confirmed.emit(headshot, killed)
+
+
+func _spawn_puff(at: Vector3, on_player: bool) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = _puff_mesh
+	if on_player:
+		var red := _puff_mat.duplicate() as StandardMaterial3D
+		red.albedo_color = Color(0.8, 0.15, 0.1)
+		m.material_override = red
+	else:
+		m.material_override = _puff_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fx_root.add_child(m)
+	m.global_position = at
+	var tw := m.create_tween()
+	tw.tween_property(m, "scale", Vector3.ONE * 2.5, 0.25)
+	tw.tween_callback(m.queue_free)
+
+
+# ---------------------------------------------------------------- lag-compensation history (host)
+
+func _record_history() -> void:
+	var t := now()
+	for id in arena.players:
+		var p: Player = arena.players[id]
+		if not _history.has(id):
+			_history[id] = []
+		var h: Array = _history[id]
+		h.append([t, p.global_position, p.current_height()])
+		while h.size() > 2 and t - float(h[0][0]) > HISTORY_S:
+			h.pop_front()
+
+
+func _history_at(id: int, t: float) -> Dictionary:
+	var h: Array = _history.get(id, [])
+	if h.is_empty():
+		return {}
+	if t <= float(h[0][0]):
+		return {"feet": h[0][1], "height": h[0][2]}
+	for i in range(h.size() - 1, -1, -1):
+		if float(h[i][0]) <= t:
+			if i == h.size() - 1:
+				return {"feet": h[i][1], "height": h[i][2]}
+			var a: Array = h[i]
+			var b: Array = h[i + 1]
+			var f := (t - float(a[0])) / maxf(0.0001, float(b[0]) - float(a[0]))
+			return {"feet": (a[1] as Vector3).lerp(b[1], f), "height": lerpf(a[2], b[2], f)}
+	return {"feet": h[0][1], "height": h[0][2]}
