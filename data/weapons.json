@@ -56,7 +56,6 @@
         "crouch_mult": 1.0
       },
       "reload_time": 2.5,
-      "fast_reload_time": 2.2,
       "aim_time": 0.3,
       "draw_time": 0.35,
       "auto_reload_on_empty": true,
@@ -110,7 +109,6 @@
         "crouch_mult": 1.0
       },
       "reload_time": 5.0,
-      "fast_reload_time": 4.6,
       "aim_time": 0.4,
       "draw_time": 0.5,
       "auto_reload_on_empty": true,
@@ -165,7 +163,6 @@
         "crouch_mult": 1.0
       },
       "reload_time": 2.3,
-      "fast_reload_time": 2.0,
       "aim_time": 0.25,
       "draw_time": 0.35,
       "auto_reload_on_empty": true,
@@ -221,7 +218,6 @@
         "crouch_mult": 1.0
       },
       "reload_time": 3.0,
-      "fast_reload_time": 2.6,
       "aim_time": 0.3,
       "draw_time": 0.4,
       "auto_reload_on_empty": true,
@@ -275,7 +271,6 @@
         "crouch_mult": 1.0
       },
       "reload_time": 1.8,
-      "fast_reload_time": 1.5,
       "aim_time": 0.2,
       "draw_time": 0.25,
       "auto_reload_on_empty": true,

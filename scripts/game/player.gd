@@ -294,7 +294,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("shoulder_swap"):
 		cam.swap_shoulder()
-	elif event.is_action_pressed("crouch") and not frozen:
+	elif event.is_action_pressed("crouch") and not frozen and not Settings.crouch_hold:
 		crouching = not crouching
 	elif event.is_action_pressed("slot_heal"):
 		_pick_heal(0)
@@ -402,6 +402,8 @@ func _local_move(delta: float) -> void:
 		cam.first_person = false
 	var firing := can_act and holding == "weapon" and Input.is_action_pressed("fire")
 	moving = input.length() > 0.1
+	if Settings.crouch_hold and car == null:
+		crouching = can_act and Input.is_action_pressed("crouch")
 	sprinting = moving and Input.is_action_pressed("sprint") and not crouching and not firing \
 		and not (aiming and bool(_p.get("ads_blocks_sprint", true)))
 

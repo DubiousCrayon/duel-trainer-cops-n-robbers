@@ -36,6 +36,13 @@ func _ready() -> void:
 	inv.toggled.connect(func(on): Settings.invert_y = on)
 	grid.add_child(UI.label("Invert mouse Y"))
 	grid.add_child(inv)
+	var ch := OptionButton.new()
+	ch.add_item("Toggle (press)")
+	ch.add_item("Hold")
+	ch.selected = 1 if Settings.crouch_hold else 0
+	ch.item_selected.connect(func(i): Settings.crouch_hold = i == 1)
+	grid.add_child(UI.label("Crouch"))
+	grid.add_child(ch)
 	root.add_child(grid)
 	_refresh_cm360()
 

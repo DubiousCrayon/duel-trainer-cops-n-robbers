@@ -25,8 +25,10 @@ const TRIM := Color(0.75, 0.2, 0.15)
 const METAL := Color(0.45, 0.47, 0.5)
 const LEAF := Color(0.2, 0.42, 0.17)
 const HEDGE := Color(0.17, 0.33, 0.14)
-## Bush sizes, [radius, height] in metres (measured from clips; small is a guess).
-const BUSH_SIZES := {"large": [2.75, 3.0], "medium": [1.45, 1.9], "small": [0.75, 1.1]}
+## Bush sizes 0..5, [radius, height] in metres. Smallest: a crouching player is hidden
+## except maybe the top of the head. Largest: hides a whole rental car, and you can get
+## out and stand in it unseen. The rest are evenly spaced in between.
+const BUSH_SIZES := [[1.0, 1.35], [1.52, 1.62], [2.04, 1.89], [2.56, 2.16], [3.08, 2.43], [3.6, 2.7]]
 const BUSH_FADE_S := 0.12
 const BUSH_RESTORE_M := 2.75      # it comes back once you're this far outside it
 
@@ -71,7 +73,7 @@ func update_local_view(head: Vector3) -> void:
 		var r: float = _bush_round[i][1]
 		var h: float = _bush_round[i][2]
 		var flat := Vector2(head.x - c.x, head.z - c.z).length()
-		if flat < r * 0.9 and head.y < c.y + h:
+		if flat < r * 0.75 and head.y < c.y + h * 0.85:
 			_bush_hidden[i] = true
 		elif flat > r + BUSH_RESTORE_M or head.y > c.y + h + BUSH_RESTORE_M:
 			_bush_hidden[i] = false
@@ -189,8 +191,8 @@ func reset_round() -> void:
 
 
 ## A bush you can walk into (no collision; bullets pass through).
-func _bush(center: Vector3, size_name: String, turn := 0.0) -> void:
-	var rh: Array = BUSH_SIZES[size_name]
+func _bush(center: Vector3, size: int, turn := 0.0) -> void:
+	var rh: Array = BUSH_SIZES[size]
 	var r := float(rh[0])
 	var h := float(rh[1])
 	var m := MeshInstance3D.new()
@@ -204,8 +206,8 @@ func _bush(center: Vector3, size_name: String, turn := 0.0) -> void:
 	_bush_fade.append(1.0)
 	_bush_hidden.append(false)
 	# For hiding nameplates: the dense part of the mound, as a box.
-	var k := r * 0.85
-	_bushes.append(AABB(center - Vector3(k, 0, k), Vector3(k * 2.0, h * 0.95, k * 2.0)))
+	var k := r * 0.75
+	_bushes.append(AABB(center - Vector3(k, 0, k), Vector3(k * 2.0, h * 0.85, k * 2.0)))
 
 
 ## A hedge: solid leafy box. Blocks movement, cars and bullets.
@@ -447,20 +449,21 @@ func _lot_props() -> void:
 	_hedge(Vector3(-7, 0, -27), Vector3(3.0, 2.0, 1.4))
 	_hedge(Vector3(7, 0, -27), Vector3(3.0, 2.0, 1.4))
 	# Bushes: single mounds on open ground (hide in them, bullets go through)
-	_bush(Vector3(-14, 0, -15), "medium", 0.4)
-	_bush(Vector3(14.5, 0, -12), "medium", 1.9)
-	_bush(Vector3(-24, 0, 12), "large", 0.0)
-	_bush(Vector3(23, 0, -16), "large", 2.2)
-	_bush(Vector3(4, 0, 27), "medium", 1.1)
-	_bush(Vector3(-26, 0, -6), "small", 0.7)
-	_bush(Vector3(26, 0, 9), "small", 2.6)
-	_bush(Vector3(-17, 0, 20), "small", 1.4)
-	_bush(Vector3(-4, 0, -29.5), "small", 0.2)
+	_bush(Vector3(-14, 0, -15), 2, 0.4)
+	_bush(Vector3(14.5, 0, -12), 1, 1.9)
+	_bush(Vector3(-23, 0, 12), 5, 0.0)        # biggest: park a car in it
+	_bush(Vector3(23, 0, -16), 4, 2.2)
+	_bush(Vector3(4, 0, 27), 3, 1.1)
+	_bush(Vector3(-26, 0, -6), 1, 0.7)
+	_bush(Vector3(26, 0, 9), 2, 2.6)
+	_bush(Vector3(-15, 0, 22), 0, 1.4)
+	_bush(Vector3(-4, 0, -29.5), 0, 0.2)
+	_bush(Vector3(22, 0, 22), 3, 0.5)
 	# On the sidewalk verges outside the planters
 	for s2 in [-1, 1]:
-		_bush(Vector3(s2 * 20.0, 0, s2 * 37.3), "small", 0.9)
-		_bush(Vector3(s2 * 37.3, 0, -s2 * 21.0), "small", 2.0)
-		_bush(Vector3(s2 * 46.8, 0, s2 * 24.0), "small", 0.3)
+		_bush(Vector3(s2 * 20.0, 0, s2 * 37.3), 0, 0.9)
+		_bush(Vector3(s2 * 37.3, 0, -s2 * 21.0), 1, 2.0)
+		_bush(Vector3(s2 * 46.8, 0, s2 * 24.0), 0, 0.3)
 	_palm(Vector3(-12, 0, -6))
 	_palm(Vector3(12, 0, -6))
 	# Lot corners: light poles

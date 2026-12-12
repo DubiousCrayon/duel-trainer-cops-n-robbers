@@ -22,10 +22,11 @@ concrete medians, and a stadium wall as the boundary.
 - **Hedges** (the long boxy ones in the planters, by the canopy, behind the shop and on
   the medians): solid. They stop you, cars and bullets. Jump onto a car (hood ~0.9 m,
   roof ~1.4 m; jumping at it gives you a climb boost) to shoot over them.
-- **Bushes** (round spiky mounds, small / medium / large): the only plants you can
+- **Bushes** (round spiky mounds in 6 sizes, from one that hides you crouched up to one
+  that swallows a whole rental with you standing next to it): the only plants you can
   walk into. Bullets pass through. Inside one you're hidden and so is your nameplate;
   on your own screen the bush fades away so you can see out (its shadow stays), and
-  it comes back once you're ~3 m clear. A large bush hides a whole car.
+  it comes back once you're ~3 m clear.
 - **Cars:** the rental hatchback. Only the windshield, side windows and rear window
   can be shot through (they don't break). The body, the roof, the pillars and the
   wheels stop bullets, so a car is real cover.
@@ -41,7 +42,7 @@ with a brighter line every 5 m.
 | Shoot / reload | Left mouse / R |
 | Primary / secondary weapon | 1 / 2 |
 | Move / sprint | WASD / hold Shift |
-| Crouch (toggle) / jump | C / Space |
+| Crouch (toggle or hold, set in Settings) / jump | C / Space |
 | Aim / first-person sights | Right mouse / B while aiming |
 | Swap shoulder | X |
 | Holster | Z |

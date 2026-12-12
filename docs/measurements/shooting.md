@@ -84,7 +84,7 @@ Camera pitch/yaw came from tracking the rock wall, with the character and HUD ma
 | reticle gap (visual) | hip 1.5°, ADS 0.45° → 1.35° after about 35 shots, back to rest in about 0.2 s | measured, medium |
 | ads zoom | 1.22x (ADS hFOV ≈ 64° given 75° hip); transition about 13-15 f (0.22-0.25 s) | measured |
 | pdw90.reload_time | **2.6 s** (plus about 0.2 s before auto-reload starts on empty) | measured, high |
-| fast reload | not observed | none |
+| fast reload | none: reload time is the same with rounds left or empty (confirmed by the player) | player |
 | plate.use_time | **1.3 s** (first plate in a chain 1.5 s); **0.3 s gap** between chained plates | measured, high |
 | plate.segments | 1 of 3 | measured |
 | plate.apply | drag onto vest in inventory; chains automatically until full; weapon holstered | measured |

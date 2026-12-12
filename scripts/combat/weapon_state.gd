@@ -56,8 +56,8 @@ func cancel_reload() -> void:
 func start_reload() -> bool:
 	if is_reloading() or mag >= int(stats.mag) or (reserve <= 0 and not infinite_reserve):
 		return false
-	# Assumption: "fast reload" is reloading with rounds still in the mag.
-	reload_total = float(stats.get("fast_reload_time", stats.reload_time)) if mag > 0 else float(stats.reload_time)
+	# Same time whether the mag is empty or not (confirmed by the player).
+	reload_total = float(stats.reload_time)
 	reload_left = reload_total
 	return true
 
