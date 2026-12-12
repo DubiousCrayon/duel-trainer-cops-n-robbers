@@ -31,7 +31,9 @@ scripts/
     car.gd           A car (physics body), its network sync, pushing and ramming.
     combat.gd        Bullets, hits, health, healing items (host decides).
     grenades.gd      Smoke and gas grenades.
-    training_yard.gd Grey-box test map (to be replaced by the gas-station block).
+    world_kit.gd     Base for maps: sky, ground, boxes, hooks for glass and bushes.
+    gas_station.gd   The duel map: city block, gas station, road, stadium wall.
+    training_yard.gd Grey-box test map with a 1 m checker floor.
 tests/run_tests.gd  Headless unit tests.
 docs/           This file and the video checklist.
 ```

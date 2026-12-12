@@ -45,7 +45,7 @@ func setup(owner_peer: int, vid: String, color: Color) -> void:
 	axis_lock_angular_z = true
 	can_sleep = false
 	contact_monitor = true
-	max_contacts_reported = 4
+	max_contacts_reported = 12
 	custom_integrator = false
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.0
@@ -267,6 +267,9 @@ func _forward_pushes(state: PhysicsDirectBodyState3D) -> void:
 		return
 	for i in state.get_contact_count():
 		var other := state.get_contact_collider_object(i)
+		if other and other.has_meta("glass_id") and arena:
+			arena.world.on_glass_hit(other)    # cars smash shop windows (the sill stops them)
+			continue
 		if other is Car and not (other as Car).is_sim():
 			var nrm := -state.get_contact_local_normal(i)    # from us into them
 			nrm.y = 0.0

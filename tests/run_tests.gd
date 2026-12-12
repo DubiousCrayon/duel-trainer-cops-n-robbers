@@ -19,6 +19,7 @@ func _init() -> void:
 	_test_weapon_state()
 	_test_hit_test()
 	_test_car_model()
+	_test_bushes()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -307,3 +308,13 @@ func _test_car_model() -> void:
 	check(absf(float(parked.state.fwd)) < 0.01, "empty car stops within ~0.8 s")
 	var fast := CarModel.params(data.vehicle_physics("longhorn_wild"), data.tables.tuning.vehicle)
 	check(float(fast.vmax) > float(p.vmax) * 1.4, "fast cars are much faster than the rental")
+
+
+func _test_bushes() -> void:
+	var bushes: Array[AABB] = [AABB(Vector3(-1.5, 0, -1), Vector3(3, 1.3, 2))]
+	var inside := Vector3(0, 0.8, 0)
+	var outside := Vector3(10, 1.5, 0)
+	check(WorldKit.bushes_hide(bushes, outside, inside), "someone in a bush is hidden from outside")
+	check(not WorldKit.bushes_hide(bushes, inside, outside), "from inside a bush you see out")
+	check(WorldKit.bushes_hide(bushes, Vector3(-10, 1.0, 0), Vector3(10, 1.0, 0)), "a bush between two people hides the nameplate")
+	check(not WorldKit.bushes_hide(bushes, Vector3(-10, 2.0, 0), Vector3(10, 2.0, 0)), "you can see over a bush")

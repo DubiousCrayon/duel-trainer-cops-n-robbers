@@ -62,6 +62,7 @@ func _on_match_state(s: int) -> void:
 #         --die-every=SECONDS (report own death that long into each fight)
 #         --quit-on-match-end
 #         --dev-nades=gas:2+smoke:1  (grenades in your kit; read by the lobby)
+#         --dev-cam=x,y,z:tx,ty,tz  (screenshots: a fixed camera looking at a point)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 
@@ -114,6 +115,19 @@ func _parse_dev_args() -> void:
 					Input.action_press(a))
 	if _dev.has("dev-hurt") or _dev.has("dev-press"):
 		MatchManager.state_changed.connect(_dev_script)
+	if _dev.has("dev-cam"):
+		MatchManager.state_changed.connect(func(st):
+			if st == MatchManager.State.ACTIVE and _current is Node3D:
+				var parts := str(_dev["dev-cam"]).split(":")
+				var a := parts[0].split_floats(",")
+				var b := parts[1].split_floats(",")
+				var cam := Camera3D.new()
+				cam.fov = 60
+				cam.far = 800
+				_current.add_child(cam)
+				cam.global_position = Vector3(a[0], a[1], a[2])
+				cam.look_at(Vector3(b[0], b[1], b[2]))
+				cam.current = true)
 	if _dev.has("log-speed"):
 		var t := Timer.new()
 		t.wait_time = 0.5

@@ -9,8 +9,18 @@ Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/M
 Playable now: on-foot movement, the over-the-shoulder camera, and guns with damage,
 armor, recoil, reloads, rounds and respawns, healing items, steel plates, smoke/gas grenades and cars (driving, drifting,
 bail-out damage, ramming knockdowns, pushing, shooting drivers through windows),
-in a grey-box test yard.
-Next: the gas-station city block.
+on the gas-station city block (or the grey-box training yard; pick the map in the lobby).
+
+## The map
+One city block with a gas station in the middle, a two-lane road around it with
+concrete medians, and a stadium wall as the boundary.
+- **Shop:** shoot out the front windows and jump through over the low sill. Cars smash
+  the glass but the sill stops them, and bollards block the door. Behind the shop
+  floor are a storage room, an office, restrooms and a back door. Windows come back
+  every round.
+- **Pumps, palms, light poles, guard rails, medians:** solid. Cars can't move them.
+- **Bushes:** you walk and shoot through them. Inside one you're hidden and so is your
+  nameplate, and you can see out. From outside you can't see in.
 
 ## Trying it alone
 Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.

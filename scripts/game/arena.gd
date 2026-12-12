@@ -2,13 +2,14 @@ extends Node3D
 ## The match scene: world + both players + HUD + pause menu.
 ## Reacts to MatchManager: places players at spawns each round, freezes during countdown.
 
-const World := preload("res://scripts/game/training_yard.gd")
+const Yard := preload("res://scripts/game/training_yard.gd")
+const GasStation := preload("res://scripts/game/gas_station.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Combat := preload("res://scripts/game/combat.gd")
 const Grenades := preload("res://scripts/game/grenades.gd")
 const COLORS := [Color(0.25, 0.45, 0.9), Color(0.85, 0.3, 0.25)]
 
-var world: Node3D
+var world: WorldKit
 var combat: Node
 var grenades: Node
 var players: Dictionary = {}     # peer_id -> Player
@@ -20,7 +21,8 @@ var _pause: Control
 
 
 func _ready() -> void:
-	world = World.new()
+	world = Yard.new() if str(MatchManager.settings.get("map", "gas_station")) == "training_yard" else GasStation.new()
+	world.name = "World"
 	add_child(world)
 	combat = Combat.new()
 	combat.arena = self
@@ -66,14 +68,17 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Nameplates hide when smoke is between you and the other player.
+## Nameplates hide when smoke or a bush is between you and the other player.
 func _process(_delta: float) -> void:
 	if local_player == null or local_player.cam == null:
 		return
-	var eye: Vector3 = local_player.cam.camera.global_position
+	# Judge from your character's head, not the camera (which sits behind you).
+	var eye: Vector3 = local_player.global_position + Vector3(0, local_player.current_height() - 0.2, 0)
+	world.update_local_view(eye)
 	for p in players.values():
 		if p != local_player:
-			p.set_nameplate_hidden(grenades.blocks_view(eye, p.global_position + Vector3(0, 1.2, 0)))
+			var head: Vector3 = p.global_position + Vector3(0, p.current_height() - 0.2, 0)
+			p.set_nameplate_hidden(grenades.blocks_view(eye, head) or world.hides_nameplate(eye, head))
 
 
 func _exit_tree() -> void:
@@ -83,6 +88,7 @@ func _exit_tree() -> void:
 func _on_state(s: int) -> void:
 	if s == MatchManager.State.COUNTDOWN:
 		grenades.clear_all()
+		world.reset_round()
 		_sync_cars()
 		_place_all()
 		if local_player:
@@ -97,12 +103,19 @@ func _place_all() -> void:
 	var ids: Array = players.keys()
 	ids.sort()
 	var spawns: Array = world.spawns
-	if "--dev-close" in OS.get_cmdline_user_args():
+	if "--dev-close" in OS.get_cmdline_user_args() and world is Yard:
 		# Test: 20 m apart in the open, facing each other; the cars line up head-on.
 		spawns = [Transform3D(Basis(Vector3.UP, PI), Vector3(-53.6, 0.1, 40)), Transform3D(Basis.IDENTITY, Vector3(-60, 0.1, 60))]
+	var dev_spawn := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--dev-spawn="):      # test: x,z,yaw_deg for this game's player
+			dev_spawn = arg.trim_prefix("--dev-spawn=")
 	for i in ids.size():
 		var p: Player = players[ids[i]]
 		var sp: Transform3D = spawns[i % spawns.size()]
+		if dev_spawn != "" and p.is_local:
+			var v := dev_spawn.split_floats(",")
+			sp = Transform3D(Basis(Vector3.UP, deg_to_rad(v[2])), Vector3(v[0], 0.1, v[1]))
 		if p.is_local:
 			p.place(sp)
 		# Each player's car waits 3.2 m to their right (door ~1.8 m away), same heading (both games do this).

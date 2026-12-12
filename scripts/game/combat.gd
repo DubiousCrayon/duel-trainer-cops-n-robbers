@@ -291,6 +291,12 @@ func _trace(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, b: Dic
 	var best := {}
 	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 	var wh := space.intersect_ray(q)
+	# Glass breaks and the bullet carries on through it.
+	var tries := 0
+	while wh and tries < 4 and arena.world.on_glass_hit(wh.collider):
+		q.exclude = q.exclude + [wh.rid]
+		wh = space.intersect_ray(q)
+		tries += 1
 	if wh:
 		best = {"kind": "world", "point": wh.position, "t": from.distance_to(wh.position) / maxf(0.0001, from.distance_to(to))}
 	# Cars: only the lower body stops bullets (windows and underneath are open).

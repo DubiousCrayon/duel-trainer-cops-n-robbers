@@ -4,6 +4,7 @@
     "'schema' drives the lobby settings UI and the allowed ranges."
   ],
   "settings": {
+    "map": "gas_station",
     "mode": "rounds",
     "rounds_to_win": 3,
     "kills_to_win": 10,
@@ -23,6 +24,7 @@
     "max_grenades": 3
   },
   "schema": [
+    {"key": "map", "label": "Map", "type": "enum", "options": ["gas_station", "training_yard"], "option_labels": ["Gas station block", "Training yard (grey box)"]},
     {"key": "mode", "label": "Mode", "type": "enum", "options": ["rounds", "kills"], "option_labels": ["Rounds (one life each)", "Kills (respawns)"]},
     {"key": "rounds_to_win", "label": "Rounds to win (Rounds mode)", "type": "int", "min": 1, "max": 15},
     {"key": "kills_to_win", "label": "Kills to win (Kills mode)", "type": "int", "min": 1, "max": 100},
