@@ -54,6 +54,9 @@ func _remote_throw(gid: int, thrower: int, kind: String, origin: Vector3, vel: V
 
 
 func _spawn(gid: int, thrower: int, kind: String, origin: Vector3, vel: Vector3) -> void:
+	var who = arena.players.get(thrower) if arena else null
+	if who:
+		who.on_throw()
 	var m := MeshInstance3D.new()
 	m.mesh = _ball_mesh
 	var mat := StandardMaterial3D.new()

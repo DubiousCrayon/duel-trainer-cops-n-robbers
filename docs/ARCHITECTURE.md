@@ -32,11 +32,17 @@ scripts/
     combat.gd        Bullets, hits, health, healing items (host decides).
     grenades.gd      Smoke and gas grenades.
     sound_cues.gd    Sound visualisation: noise sources -> HUD direction icons (data/sounds.json).
+    character_rig.gd The animated person: CC0 body, painted-on clothes in the player's colour,
+                     AnimationTree from the CC0 animation library, arm IK for long guns.
+    gun_model.gd     A weapon's 3D model sized to real length; grip, foregrip, stock and muzzle points.
     bush_mesh.gd     The one bush shape, built per size.
-    world_kit.gd     Base for maps: sky, ground, boxes, hooks for glass and bushes.
+    surfaces.gd      Textured map materials (asphalt, concrete, stucco...), world-space mapped.
+    world_kit.gd     Base for maps: sky, sun, ground, boxes, hooks for glass and bushes.
     gas_station.gd   The duel map: city block, gas station, road, stadium wall.
     training_yard.gd Grey-box test map with a 1 m checker floor.
 tests/run_tests.gd  Headless unit tests.
+tools/bake_clothing_mask.py  Rebuilds assets/characters/body/clothing_mask.png from the body model.
+assets/         Free (CC0) art; see assets/CREDITS.md.
 docs/           This file and the video checklist.
 ```
 
@@ -77,3 +83,17 @@ own. Kinds, icons and distances are in `data/sounds.json`. A new sound means a n
 there, plus a source that reports it; the HUD needs no changes (an unknown icon is a dot).
 The cues are worked out on each machine from the player and car state the two games
 already share, so they add no network traffic.
+
+## Characters and guns
+`CharacterRig` is built in code from `assets/characters`. Player feeds it what the
+character is doing each frame (speed, crouch, airborne, aiming, pitch, driving, dead,
+knocked) from its own state or from the other player's snapshots, and calls
+`play_action()` for reload, heal and throw. The library only has pistol poses, so for
+long guns the stock goes in the right shoulder and two-bone IK puts both hands on the
+gun (`HandTurn` then turns each hand onto its grip). Pistols ride in the right hand.
+The gun always points where the player aims, so it lines up with the shot.
+
+Each weapon names its model in `data/weapons.json` (`model`, optional `model_len_m`,
+`grip_frac`, `fore_frac`). The other player's game shows the right gun from their
+loadout plus a state flag for which slot is out.
+

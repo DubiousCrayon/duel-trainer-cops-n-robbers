@@ -61,7 +61,13 @@ var _climb_left := 0.0
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _visual: Node3D
-var _gun: MeshInstance3D
+var rig: CharacterRig                # animated person (null if the model files are missing)
+var reloading := false
+var _was_reloading := false
+var _was_busy_anim := false
+var _gun: Node3D
+var _gun_model: GunModel
+var _gun_model_id := ""
 var _flash: MeshInstance3D
 var _nameplate: Label3D
 var _snapshots: Array = []
@@ -211,46 +217,48 @@ func _build_body(color: Color) -> void:
 
 	_visual = Node3D.new()
 	add_child(_visual)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	var body := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = 0.3
-	cm.height = 1.5
-	body.mesh = cm
-	body.position.y = 0.75
-	body.material_override = mat
-	_visual.add_child(body)
-	var head := MeshInstance3D.new()
-	var hm := SphereMesh.new()
-	hm.radius = 0.16
-	hm.height = 0.32
-	head.mesh = hm
-	head.position.y = STAND_HEIGHT - 0.17
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.85, 0.7, 0.55)
-	head.material_override = skin
-	_visual.add_child(head)
-	_gun = MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(0.07, 0.12, 0.55)
-	_gun.mesh = gm
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.12, 0.12, 0.12)
-	_gun.material_override = gmat
-	_visual.add_child(_gun)
+	if CharacterRig.available():
+		rig = CharacterRig.new(color)
+		_visual.add_child(rig)
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		var body := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.3
+		cm.height = 1.5
+		body.mesh = cm
+		body.position.y = 0.75
+		body.material_override = mat
+		_visual.add_child(body)
+		var head := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.16
+		hm.height = 0.32
+		head.mesh = hm
+		head.position.y = STAND_HEIGHT - 0.17
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.85, 0.7, 0.55)
+		head.material_override = skin
+		_visual.add_child(head)
+	_gun = Node3D.new()
+	_gun.name = "GunHolder"
+	if rig:
+		rig.hand_r.add_child(_gun)
+	else:
+		_visual.add_child(_gun)
 	_flash = MeshInstance3D.new()
 	var fm := SphereMesh.new()
-	fm.radius = 0.09
-	fm.height = 0.18
+	fm.radius = 0.07
+	fm.height = 0.14
 	_flash.mesh = fm
 	var fmat := StandardMaterial3D.new()
 	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fmat.albedo_color = Color(1.0, 0.7, 0.25)
 	_flash.material_override = fmat
-	_flash.position = Vector3(0, 0, -0.35)
 	_flash.visible = false
 	_gun.add_child(_flash)
+	_gun_model_id = ""
 
 	_nameplate = Label3D.new()
 	_nameplate.text = display_name
@@ -265,6 +273,115 @@ func _build_body(color: Color) -> void:
 
 func set_nameplate_hidden(hidden: bool) -> void:
 	_nameplate.visible = not hidden and not is_local
+
+
+## From the wrist bone to the palm, in the gun's own frame (x right, y up, -z forward).
+const GUN_GRIP_OFFSET := Vector3(-0.02, -0.03, -0.07)
+## Where the butt sits from the right shoulder joint, in the gun's frame: a little in
+## toward the chest and down.
+## Same for a handgun held by the pistol clips' own right hand.
+const PISTOL_GRIP_OFFSET := Vector3(-0.015, 0.015, -0.045)
+const SHOULDER_POCKET := Vector3(-0.06, -0.05, -0.03)
+const LEFT_WRIST_OFFSET := Vector3(-0.04, -0.04, 0.07)
+## Left hand under the foregrip in the gun's frame: fingers forward and a little
+## right (bone +Y), palm up and a little right (+X), thumb along the left side (+Z).
+var LEFT_HAND_TURN := _hand_basis(Vector3(0.45, 0.1, -1.0), Vector3(0.5, 1.0, 0.0))
+## Right hand on the pistol grip: fingers forward and down, palm facing left
+## (the bone's +X is the back of the hand, so it points right).
+var RIGHT_HAND_TURN := _hand_basis(Vector3(-0.15, -0.45, -1.0), Vector3(1.0, 0.0, 0.0))
+
+
+func _update_rig(delta: float) -> void:
+	_visual.rotation = Vector3(0, body_yaw, 0)
+	_visual.position = Vector3.ZERO
+	var flat := Vector2(velocity.x, velocity.z)
+	var facing := Vector2(-sin(body_yaw), -cos(body_yaw))
+	var busy := items_busy()
+	rig.update(delta, {
+		"speed": flat.length() if not in_vehicle else 0.0,
+		"backwards": flat.length() > 0.3 and flat.normalized().dot(facing) < -0.3,
+		"crouch": smoothstep(0.0, 1.0, _crouch_t),
+		"airborne": airborne and not in_vehicle,
+		"holding": holding == "weapon" and not in_vehicle,
+		"aiming": aiming,
+		"pitch": aim_pitch,
+		"driving": in_vehicle,
+		"dead": dead,
+		"knocked": knocked,
+		"two_hand": _gun.visible and _gun_model != null and _gun_model.foregrip != null,
+	})
+	if reloading and not _was_reloading:
+		rig.play_action("reload")
+	_was_reloading = reloading
+	if busy and not _was_busy_anim:
+		rig.play_action("heal")
+	_was_busy_anim = busy
+
+
+static func _hand_basis(fingers: Vector3, palm: Vector3) -> Basis:
+	var y := fingers.normalized()
+	var x := (palm - y * palm.dot(y)).normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## The gun sits in the right hand and points where the player aims (lowered
+## a little when not aiming), so it lines up with the shot whatever the clip.
+func _place_gun_in_hand() -> void:
+	if not _gun.visible:
+		return
+	_gun.top_level = true
+	var yaw := aim_yaw if aiming else body_yaw
+	var one_hand := _gun_model == null or _gun_model.foregrip == null
+	var pitch := aim_pitch if aiming else (-0.6 if sprinting else (-0.12 if one_hand else -0.3))
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	if one_hand:
+		_gun.global_transform = Transform3D(b, rig.hand_r.global_position + b * PISTOL_GRIP_OFFSET)
+		return
+	# Long gun: stock in the right shoulder pocket, both hands brought to it.
+	var shoulder := rig.shoulder_r.global_position
+	_gun.global_transform = Transform3D(b, shoulder + b * SHOULDER_POCKET - b * _gun_model.butt.position)
+	var grip := _gun.global_position
+	rig.right_target.global_position = grip - b * GUN_GRIP_OFFSET
+	rig.right_pole.global_position = grip + b * Vector3(0.4, -0.6, 0.3)
+	var fg := _gun_model.foregrip.global_position
+	rig.left_target.global_position = fg + b * LEFT_WRIST_OFFSET
+	rig.left_pole.global_position = fg + b * Vector3(-0.35, -0.6, 0.25)
+	rig.left_hand_basis = b * LEFT_HAND_TURN
+	rig.right_hand_basis = b * RIGHT_HAND_TURN
+
+
+## Grenade thrown (both games call this).
+func on_throw() -> void:
+	if rig:
+		rig.play_action("throw")
+
+
+## Stats of the gun in hand: our own weapon state, or the other player's
+## loadout for the slot their state says they hold.
+func _shown_gun_stats() -> Dictionary:
+	var w = current_weapon()
+	if w:
+		return w.stats
+	var lo: Dictionary = Net.players.get(peer_id, {}).get("loadout", {})
+	if lo.is_empty():
+		lo = Loadout.default_loadout(Data)
+	var id := str(lo.get(equipped, lo.get("primary", "")))
+	if id == "" or not Data.tables.weapons.weapons.has(id):
+		return {}
+	return Data.weapon(id, int(lo.get("primary_mk", 1)) if equipped == "primary" else 1)
+
+
+func _refresh_gun_model() -> void:
+	var stats := _shown_gun_stats()
+	var id := str(stats.get("id", ""))
+	if id == _gun_model_id:
+		return
+	_gun_model_id = id
+	if _gun_model:
+		_gun_model.queue_free()
+	_gun_model = GunModel.new(stats)
+	_gun.add_child(_gun_model)
+	_flash.position = _gun_model.muzzle.position
 
 
 func show_muzzle_flash() -> void:
@@ -782,7 +899,7 @@ func sound_cues(out: Array) -> void:
 func _flags() -> int:
 	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 \
 		| int(holding == "weapon") << 4 | int(dead) << 5 | int(airborne) << 6 \
-		| int(in_vehicle) << 7 | int(knocked) << 8
+		| int(in_vehicle) << 7 | int(knocked) << 8 | int(reloading) << 9 | int(equipped == "secondary") << 10
 
 
 @rpc("authority", "unreliable_ordered", "call_remote")
@@ -821,6 +938,9 @@ func _interpolate() -> void:
 	airborne = f & 64 != 0
 	in_vehicle = f & 128 != 0
 	knocked = f & 256 != 0
+	reloading = f & 512 != 0
+	if holding == "weapon":
+		equipped = "secondary" if f & 1024 != 0 else "primary"
 	while _snapshots.size() > 2 and float(_snapshots[1][0]) < render_t:
 		_snapshots.pop_front()
 
@@ -833,16 +953,26 @@ func _update_visuals(delta: float) -> void:
 	var h := current_height()
 	_capsule.height = h
 	_shape.position.y = h * 0.5
-	_visual.scale = Vector3(1, h / STAND_HEIGHT, 1)
 	var lying := dead or knocked
-	_visual.rotation = Vector3(-PI * 0.5 if lying else 0.0, body_yaw, 0)
-	_visual.position.y = 0.3 if lying else 0.0
+	if rig:
+		if is_local:
+			var w := current_weapon()
+			reloading = w != null and w.is_reloading()
+		_update_rig(delta)
+	else:
+		_visual.scale = Vector3(1, h / STAND_HEIGHT, 1)
+		_visual.rotation = Vector3(-PI * 0.5 if lying else 0.0, body_yaw, 0)
+		_visual.position.y = 0.3 if lying else 0.0
 
 	_nameplate.position.y = h + 0.25
 	# Hide your own body in first-person sights.
 	_visual.visible = not (is_local and cam and cam.first_person)
-	_gun.visible = holding == "weapon" and not dead and not in_vehicle
-	if aiming:
+	_gun.visible = holding == "weapon" and not dead and not in_vehicle and not knocked
+	if _gun.visible:
+		_refresh_gun_model()
+	if rig:
+		_place_gun_in_hand()
+	elif aiming:
 		_gun.position = Vector3(0.22, STAND_HEIGHT - 0.42, -0.35)
 		_gun.rotation = Vector3(aim_pitch, aim_yaw - body_yaw, 0)
 	else:

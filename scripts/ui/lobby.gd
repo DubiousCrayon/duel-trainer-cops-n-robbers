@@ -82,6 +82,12 @@ func _ready() -> void:
 				var p := part.split(":")
 				_loadout.grenades[p[0]] = int(p[1])
 			Net.set_loadout.call_deferred(_loadout)
+		elif a.begins_with("--dev-guns="):  # automated tests: primary+secondary ids
+			var g := a.trim_prefix("--dev-guns=").split("+")
+			_loadout.primary = g[0]
+			if g.size() > 1:
+				_loadout.secondary = g[1]
+			Net.set_loadout.call_deferred(_loadout)
 	_build_settings()
 	_build_loadout()
 	_refresh_players()

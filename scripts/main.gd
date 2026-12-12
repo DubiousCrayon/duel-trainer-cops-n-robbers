@@ -62,6 +62,7 @@ func _on_match_state(s: int) -> void:
 #         --die-every=SECONDS (report own death that long into each fight)
 #         --quit-on-match-end
 #         --dev-nades=gas:2+smoke:1  (grenades in your kit; read by the lobby)
+#         --dev-guns=harris500+lbr44  (primary+secondary ids; read by the lobby)
 #         --dev-cam=x,y,z:tx,ty,tz  (screenshots: a fixed camera looking at a point)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)

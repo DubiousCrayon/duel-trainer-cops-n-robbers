@@ -297,7 +297,8 @@
           "mag": 20,
           "full_range": 100
         }
-      }
+      },
+      "model": "AssaultRifle_5"
     },
     "kl545": {
       "name": "KL-545",
@@ -318,7 +319,8 @@
           "mag": 45,
           "full_range": 50
         }
-      }
+      },
+      "model": "AssaultRifle_1"
     },
     "rc556": {
       "name": "RC 5.56",
@@ -339,7 +341,8 @@
           "mag": 50,
           "full_range": 60
         }
-      }
+      },
+      "model": "AssaultRifle2_1"
     },
     "sr_reaper": {
       "name": "SR Reaper",
@@ -360,7 +363,9 @@
           "mag": 40,
           "full_range": 70
         }
-      }
+      },
+      "model": "SniperRifle_1",
+      "model_len_m": 1.15
     },
     "star_h": {
       "name": "STAR-H",
@@ -381,7 +386,11 @@
           "mag": 40,
           "full_range": 55
         }
-      }
+      },
+      "model": "Bullpup_1",
+      "model_len_m": 0.75,
+      "grip_frac": 0.55,
+      "fore_frac": 0.8
     },
     "lm249": {
       "name": "LM 249",
@@ -394,7 +403,10 @@
           "mag": 200,
           "full_range": 75
         }
-      }
+      },
+      "model": "Bullpup_3",
+      "grip_frac": 0.5,
+      "fore_frac": 0.75
     },
     "ap_scalar": {
       "name": "AP Scalar",
@@ -415,7 +427,9 @@
           "mag": 45,
           "full_range": 34
         }
-      }
+      },
+      "model": "SubmachineGun_4",
+      "model_len_m": 0.45
     },
     "cb45": {
       "name": "CB45",
@@ -436,7 +450,8 @@
           "mag": 40,
           "full_range": 40
         }
-      }
+      },
+      "model": "SubmachineGun_2"
     },
     "jp7": {
       "name": "JP-7",
@@ -457,7 +472,8 @@
           "mag": 40,
           "full_range": 31
         }
-      }
+      },
+      "model": "SubmachineGun_3"
     },
     "mc10": {
       "name": "MC-10",
@@ -478,7 +494,9 @@
           "mag": 40,
           "full_range": 29
         }
-      }
+      },
+      "model": "SubmachineGun_1",
+      "model_len_m": 0.45
     },
     "pdw90": {
       "name": "PDW90",
@@ -500,7 +518,9 @@
           "full_range": 35
         }
       },
-      "reload_time": 2.6
+      "reload_time": 2.6,
+      "model": "SubmachineGun_5",
+      "model_len_m": 0.5
     },
     "harris500": {
       "name": "Harris 500",
@@ -521,7 +541,8 @@
           "mag": 7,
           "full_range": 9
         }
-      }
+      },
+      "model": "Shotgun_1"
     },
     "ordr12": {
       "name": "ORDR-12",
@@ -542,7 +563,8 @@
           "mag": 8,
           "full_range": 9
         }
-      }
+      },
+      "model": "Shotgun_4"
     },
     "tag12k": {
       "name": "TAG-12K",
@@ -563,7 +585,9 @@
           "mag": 8,
           "full_range": 10
         }
-      }
+      },
+      "model": "Shotgun_ShortStock",
+      "model_len_m": 0.85
     },
     "dp9": {
       "name": "DP-9",
@@ -576,7 +600,8 @@
           "mag": 14,
           "full_range": 20
         }
-      }
+      },
+      "model": "Pistol_1"
     },
     "lbr44": {
       "name": "LBR-44",
@@ -589,7 +614,9 @@
           "mag": 6,
           "full_range": 35
         }
-      }
+      },
+      "model": "Revolver_1",
+      "model_len_m": 0.27
     },
     "vulture50": {
       "name": "Vulture 50",
@@ -602,7 +629,9 @@
           "mag": 7,
           "full_range": 40
         }
-      }
+      },
+      "model": "Pistol_5",
+      "model_len_m": 0.26
     }
   },
   "per_weapon_notes": {

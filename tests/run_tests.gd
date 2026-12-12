@@ -22,6 +22,7 @@ func _init() -> void:
 	_test_bushes()
 	_test_car_shape()
 	_test_sound_cues()
+	_test_gun_models()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -356,3 +357,19 @@ func _test_sound_cues() -> void:
 	check(absf(SoundCues.screen_angle(PI * 0.5, ear, Vector3(-10, 0, 0))) < 0.01, "turned left, sound on the left is ahead")
 	eq(SoundCues.strength(ear, Vector3(0, 0, 20), 14.0), 0.0, "out of earshot")
 	check(absf(SoundCues.strength(ear, Vector3(0, 0, 7), 14.0) - 0.5) < 0.001, "half way = half strength")
+
+
+func _test_gun_models() -> void:
+	for id in data.weapon_ids():
+		var st: Dictionary = data.weapon(id, 1)
+		check(GunModel.available(st), "%s has a model file" % id)
+		var g := GunModel.new(st)
+		var target := float(st.get("model_len_m", GunModel.CLASS_LEN[st["class"]]))
+		check(absf((g.butt.position.z - g.muzzle.position.z) - target) < 0.02, "%s is %.2f m long" % [id, target])
+		check(g.muzzle.position.z < -0.03, "%s muzzle is in front of the grip" % id)
+		check(g.butt.position.z > 0.0, "%s stock end is behind the grip" % id)
+		eq(g.foregrip != null, st["class"] != "pistol", "%s two-handed unless a pistol" % id)
+		if g.foregrip:
+			check(g.foregrip.position.z < 0.0 and g.foregrip.position.z > g.muzzle.position.z, "%s foregrip between grip and muzzle" % id)
+		g.free()
+
