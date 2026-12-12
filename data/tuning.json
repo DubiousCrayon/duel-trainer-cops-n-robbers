@@ -94,11 +94,12 @@
     },
     "ram": {
       "knockdown_s": 1.8,
-      "min_speed_kmh": 15.0,
+      "min_speed_kmh": 5.0,
       "damage": 0,
       "can_shoot_while_down": false,
       "can_move_while_down": false,
-      "fling_speed_mult": 0.6
+      "fling_speed_mult": 0.6,
+      "_note": "Measured: no damage, ~1.8 s down. No minimum speed was seen in the clips, so 5 km/h."
     },
     "can_shoot_from_inside": false,
     "can_heal_inside": true,
@@ -113,7 +114,20 @@
       "brake_decel_m_s2": 9.5,
       "drift_style": "slidey",
       "slide_speed_loss": 0.25,
-      "drift_grows_with_speed": true
+      "drift_grows_with_speed": true,
+      "reverse_max_kmh": 25.0,
+      "coast_decel_m_s2": 1.5,
+      "parked_decel_m_s2": 7.0,
+      "min_turn_radius_m": 5.5,
+      "max_yaw_rate_deg_s": 95.0,
+      "yaw_response_per_s": 7.0,
+      "lateral_grip_low_speed": 14.0,
+      "lateral_grip_top_speed": 2.6,
+      "grip_fade_speed_kmh": 110.0,
+      "handbrake_grip_mult": 0.25,
+      "slide_momentum_kept": 0.0,
+      "slide_drag_per_s": 0.5,
+      "_tuning_note": "slide_drag_per_s: forward speed lost per second per m/s of sideways slide (this is what makes drifts cost ~25% speed)."
     },
     "push": {
       "_note": "Equal-mass push: pusher drops to ~half speed, pushed car sticks to bumper, barely rotates, stops ~0.8 s after release."

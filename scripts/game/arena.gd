@@ -12,6 +12,8 @@ var world: Node3D
 var combat: Node
 var grenades: Node
 var players: Dictionary = {}     # peer_id -> Player
+var cars: Dictionary = {}        # owner peer_id -> Car
+var _car_holder: Node3D
 var local_player: Player
 var _hud: Control
 var _pause: Control
@@ -39,9 +41,15 @@ func _ready() -> void:
 		p.setup(id, id == Net.my_id(), Net.player_name(id), COLORS[i % COLORS.size()])
 		p.combat = combat
 		p.grenades = grenades
+		p.arena = self
 		players[id] = p
 		if p.is_local:
 			local_player = p
+
+	_car_holder = Node3D.new()
+	_car_holder.name = "Cars"
+	add_child(_car_holder)
+	_sync_cars()
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -75,6 +83,7 @@ func _exit_tree() -> void:
 func _on_state(s: int) -> void:
 	if s == MatchManager.State.COUNTDOWN:
 		grenades.clear_all()
+		_sync_cars()
 		_place_all()
 		if local_player:
 			local_player.reset_loadout()
@@ -89,12 +98,97 @@ func _place_all() -> void:
 	ids.sort()
 	var spawns: Array = world.spawns
 	if "--dev-close" in OS.get_cmdline_user_args():
-		# Test: 20 m apart in the open, facing each other.
-		spawns = [Transform3D(Basis(Vector3.UP, PI), Vector3(-50, 0.1, 40)), Transform3D(Basis.IDENTITY, Vector3(-50, 0.1, 60))]
+		# Test: 20 m apart in the open, facing each other; the cars line up head-on.
+		spawns = [Transform3D(Basis(Vector3.UP, PI), Vector3(-53.6, 0.1, 40)), Transform3D(Basis.IDENTITY, Vector3(-60, 0.1, 60))]
 	for i in ids.size():
 		var p: Player = players[ids[i]]
+		var sp: Transform3D = spawns[i % spawns.size()]
 		if p.is_local:
-			p.place(spawns[i % spawns.size()])
+			p.place(sp)
+		# Each player's car waits 3.2 m to their right (door ~1.8 m away), same heading (both games do this).
+		var c: Car = cars.get(ids[i])
+		if c:
+			c.park(Transform3D(sp.basis, sp.origin + sp.basis.x * 3.2 + Vector3(0, 0.05, 0)))
+	# Both games seat everyone themselves (no message needed, same settings on both).
+	if bool(MatchManager.settings.get("start_in_vehicle", false)):
+		for id in ids:
+			if cars.has(id):
+				_enter(id, id)
+
+
+## Make sure each player has their chosen car (it can change between rounds).
+func _sync_cars() -> void:
+	var ids: Array = players.keys()
+	ids.sort()
+	for i in ids.size():
+		var id: int = ids[i]
+		var vid := str(Net.players.get(id, {}).get("loadout", {}).get("vehicle", "fukurou_spark"))
+		var c: Car = cars.get(id)
+		if c and c.vehicle_id == vid:
+			continue
+		if c:
+			_car_holder.remove_child(c)
+			c.queue_free()
+		c = Car.new()
+		c.setup(id, vid, COLORS[i % COLORS.size()].lerp(Color(0.85, 0.85, 0.85), 0.35))
+		c.arena = self
+		_car_holder.add_child(c)
+		cars[id] = c
+
+
+# ---------------------------------------------------------------- getting in / out (host decides)
+
+func request_enter(c: Car) -> void:
+	if Net.is_host():
+		_req_enter_host(Net.my_id(), c.owner_id)
+	else:
+		_req_enter.rpc_id(1, c.owner_id)
+
+
+@rpc("any_peer", "reliable")
+func _req_enter(car_owner: int) -> void:
+	if multiplayer.is_server():
+		_req_enter_host(multiplayer.get_remote_sender_id(), car_owner)
+
+
+func _req_enter_host(peer: int, car_owner: int) -> void:
+	var c: Car = cars.get(car_owner)
+	if c == null or c.driver != 0 or combat.is_dead(peer) or not MatchManager.is_fighting():
+		return
+	_enter.rpc(car_owner, peer)
+
+
+@rpc("authority", "call_local", "reliable")
+func _enter(car_owner: int, peer: int) -> void:
+	var c: Car = cars.get(car_owner)
+	if c == null:
+		return
+	c.set_driver(peer)
+	if peer == Net.my_id() and local_player:
+		local_player.enter_car(c)
+
+
+func request_exit(c: Car) -> void:
+	c.driver = 0
+	if Net.is_host():
+		_exit.rpc(c.owner_id)
+	else:
+		_req_exit.rpc_id(1, c.owner_id)
+
+
+@rpc("any_peer", "reliable")
+func _req_exit(car_owner: int) -> void:
+	if multiplayer.is_server():
+		var c: Car = cars.get(car_owner)
+		if c and c.driver == multiplayer.get_remote_sender_id():
+			_exit.rpc(car_owner)
+
+
+@rpc("authority", "call_local", "reliable")
+func _exit(car_owner: int) -> void:
+	var c: Car = cars.get(car_owner)
+	if c:
+		c.driver = 0
 
 
 ## Host: Kills mode, someone's respawn timer finished.

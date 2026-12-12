@@ -117,6 +117,7 @@ func _draw() -> void:
 	_draw_slots(vp, k)
 	_draw_reticle(vp)
 	_draw_item_use(vp, k)
+	_draw_car_ui(vp, k)
 	if Settings.show_fps:
 		_text(Vector2(vp.x * 0.02, vp.y * 0.02 + 12 * k), "FPS: %d   PING: %d MS" % [Engine.get_frames_per_second(), _ping_ms()], int(13 * k), Color(1, 1, 1, 0.8))
 		if player:
@@ -301,6 +302,26 @@ func _draw_item_use(vp: Vector2, k: float) -> void:
 		_text(Vector2(c.x - 200 * k, c.y + 34 * k), _toast, int(15 * k), Color(1, 0.85, 0.4, clampf(_toast_t * 2.0, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, 400 * k)
 
 
+## "E  Get in" near a car's driver door; the hold-E ring while getting out.
+func _draw_car_ui(vp: Vector2, k: float) -> void:
+	if player == null or player.dead:
+		return
+	var key := Settings.binding_label(str(Settings.binds.get("interact", "key:%d" % KEY_E)))
+	if player.car == null and not player.knocked:
+		var c: Car = player.nearest_enterable_car()
+		if c:
+			var y := vp.y * 0.70
+			var t := "%s   Get in" % key
+			_text(Vector2(vp.x * 0.5 - 200 * k, y), c.display_name().to_upper(), int(14 * k), Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 400 * k)
+			_text(Vector2(vp.x * 0.5 - 200 * k, y + 24 * k), t, int(17 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 400 * k)
+	elif player.car and player.exit_hold > 0.0:
+		var c2 := vp * 0.5 + Vector2(0, vp.y * 0.12)
+		var r := 22.0 * k
+		draw_arc(c2, r, 0, TAU, 48, Color(0, 0, 0, 0.45), 5.0 * k)
+		draw_arc(c2, r, -PI * 0.5, -PI * 0.5 + TAU * player.exit_hold, 48, LIME, 5.0 * k)
+		_text(Vector2(c2.x - 100 * k, c2.y + r + 22 * k), "Get out", int(14 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200 * k)
+
+
 func _draw_reticle(vp: Vector2) -> void:
 	if player == null or player.cam == null or player.dead:
 		return
@@ -310,7 +331,7 @@ func _draw_reticle(vp: Vector2) -> void:
 	var shadow := Color(0, 0, 0, 0.5)
 	draw_circle(c + Vector2(0.5, 0.5), w * 0.9, shadow)
 	draw_circle(c, w * 0.75, col)
-	if player.holding == "weapon":
+	if player.holding == "weapon" and not player.in_vehicle:
 		var half_v := deg_to_rad(player.cam.camera.fov) * 0.5
 		var gap := tan(deg_to_rad(_gap_deg)) / tan(half_v) * (vp.y * 0.5)
 		var tick := 10.0 * vp.y / 720.0

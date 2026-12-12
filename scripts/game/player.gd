@@ -8,6 +8,8 @@ const STAND_HEIGHT := 1.85
 const CROUCH_HEIGHT := 1.25
 const RADIUS := 0.35
 const INTERP_DELAY := 0.1
+const SEATED_HEIGHT := 1.0
+const DOWN_HEIGHT := 0.6
 
 var peer_id := 1
 var is_local := false
@@ -30,7 +32,13 @@ var aim_yaw := 0.0
 var aim_pitch := 0.0
 var moving := false
 var airborne := false
-var in_vehicle := false            # set by the car code (cars come later)
+var in_vehicle := false
+var knocked := false               # rammed: on the ground, no control
+var car: Car                       # local player: the car we're driving
+var arena: Node
+var exit_hold := 0.0               # 0..1 hold-E ring while driving
+var _exit_after := -1.0
+var _knock_left := 0.0
 
 # weapons (local player only)
 var weapons: Dictionary = {}       # "primary"/"secondary" -> WeaponState
@@ -153,6 +161,10 @@ func items_busy() -> bool:
 
 
 func place(xform: Transform3D) -> void:
+	if car:
+		_leave_car(false)
+	knocked = false
+	_knock_left = 0.0
 	global_position = xform.origin
 	velocity = Vector3.ZERO
 	var fwd := -xform.basis.z
@@ -171,6 +183,10 @@ func current_weapon() -> WeaponState:
 
 
 func current_height() -> float:
+	if in_vehicle:
+		return SEATED_HEIGHT
+	if knocked:
+		return DOWN_HEIGHT
 	return lerpf(STAND_HEIGHT, CROUCH_HEIGHT, smoothstep(0.0, 1.0, _crouch_t))
 
 
@@ -264,6 +280,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if dead:
 		return
+	if event.is_action_pressed("interact") and car == null and not knocked and not frozen:
+		var c := nearest_enterable_car()
+		if c:
+			arena.request_enter(c)
+		return
+	if car:
+		# In a car: only healing (3 / 4 / T) works.
+		if event.is_action_pressed("slot_heal") or event.is_action_pressed("slot_plate") or event.is_action_pressed("cycle_heal"):
+			pass
+		else:
+			return
 	if event.is_action_pressed("shoulder_swap"):
 		cam.swap_shoulder()
 	elif event.is_action_pressed("crouch") and not frozen:
@@ -360,7 +387,14 @@ func _update_holding() -> void:
 
 func _local_move(delta: float) -> void:
 	_update_holding()
-	var can_act := not frozen and not input_blocked and not dead
+	if car:
+		_drive(delta)
+		return
+	if knocked:
+		_knock_left -= delta
+		if _knock_left <= 0.0:
+			knocked = false
+	var can_act := not frozen and not input_blocked and not dead and not knocked
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_act else Vector2.ZERO
 	aiming = can_act and holding == "weapon" and Input.is_action_pressed("aim")
 	if not aiming:
@@ -383,7 +417,11 @@ func _local_move(delta: float) -> void:
 	var cur := Vector2(velocity.x, velocity.z)
 	var sprint_ref := float(_p.sprint_speed.weapon)
 	var rate := sprint_ref / maxf(0.01, float(_p.accel_time_s if target.length() >= cur.length() else _p.decel_time_s))
-	if is_on_floor():
+	if knocked:
+		# Tumbling after a ram: slide to a stop instead of the normal quick stop.
+		if is_on_floor():
+			cur = cur.move_toward(Vector2.ZERO, 7.0 * delta)
+	elif is_on_floor():
 		cur = cur.move_toward(target, rate * delta)
 	else:
 		cur = cur.move_toward(target, rate * float(_p.air_control) * delta)
@@ -423,6 +461,8 @@ func _local_move(delta: float) -> void:
 func _local_shoot(delta: float) -> void:
 	var w := current_weapon()
 	var can_act := not frozen and not input_blocked and not dead
+	if car or knocked:
+		can_act = false
 	var trigger := can_act and holding == "weapon" and Input.is_action_pressed("fire")
 	if _fire_needs_release:
 		if not Input.is_action_pressed("fire"):
@@ -537,6 +577,140 @@ func _update_arc() -> void:
 	im.surface_end()
 
 
+# ---------------------------------------------------------------- cars
+
+## A car whose driver door is within reach and nobody is driving.
+func nearest_enterable_car() -> Car:
+	if arena == null:
+		return null
+	var best: Car = null
+	var best_d := float(Data.tables.tuning.vehicle.get("enter_radius_m", 2.0))
+	for c in arena.cars.values():
+		var cc: Car = c
+		if cc.driver != 0:
+			continue
+		var d := Vector2(global_position.x - cc.door_position().x, global_position.z - cc.door_position().z).length()
+		if d <= best_d and absf(global_position.y - cc.global_position.y) < 1.5:
+			best = cc
+			best_d = d
+	return best
+
+
+## Local: the host said we're in.
+func enter_car(c: Car) -> void:
+	car = c
+	in_vehicle = true
+	crouching = false
+	aiming = false
+	grenade_ready = false
+	exit_hold = 0.0
+	_exit_after = -1.0
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	if current_weapon():
+		current_weapon().cancel_reload()
+	if cam:
+		cam.vehicle = c
+		cam.first_person = false
+
+
+func _drive(delta: float) -> void:
+	var can_act := not frozen and not input_blocked and not dead
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_act else Vector2.ZERO
+	car.throttle = -input.y
+	car.steer = input.x
+	car.handbrake = can_act and Input.is_action_pressed("jump")
+	global_position = car.seat_position()
+	velocity = car.linear_velocity
+	body_yaw = car.yaw()
+	moving = false     # in a car you can heal while driving
+	sprinting = false
+	airborne = false
+	aiming = false
+	cam.aiming = false
+	# Hold E to get out: ring fills in exit_hold_s, then out after exit_after_hold_s.
+	var vcfg: Dictionary = Data.tables.tuning.vehicle
+	if _exit_after >= 0.0:
+		_exit_after -= delta
+		if _exit_after < 0.0:
+			_leave_car(true)
+		return
+	if can_act and Input.is_action_pressed("interact"):
+		exit_hold = minf(1.0, exit_hold + delta / maxf(0.01, float(vcfg.get("exit_hold_s", 0.5))))
+		if exit_hold >= 1.0:
+			_exit_after = float(vcfg.get("exit_after_hold_s", 0.13))
+	else:
+		exit_hold = 0.0
+	if dead:
+		_leave_car(false)
+
+
+## Get out at the driver door (or the other side / the roof if blocked).
+## hurt: bail-out damage by the car's speed (not for round resets).
+func _leave_car(hurt: bool) -> void:
+	var c := car
+	var speed := c.speed_kmh()
+	var car_vel := c.linear_velocity
+	car = null
+	in_vehicle = false
+	exit_hold = 0.0
+	_exit_after = -1.0
+	collision_layer = 2
+	collision_mask = 1 | 2 | 4
+	c.throttle = 0.0
+	c.steer = 0.0
+	c.handbrake = false
+	if cam:
+		cam.vehicle = null
+		cam.yaw = c.yaw()
+	arena.request_exit(c)
+	if not hurt:
+		return
+	var spots := [c.door_position(), c.global_transform * Vector3(-Car.DOOR.x, 0, Car.DOOR.z),
+		c.global_position + Vector3(0, Car.SIZE.y + 0.1, 0)]
+	var space := get_world_3d().direct_space_state
+	for spot in spots:
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = _capsule
+		q.transform = Transform3D(Basis.IDENTITY, (spot as Vector3) + Vector3(0, STAND_HEIGHT * 0.5 + 0.05, 0))
+		q.collision_mask = 1 | 4
+		if space.intersect_shape(q, 1).is_empty():
+			global_position = spot
+			break
+	# You land running, carrying the car's motion up to sprint speed.
+	var flat := Vector3(car_vel.x, 0, car_vel.z)
+	velocity = flat.limit_length(float(_p.sprint_speed.weapon))
+	var cfg: Dictionary = Data.tables.tuning.vehicle.exit_damage
+	var dmg := ExitDamage.damage(speed, cfg)
+	if dmg > 0:
+		combat.request_self_damage(dmg, bool(cfg.get("ignores_armor", false)))
+	if current_weapon():
+		current_weapon().on_draw()
+
+
+## Rammed by a car (our own game decides our movement).
+func knock_down(fling: Vector3) -> void:
+	if dead or in_vehicle:
+		return
+	knocked = true
+	if OS.get_cmdline_user_args().size() > 0:
+		print("Car: %s knocked down, fling %s" % [display_name, fling.snappedf(0.1)])
+	_knock_left = float(Data.tables.tuning.vehicle.ram.get("knockdown_s", 1.8))
+	velocity = fling
+	crouching = false
+	grenade_ready = false
+	if items_busy():
+		combat.request_item_cancel()
+	if current_weapon():
+		current_weapon().cancel_reload()
+
+
+@rpc("any_peer", "reliable")
+func knock_down_remote(fling: Vector3) -> void:
+	knock_down(fling)
+
+
 func jumped_this_frame() -> bool:
 	return _jumped_this_frame
 
@@ -545,7 +719,8 @@ func jumped_this_frame() -> bool:
 
 func _flags() -> int:
 	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 \
-		| int(holding == "weapon") << 4 | int(dead) << 5 | int(airborne) << 6
+		| int(holding == "weapon") << 4 | int(dead) << 5 | int(airborne) << 6 \
+		| int(in_vehicle) << 7 | int(knocked) << 8
 
 
 @rpc("authority", "unreliable_ordered", "call_remote")
@@ -582,6 +757,8 @@ func _interpolate() -> void:
 	moving = f & 8 != 0
 	holding = "weapon" if f & 16 != 0 else "empty"
 	airborne = f & 64 != 0
+	in_vehicle = f & 128 != 0
+	knocked = f & 256 != 0
 	while _snapshots.size() > 2 and float(_snapshots[1][0]) < render_t:
 		_snapshots.pop_front()
 
@@ -595,12 +772,14 @@ func _update_visuals(delta: float) -> void:
 	_capsule.height = h
 	_shape.position.y = h * 0.5
 	_visual.scale = Vector3(1, h / STAND_HEIGHT, 1)
-	_visual.rotation = Vector3(-PI * 0.5 if dead else 0.0, body_yaw, 0)
-	_visual.position.y = 0.3 if dead else 0.0
+	var lying := dead or knocked
+	_visual.rotation = Vector3(-PI * 0.5 if lying else 0.0, body_yaw, 0)
+	_visual.position.y = 0.3 if lying else 0.0
+
 	_nameplate.position.y = h + 0.25
 	# Hide your own body in first-person sights.
 	_visual.visible = not (is_local and cam and cam.first_person)
-	_gun.visible = holding == "weapon" and not dead
+	_gun.visible = holding == "weapon" and not dead and not in_vehicle
 	if aiming:
 		_gun.position = Vector3(0.22, STAND_HEIGHT - 0.42, -0.35)
 		_gun.rotation = Vector3(aim_pitch, aim_yaw - body_yaw, 0)

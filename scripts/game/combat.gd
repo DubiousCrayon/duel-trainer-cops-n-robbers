@@ -293,6 +293,11 @@ func _trace(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, b: Dic
 	var wh := space.intersect_ray(q)
 	if wh:
 		best = {"kind": "world", "point": wh.position, "t": from.distance_to(wh.position) / maxf(0.0001, from.distance_to(to))}
+	# Cars: only the lower body stops bullets (windows and underneath are open).
+	for c in arena.cars.values():
+		var ch: Dictionary = (c as Car).bullet_hit(from, to)
+		if not ch.is_empty() and (best.is_empty() or float(ch.t) < float(best.t)):
+			best = {"kind": "world", "point": ch.point, "t": ch.t}
 	var t_query := now() - float(b.rewind)
 	for id in arena.players:
 		if id == int(b.shooter) or is_dead(id):

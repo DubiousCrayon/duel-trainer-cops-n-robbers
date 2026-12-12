@@ -99,7 +99,7 @@ func _parse_dev_args() -> void:
 			if opp == null or me.cam == null:
 				return
 			var from: Vector3 = me.cam.camera.global_position
-			var to: Vector3 = opp.global_position + Vector3(0, 1.1, 0) + opp.velocity * 0.035
+			var to: Vector3 = opp.global_position + Vector3(0, opp.current_height() * 0.72, 0) + opp.velocity * 0.035
 			var d := (to - from).normalized()
 			me.cam.yaw = atan2(-d.x, -d.z) - me.cam.recoil.x
 			me.cam.pitch = asin(d.y) - me.cam.recoil.y)
@@ -125,7 +125,9 @@ func _parse_dev_args() -> void:
 				print("DEV: pos %s  speed %.2f m/s  floor %s" % [p.global_position.snappedf(0.01), Vector2(p.velocity.x, p.velocity.z).length(), p.is_on_floor()])
 				for other in _current.players.values():
 					if other != p:
-						print("DEV: remote %s at %s" % [other.display_name, other.global_position.snappedf(0.01)]))
+						print("DEV: remote %s at %s" % [other.display_name, other.global_position.snappedf(0.01)])
+				for c in _current.cars.values():
+					print("DEV: car %s at %s  %.1f km/h  driver %d  sim %s" % [c.name, c.global_position.snappedf(0.01), c.speed_kmh(), c.driver, c.is_sim()]))
 	if _dev.has("die-every"):
 		MatchManager.state_changed.connect(_dev_die_later)
 	if _dev.has("quit-on-match-end"):

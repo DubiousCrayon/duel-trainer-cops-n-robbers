@@ -1,0 +1,326 @@
+class_name Car
+extends RigidBody3D
+## A drivable car. Plain coloured blocks for now (an open cabin, so you can shoot
+## through the windows and under the car).
+##
+## Networking: whoever last drove the car simulates it (its "authority"); at the start of
+## every round that is its owner again. The other game shows a copy that follows the
+## authority's updates ~100 ms behind; that copy is still a physics body, so your car
+## bumps into it with equal mass (a push costs you ~half your speed, as measured).
+## Pushes are forwarded to the authority so the pushed car really moves.
+## Ramming: the driver's game checks for players in the car's path and knocks them down.
+
+const INTERP_DELAY := 0.1
+const SIZE := Vector3(1.8, 1.45, 4.3)        # width, height, length
+const BODY_LOW := 0.32                        # ground clearance (bullets fly under)
+const BODY_TOP := 0.95                        # top of the doors (bullets fly through windows above)
+const SEAT := Vector3(-0.42, 0.35, 0.15)       # driver seat (left-hand drive), local
+const DOOR := Vector3(-1.45, 0.0, 0.1)         # where you stand to get in / land when getting out
+
+var owner_id := 1
+var vehicle_id := "fukurou_spark"
+var driver := 0                     # peer id in the driver seat, 0 = empty
+var throttle := 0.0                 # set by the driver's Player each frame
+var steer := 0.0
+var handbrake := false
+var arena: Node
+
+var _p: Dictionary                  # CarModel.params
+var _snapshots: Array = []
+var _ram_cd: Dictionary = {}        # victim id -> seconds before they can be rammed again
+var _push_cd := 0.0
+var _grounded := true
+
+
+func setup(owner_peer: int, vid: String, color: Color) -> void:
+	owner_id = owner_peer
+	vehicle_id = vid if Data.tables.vehicles.vehicles.has(vid) else Data.vehicle_ids()[0]
+	name = "Car%d" % owner_peer
+	set_multiplayer_authority(owner_peer)
+	_p = CarModel.params(Data.vehicle_physics(vehicle_id), Data.tables.tuning.vehicle)
+	mass = 1200.0
+	collision_layer = 4
+	collision_mask = 1 | 4
+	axis_lock_angular_x = true
+	axis_lock_angular_z = true
+	can_sleep = false
+	contact_monitor = true
+	max_contacts_reported = 4
+	custom_integrator = false
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.0
+	pm.bounce = 0.05
+	physics_material_override = pm
+	_build(color)
+
+
+func is_sim() -> bool:
+	return is_multiplayer_authority()
+
+
+func speed_kmh() -> float:
+	return Vector2(linear_velocity.x, linear_velocity.z).length() * CarModel.KMH
+
+
+func seat_position() -> Vector3:
+	return global_transform * SEAT
+
+
+func door_position() -> Vector3:
+	return global_transform * DOOR
+
+
+func yaw() -> float:
+	return rotation.y
+
+
+func display_name() -> String:
+	return Data.display_name("vehicles", vehicle_id)
+
+
+## New round: park it here, owner simulates it again.
+func park(xf: Transform3D) -> void:
+	set_multiplayer_authority(owner_id)
+	driver = 0
+	throttle = 0.0
+	steer = 0.0
+	handbrake = false
+	_snapshots.clear()
+	global_transform = xf
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
+
+
+## Everyone: who drives and who simulates. Called through arena RPCs.
+func set_driver(peer: int) -> void:
+	driver = peer
+	if peer != 0 and get_multiplayer_authority() != peer:
+		set_multiplayer_authority(peer)
+		_snapshots.clear()
+
+
+# ---------------------------------------------------------------- body
+
+func _build(color: Color) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(SIZE.x, SIZE.y - BODY_LOW + 0.1, SIZE.z)
+	shape.shape = box
+	shape.position.y = (SIZE.y + BODY_LOW - 0.1) * 0.5
+	add_child(shape)
+	# Wheels as small spheres underneath so the body rides on the ground.
+	for x in [-0.75, 0.75]:
+		for z in [-1.35, 1.35]:
+			var ws := CollisionShape3D.new()
+			var sp := SphereShape3D.new()
+			sp.radius = 0.33
+			ws.shape = sp
+			ws.position = Vector3(x, 0.33, z)
+			add_child(ws)
+
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = color
+	paint.metallic = 0.3
+	paint.roughness = 0.4
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.08, 0.08, 0.09)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.6, 0.75, 0.85, 0.18)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# lower body
+	_mesh(Vector3(SIZE.x, BODY_TOP - BODY_LOW, SIZE.z), Vector3(0, (BODY_TOP + BODY_LOW) * 0.5, 0), paint)
+	# roof + pillars (cabin is open: windows are see-through and shoot-through)
+	var cab_len := 2.1
+	_mesh(Vector3(SIZE.x - 0.1, 0.06, cab_len), Vector3(0, SIZE.y - 0.03, 0.2), paint)
+	for x in [-0.82, 0.82]:
+		for z in [0.2 - cab_len * 0.5 + 0.05, 0.2 + cab_len * 0.5 - 0.05]:
+			_mesh(Vector3(0.07, SIZE.y - BODY_TOP, 0.07), Vector3(x, (SIZE.y + BODY_TOP) * 0.5, z), paint)
+	_mesh(Vector3(SIZE.x - 0.15, SIZE.y - BODY_TOP - 0.06, 0.02), Vector3(0, (SIZE.y + BODY_TOP) * 0.5, 0.2 - cab_len * 0.5), glass)
+	for x in [-0.75, 0.75]:
+		for z in [-1.35, 1.35]:
+			var w := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.33
+			cm.bottom_radius = 0.33
+			cm.height = 0.22
+			w.mesh = cm
+			w.material_override = dark
+			w.rotation.z = PI * 0.5
+			w.position = Vector3(x, 0.33, z)
+			add_child(w)
+	# headlights / tail lights so you can tell front from back
+	var head := StandardMaterial3D.new()
+	head.albedo_color = Color(1, 1, 0.85)
+	head.emission_enabled = true
+	head.emission = Color(1, 1, 0.8)
+	var tail := StandardMaterial3D.new()
+	tail.albedo_color = Color(0.8, 0.05, 0.05)
+	for x in [-0.6, 0.6]:
+		_mesh(Vector3(0.35, 0.12, 0.04), Vector3(x, 0.75, -SIZE.z * 0.5 - 0.01), head)
+		_mesh(Vector3(0.35, 0.12, 0.04), Vector3(x, 0.78, SIZE.z * 0.5 + 0.01), tail)
+
+
+func _mesh(size: Vector3, pos: Vector3, mat: Material) -> void:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.material_override = mat
+	m.position = pos
+	add_child(m)
+
+
+## Does a bullet path hit the solid lower body? (Windows and the gap underneath are open.)
+func bullet_hit(from: Vector3, to: Vector3) -> Dictionary:
+	var inv := global_transform.affine_inverse()
+	var a := inv * from
+	var b := inv * to
+	var box := AABB(Vector3(-SIZE.x * 0.5, BODY_LOW, -SIZE.z * 0.5), Vector3(SIZE.x, BODY_TOP - BODY_LOW, SIZE.z))
+	var hit = box.intersects_segment(a, b)
+	if hit == null:
+		return {}
+	var p: Vector3 = global_transform * (hit as Vector3)
+	return {"point": p, "t": from.distance_to(p) / maxf(0.0001, from.distance_to(to))}
+
+
+# ---------------------------------------------------------------- simulation
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if not is_sim():
+		_follow(state)
+		return
+	var dt := state.step
+	var basis := state.transform.basis
+	var fwd_dir := -basis.z
+	var right := basis.x
+	var v := state.linear_velocity
+	var s := {"fwd": v.dot(fwd_dir), "lat": v.dot(right), "yaw_rate": state.angular_velocity.y}
+	_grounded = _ground_check(state)
+	var drv := driver != 0
+	var n := CarModel.step(_p, s, throttle if drv else 0.0, steer if drv else 0.0, handbrake and drv, drv, _grounded, dt)
+	var planar: Vector3 = fwd_dir * float(n.fwd) + right * float(n.lat)
+	state.linear_velocity = Vector3(planar.x, v.y, planar.z)
+	state.angular_velocity = Vector3(0, float(n.yaw_rate), 0)
+	_forward_pushes(state)
+
+
+func _ground_check(state: PhysicsDirectBodyState3D) -> bool:
+	var space := state.get_space_state()
+	var from := state.transform.origin + Vector3(0, 0.5, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -0.75, 0), 1)
+	q.exclude = [get_rid()]
+	return not space.intersect_ray(q).is_empty()
+
+
+## Copy on the other game: steer the body toward the authority's (delayed) state.
+func _follow(state: PhysicsDirectBodyState3D) -> void:
+	if _snapshots.is_empty():
+		return
+	var render_t := Time.get_ticks_msec() / 1000.0 - INTERP_DELAY
+	var a: Array = _snapshots[0]
+	var b: Array = _snapshots[_snapshots.size() - 1]
+	for i in range(_snapshots.size() - 1):
+		if _snapshots[i][0] <= render_t and _snapshots[i + 1][0] >= render_t:
+			a = _snapshots[i]
+			b = _snapshots[i + 1]
+			break
+	var f := clampf((render_t - float(a[0])) / maxf(0.0001, float(b[0]) - float(a[0])), 0.0, 1.0)
+	if render_t > float(b[0]):
+		f = 1.0
+	var target: Vector3 = (a[1] as Vector3).lerp(b[1], f)
+	var target_yaw := lerp_angle(float(a[2]), float(b[2]), f)
+	var vel: Vector3 = (a[3] as Vector3).lerp(b[3], f)
+	var pos := state.transform.origin
+	if pos.distance_to(target) > 3.0:
+		state.transform = Transform3D(Basis(Vector3.UP, target_yaw), target)
+		state.linear_velocity = vel
+		return
+	state.linear_velocity = vel + (target - pos) * 12.0
+	var yaw_err := wrapf(target_yaw - state.transform.basis.get_euler().y, -PI, PI)
+	state.angular_velocity = Vector3(0, yaw_err * 12.0, 0)
+	while _snapshots.size() > 2 and float(_snapshots[1][0]) < render_t:
+		_snapshots.pop_front()
+
+
+func _physics_process(delta: float) -> void:
+	if is_sim():
+		_send.rpc(global_position, rotation.y, linear_velocity, driver)
+		if driver != 0:
+			_check_rams(delta)
+	_push_cd = maxf(0.0, _push_cd - delta)
+
+
+@rpc("authority", "unreliable_ordered", "call_remote")
+func _send(pos: Vector3, yaw_v: float, vel: Vector3, drv: int) -> void:
+	_snapshots.append([Time.get_ticks_msec() / 1000.0, pos, yaw_v, vel])
+	if _snapshots.size() > 30:
+		_snapshots.pop_front()
+	driver = drv
+
+
+# ---------------------------------------------------------------- pushing
+
+## We are simulating and touching another car's copy: tell its simulator how hard we push.
+func _forward_pushes(state: PhysicsDirectBodyState3D) -> void:
+	if _push_cd > 0.0:
+		return
+	for i in state.get_contact_count():
+		var other := state.get_contact_collider_object(i)
+		if other is Car and not (other as Car).is_sim():
+			var nrm := -state.get_contact_local_normal(i)    # from us into them
+			nrm.y = 0.0
+			if nrm.length() < 0.1:
+				continue
+			nrm = nrm.normalized()
+			var push := state.linear_velocity.dot(nrm)
+			if push > 0.5:
+				(other as Car)._pushed.rpc_id(other.get_multiplayer_authority(), nrm * push)
+				_push_cd = 1.0 / 30.0
+				return
+
+
+## On the pushed car's simulator: move along with the pusher's bumper (equal mass, sticky).
+@rpc("any_peer", "unreliable_ordered")
+func _pushed(push_vel: Vector3) -> void:
+	if not is_sim():
+		return
+	var dir := push_vel.normalized()
+	var along := linear_velocity.dot(dir)
+	var want := push_vel.length()
+	if along < want:
+		linear_velocity += dir * (want - along)
+
+
+# ---------------------------------------------------------------- ramming
+
+func _check_rams(delta: float) -> void:
+	for id in _ram_cd.keys():
+		_ram_cd[id] = float(_ram_cd[id]) - delta
+		if float(_ram_cd[id]) <= 0.0:
+			_ram_cd.erase(id)
+	if arena == null:
+		return
+	var ram: Dictionary = Data.tables.tuning.vehicle.ram
+	var v := Vector3(linear_velocity.x, 0, linear_velocity.z)
+	if v.length() * CarModel.KMH < float(ram.get("min_speed_kmh", 5.0)):
+		return
+	var inv := global_transform.affine_inverse()
+	for id in arena.players:
+		var p: Player = arena.players[id]
+		if id == driver or p.in_vehicle or p.dead or _ram_cd.has(id):
+			continue
+		var local := inv * (p.global_position + Vector3(0, 0.9, 0))
+		var pad := 0.35
+		if absf(local.x) < SIZE.x * 0.5 + pad and absf(local.z) < SIZE.z * 0.5 + pad and local.y < SIZE.y + 0.5:
+			# Only if the car is moving into them, not them walking into a slow car's side.
+			var to_p := p.global_position - global_position
+			to_p.y = 0
+			if v.dot(to_p) <= 0.0 and v.length() < 8.0:
+				continue
+			_ram_cd[id] = 2.5
+			var fling := v * float(ram.get("fling_speed_mult", 0.6)) + Vector3(0, 3.0, 0)
+			if id == Net.my_id():
+				p.knock_down(fling)
+			else:
+				p.knock_down_remote.rpc_id(id, fling)

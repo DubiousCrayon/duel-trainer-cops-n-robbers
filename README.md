@@ -7,9 +7,10 @@ and third-person gunfights. It's an original game, built only for two players' p
 **Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
 Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
 Playable now: on-foot movement, the over-the-shoulder camera, and guns with damage,
-armor, recoil, reloads, rounds and respawns, healing items, steel plates and smoke/gas grenades, in a
-grey-box test yard.
-Next: cars, then the gas-station arena.
+armor, recoil, reloads, rounds and respawns, healing items, steel plates, smoke/gas grenades and cars (driving, drifting,
+bail-out damage, ramming knockdowns, pushing, shooting drivers through windows),
+in a grey-box test yard.
+Next: the gas-station city block.
 
 ## Trying it alone
 Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
@@ -29,6 +30,8 @@ with a brighter line every 5 m.
 | Use healing item / next healing item | 3 / T |
 | Steel plates (keep going until the vest is full) | 4 |
 | Grenade in hand / throw / next grenade | 5 / left mouse / G |
+| Get in a car (at the driver door) / get out (hold) | E / hold E |
+| Drive / handbrake | WASD / Space |
 | Pause | Esc |
 | Test: "I died" | F5 |
 

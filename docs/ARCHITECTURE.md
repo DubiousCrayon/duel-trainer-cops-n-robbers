@@ -18,10 +18,20 @@ scripts/
     health_state.gd  Health + armor (armor first, gas bypass, plates, Bastion reduction).
     item_user.gd     Using heals/plates: use time, move/jump cancel, cooldowns, heal-over-time.
     exit_damage.gd   Damage for bailing out of a moving car.
+    car_model.gd     Arcade driving model (acceleration, brakes, grip and drift).
+    weapon_state.gd  Magazine, reloads, fire rate, bloom and recoil pattern for one gun.
+    hit_test.gd      Bullet vs player hit volumes (head sphere + body cylinder).
     loadout.gd       Loadout format + host-side validation against match limits.
   match/match_rules.gd  Scoring for Rounds and Kills modes.
   ui/            Menus (main menu, settings/keybinds, lobby).
-  game/          In-match scenes. Currently a placeholder arena that tests match flow.
+  game/          In-match nodes, built in code:
+    arena.gd         The match: world, players, cars, HUD, pause menu; car entry/exit.
+    player.gd        On-foot character, driving input, item/grenade keys, knockdowns.
+    player_camera.gd Over-the-shoulder camera, plus the orbit camera while driving.
+    car.gd           A car (physics body), its network sync, pushing and ramming.
+    combat.gd        Bullets, hits, health, healing items (host decides).
+    grenades.gd      Smoke and gas grenades.
+    training_yard.gd Grey-box test map (to be replaced by the gas-station block).
 tests/run_tests.gd  Headless unit tests.
 docs/           This file and the video checklist.
 ```
@@ -32,15 +42,19 @@ The joiner's game runs on those until they leave. The lobby shows a short "Data"
 fingerprint so you can confirm you're on the same numbers. The game version must
 match too, or the join is refused.
 
-## Networking model (planned for gameplay)
+## Networking model
 Two players with a direct connection through Tailscale, so latency is low. The model
 is chosen so neither player gets a "host advantage" in feel:
 
-- **Movement**: each player simulates their own character and car locally (no input
-  delay), and sends its state 60×/s. The other side interpolates about 50 ms behind.
-- **Car collisions/pushing**: the host runs the authoritative physics for car-vs-car
-  contact and sends the result; that's where host/joiner can briefly disagree, so
-  it's kept to car contact only.
+- **Movement**: each player simulates their own character locally (no input
+  delay), and sends its state 60×/s. The other side shows it 100 ms behind, smoothed.
+- **Cars**: whoever last drove a car simulates it (its owner at the start of each
+  round) and sends its state 60×/s. The other game shows a physics copy that follows
+  those updates, so cars bump into it with equal mass. When you push the other car,
+  your game tells its simulator, which moves it along with your bumper.
+  Getting in goes through the host so two people can't take the same seat.
+- **Ramming**: the driver's game sees the person in front of the car and tells their
+  game to fall over; nobody takes damage from a ram.
 - **Shooting**: the shooter's game spawns the bullet instantly, so it looks and feels
   immediate. The host also simulates every bullet and decides hits using a short
   position history (rewound by the shooter's ping), so a shot that hit on your

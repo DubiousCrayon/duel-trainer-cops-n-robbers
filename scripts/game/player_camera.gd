@@ -16,6 +16,7 @@ var shoulder := 1.0            # +1 right, -1 left
 var head_height := 1.6
 var fp_eye := Vector3.ZERO       # first-person eye position (world), set by the player
 var target: Node3D
+var vehicle: Node3D              # set while driving: orbit camera behind the car
 
 var recovery_rate := 6.0         # per second, set from the current gun
 var _cfg: Dictionary
@@ -24,6 +25,8 @@ var _shoulder_t := 1.0
 var _pitch_node: Node3D
 var _arm: SpringArm3D
 var camera: Camera3D
+var _since_look := 10.0
+var _last_vehicle: Node3D
 
 
 func setup(cfg: Dictionary, follow: Node3D, exclude: CollisionObject3D) -> void:
@@ -50,6 +53,8 @@ func setup(cfg: Dictionary, follow: Node3D, exclude: CollisionObject3D) -> void:
 
 
 func look(dx_px: float, dy_px: float) -> void:
+	if absf(dx_px) + absf(dy_px) > 0.5:
+		_since_look = 0.0
 	var sens := deg_to_rad(Settings.mouse_sensitivity)
 	if aiming:
 		sens *= Settings.ads_sensitivity_mult
@@ -76,7 +81,9 @@ func forward_flat() -> Vector3:
 func aim_point(space: PhysicsDirectSpaceState3D, max_dist := 500.0, exclude: Array[RID] = []) -> Vector3:
 	var from := camera.global_position
 	var dir := -camera.global_transform.basis.z
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * max_dist)
+	# World + players only: cars are left out so you can aim through their windows
+	# (bullets are stopped by the car's lower body separately).
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * max_dist, 1 | 2)
 	q.exclude = exclude
 	var hit := space.intersect_ray(q)
 	return hit.position if hit else from + dir * max_dist
@@ -100,6 +107,14 @@ func _process(delta: float) -> void:
 	if recovering:
 		recoil = recoil.lerp(Vector2.ZERO, clampf(delta * recovery_rate, 0.0, 1.0))
 
+	if vehicle:
+		_vehicle_cam(delta)
+		return
+	if _last_vehicle:
+		_arm.clear_excluded_objects()
+		_arm.add_excluded_object((target as CollisionObject3D).get_rid())
+		_last_vehicle = null
+
 	rotation = Vector3(0, yaw + recoil.x, 0)
 	_pitch_node.rotation = Vector3(clampf(pitch + recoil.y, -1.45, 1.45), 0, 0)
 	var base_v := horizontal_to_vertical_fov(Settings.fov, _aspect())
@@ -114,6 +129,41 @@ func _process(delta: float) -> void:
 	_arm.spring_length = lerpf(float(_cfg.get("distance", 1.9)), float(_cfg.get("ads_distance", 1.1)), a)
 	var ratio := float(_cfg.get("ads_fov", 56.5)) / maxf(1.0, float(_cfg.get("fov", 59.0)))
 	camera.fov = lerpf(base_v, base_v * ratio, a)
+
+
+## Driving: orbit behind the car (free look with the mouse; swings back behind the car
+## ~0.4 s after you stop moving the mouse). Pulls back with speed: 5.4 m stopped, 8 m at top speed.
+func _vehicle_cam(delta: float) -> void:
+	var vc: Dictionary = Data.tables.tuning.vehicle.camera
+	if _last_vehicle != vehicle:
+		_arm.add_excluded_object((vehicle as CollisionObject3D).get_rid())
+		_last_vehicle = vehicle
+		_since_look = 10.0
+	_since_look += delta
+	recoil = Vector2.ZERO
+	var car_yaw: float = vehicle.rotation.y
+	var rb := vehicle as RigidBody3D
+	var spd := Vector2(rb.linear_velocity.x, rb.linear_velocity.z).length() if rb else 0.0
+	var top := 32.0
+	if _since_look > float(vc.get("recenter_lag_s", 0.4)):
+		# Recentre behind the direction of travel when moving, else behind the car.
+		var follow := car_yaw
+		if rb and spd > 3.0:
+			var v := rb.linear_velocity
+			var travel := atan2(-v.x, -v.z)
+			if absf(wrapf(travel - car_yaw, -PI, PI)) < PI * 0.6:
+				follow = lerp_angle(car_yaw, travel, 0.5)
+		yaw = lerp_angle(yaw, follow, clampf(delta * 3.0, 0.0, 1.0))
+		pitch = lerpf(pitch, deg_to_rad(float(vc.get("pitch_deg", -5.0))), clampf(delta * 2.0, 0.0, 1.0))
+	# Measured distances are to the rear bumper; the pivot is the car's centre.
+	var dist := lerpf(float(vc.get("distance_stopped_m", 5.4)), float(vc.get("distance_top_speed_m", 8.0)), clampf(spd / top, 0.0, 1.0)) \
+		+ Car.SIZE.z * 0.5
+	rotation = Vector3(0, yaw, 0)
+	_pitch_node.rotation = Vector3(clampf(pitch, -1.2, 0.6), 0, 0)
+	global_position = vehicle.global_position + Vector3(0, float(vc.get("height_m", 2.4)) - 0.45, 0)
+	_arm.position = Vector3.ZERO
+	_arm.spring_length = lerpf(_arm.spring_length, dist, clampf(delta * 4.0, 0.0, 1.0))
+	camera.fov = horizontal_to_vertical_fov(Settings.fov, _aspect())
 
 
 func _aspect() -> float:

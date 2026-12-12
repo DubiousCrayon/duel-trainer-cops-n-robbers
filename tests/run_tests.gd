@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_loadout()
 	_test_weapon_state()
 	_test_hit_test()
+	_test_car_model()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -255,3 +256,54 @@ func _test_hit_test() -> void:
 	check(crouch.is_empty(), "shot at standing chest height misses a crouched player")
 	var side := HitTest.segment_vs_player(Vector3(0.5, 1.0, 0), Vector3(0.5, 1.0, -20), feet, 1.85)
 	check(side.is_empty(), "0.5 m to the side misses")
+
+
+## Drive the pure car model, turning its velocity as the car yaws (what physics does for the real car).
+func _drive(p: Dictionary, s: Dictionary, seconds: float, throttle: float, steer: float, handbrake := false, driven := true) -> Dictionary:
+	var dt := 1.0 / 60.0
+	var out := {"t": 0.0, "dist": 0.0, "heading": 0.0, "max_slip": 0.0, "min_speed": INF, "t100": -1.0}
+	var t := 0.0
+	while t < seconds - 0.0001:
+		s = CarModel.step(p, s, throttle, steer, handbrake, driven, true, dt)
+		var a := float(s.yaw_rate) * dt
+		var f := float(s.fwd)
+		var l := float(s.lat)
+		s.fwd = f * cos(a) - l * sin(a)
+		s.lat = l * cos(a) + f * sin(a)
+		out.heading += a
+		var sp := Vector2(float(s.fwd), float(s.lat)).length()
+		out.dist += sp * dt
+		out.min_speed = minf(out.min_speed, sp)
+		if sp > 1.0:
+			out.max_slip = maxf(out.max_slip, absf(rad_to_deg(atan2(float(s.lat), absf(float(s.fwd))))))
+		if out.t100 < 0.0 and sp * 3.6 >= 100.0:
+			out.t100 = t + dt
+		t += dt
+	out.state = s
+	out.speed_kmh = Vector2(float(s.fwd), float(s.lat)).length() * 3.6
+	return out
+
+
+func _test_car_model() -> void:
+	var p := CarModel.params(data.vehicle_physics("fukurou_spark"), data.tables.tuning.vehicle)
+	var r := _drive(p, {"fwd": 0.0, "lat": 0.0, "yaw_rate": 0.0}, 25.0, 1.0, 0.0)
+	check(absf(float(r.t100) - 6.2) < 0.35, "rental 0-100 km/h ~6.2 s (got %.2f)" % r.t100)
+	check(absf(float(r.speed_kmh) - 115.5) < 3.0, "rental top speed ~115 km/h (got %.1f)" % r.speed_kmh)
+	var b := _drive(p, {"fwd": 115.0 / 3.6, "lat": 0.0, "yaw_rate": 0.0}, 5.0, -1.0, 0.0)
+	check(b.dist > 48.0 and b.dist < 62.0, "brakes from top speed in ~55 m (got %.1f)" % b.dist)
+	check(float(b.state.fwd) <= 0.0, "braked to a stop then reverses")
+	var d := _drive(p, {"fwd": 95.0 / 3.6, "lat": 0.0, "yaw_rate": 0.0}, 1.0, 1.0, 1.0)
+	var loss := 1.0 - float(d.min_speed) * 3.6 / 95.0
+	check(loss > 0.15 and loss < 0.4, "full-lock turn at 95 km/h loses 25-35%% speed (got %d%%)" % int(loss * 100))
+	check(d.max_slip > 15.0 and d.max_slip < 80.0, "hard turn slides 20-60 deg (got %.0f)" % d.max_slip)
+	check(rad_to_deg(-float(d.heading)) > 60.0, "turns right >60 deg in 1 s at speed (got %.0f)" % rad_to_deg(-float(d.heading)))
+	var hb := _drive(p, {"fwd": 70.0 / 3.6, "lat": 0.0, "yaw_rate": 0.0}, 0.8, 0.5, 1.0, true)
+	check(hb.max_slip > d.max_slip * 0.8, "handbrake slides at least as much (%.0f)" % hb.max_slip)
+	var slow := _drive(p, {"fwd": 20.0 / 3.6, "lat": 0.0, "yaw_rate": 0.0}, 2.0, 0.3, -1.0)
+	var radius: float = slow.dist / maxf(0.01, absf(float(slow.heading)))
+	check(radius > 4.5 and radius < 9.0, "slow full-lock turn radius ~5-8 m (got %.1f)" % radius)
+	check(slow.max_slip < 15.0, "slow turns grip (slip %.0f)" % slow.max_slip)
+	var parked := _drive(p, {"fwd": 5.0, "lat": 0.0, "yaw_rate": 0.0}, 1.0, 0.0, 0.0, false, false)
+	check(absf(float(parked.state.fwd)) < 0.01, "empty car stops within ~0.8 s")
+	var fast := CarModel.params(data.vehicle_physics("longhorn_wild"), data.tables.tuning.vehicle)
+	check(float(fast.vmax) > float(p.vmax) * 1.4, "fast cars are much faster than the rental")
