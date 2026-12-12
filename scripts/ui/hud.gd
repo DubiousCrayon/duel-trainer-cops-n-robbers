@@ -25,6 +25,8 @@ var _shown_armor := 0.0
 var _hit_t := 0.0
 var _hit_kill := false
 var _center: Label
+var _toast := ""
+var _toast_t := 0.0
 
 
 func _ready() -> void:
@@ -45,6 +47,9 @@ func _ready() -> void:
 		combat.hit_confirmed.connect(func(_head, killed):
 			_hit_t = 0.18
 			_hit_kill = killed)
+		combat.item_denied.connect(func(reason):
+			_toast = reason
+			_toast_t = 1.5)
 
 
 func _process(delta: float) -> void:
@@ -56,6 +61,7 @@ func _process(delta: float) -> void:
 			target = float(_cfg.get("moving_gap_deg", 3.4))
 	_gap_deg = lerpf(_gap_deg, target, clampf(delta * 3.0 / maxf(0.05, float(_cfg.get("settle_s", 0.6))), 0.0, 1.0))
 	_hit_t = maxf(0.0, _hit_t - delta)
+	_toast_t = maxf(0.0, _toast_t - delta)
 
 	var hs := _my_health()
 	if hs:
@@ -110,6 +116,7 @@ func _draw() -> void:
 	_draw_health(vp, k)
 	_draw_slots(vp, k)
 	_draw_reticle(vp)
+	_draw_item_use(vp, k)
 	if Settings.show_fps:
 		_text(Vector2(vp.x * 0.02, vp.y * 0.02 + 12 * k), "FPS: %d   PING: %d MS" % [Engine.get_frames_per_second(), _ping_ms()], int(13 * k), Color(1, 1, 1, 0.8))
 		if player:
@@ -220,10 +227,14 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 			if wpn.is_reloading():
 				var f := wpn.reload_progress()
 				draw_rect(Rect2(x, y0 + sh * (1.0 - f), sw, sh * f), Color(LIME, 0.45))
-			elif player.equipped == slot:
+			elif player.equipped == slot and player.holding == "weapon":
 				draw_rect(r, LIME, false, 2.0 * k)
 		elif not big:
 			var it: Array = item_slots[i - 2]
+			if it.size() > 2 and bool(it[2]):
+				var f := _item_progress()
+				draw_rect(Rect2(x, y0 + sh * (1.0 - f), sw, sh * f), Color(LIME, 0.45))
+				draw_rect(r, LIME, false, 2.0 * k)
 			if it.is_empty():
 				draw_line(r.position + Vector2(sw * 0.3, sh * 0.3), r.position + Vector2(sw * 0.7, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
 				draw_line(r.position + Vector2(sw * 0.7, sh * 0.3), r.position + Vector2(sw * 0.3, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
@@ -234,26 +245,58 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 		x += sw + vp.x * 0.0035
 
 
-## Slots 3-6: healing, plates, grenades, spare. Each is [short name, count] or [].
+## Slots 3-6: healing, plates, grenades, spare. Each is [short name, count, in use] or [].
 func _item_slots(lo: Dictionary) -> Array:
-	var items: Dictionary = lo.get("items", {})
+	var counts: Dictionary = player._item_counts()
+	var st: Dictionary = combat.items_of(player.peer_id) if combat else {}
+	var using := str(st.get("active", ""))
+	if using == "":
+		using = str(st.get("chain", ""))
 	var heal := []
+	if player.selected_heal != "":
+		heal = [_short_item(player.selected_heal), int(counts.get(player.selected_heal, 0)), using == player.selected_heal]
 	var plate := []
-	for id in items:
-		var kind := str(Data.tables.consumables.items[id].kind)
-		var entry := [Data.display_name("items", id).split(" ")[0], int(items[id])]
-		if kind == "plate":
-			if plate.is_empty():
-				plate = entry
-			else:
-				plate[1] = int(plate[1]) + int(items[id])
-		elif heal.is_empty():
-			heal = entry
+	var plates := int(counts.get("plate", 0)) + int(counts.get("plate_legendary", 0))
+	if plates > 0 or using.begins_with("plate"):
+		plate = ["Plate", plates, using.begins_with("plate")]
 	var nade := []
 	for id in lo.get("grenades", {}):
 		nade = [Data.display_name("grenades", id).split(" ")[0], int(lo.grenades[id])]
 		break
 	return [heal, plate, nade, []]
+
+
+func _short_item(id: String) -> String:
+	var n := Data.display_name("items", id)
+	if id.ends_with("_legendary"):
+		return n.split(" ")[0] + "+"
+	if id.ends_with("_epic"):
+		return n.split(" ")[0] + "*"
+	return n.split(" ")[0]
+
+
+func _item_progress() -> float:
+	var st: Dictionary = combat.items_of(player.peer_id) if combat else {}
+	if str(st.get("active", "")) == "":
+		return 1.0 if str(st.get("chain", "")) != "" else 0.0
+	return clampf(1.0 - float(st.left) / maxf(0.01, float(st.total)), 0.0, 1.0)
+
+
+## Using an item: name + thin progress bar under the reticle. Also "why not" messages.
+func _draw_item_use(vp: Vector2, k: float) -> void:
+	if player == null or combat == null:
+		return
+	var c := Vector2(vp.x * 0.5, vp.y * 0.62)
+	var st: Dictionary = combat.items_of(player.peer_id)
+	var id := str(st.get("active", ""))
+	if id != "":
+		var w := 180.0 * k
+		var left := float(st.left)
+		_text(Vector2(c.x - w, c.y - 8 * k), "%s  %.1f" % [Data.display_name("items", id), left], int(15 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w * 2)
+		draw_rect(Rect2(c.x - w * 0.5, c.y, w, 5 * k), Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(c.x - w * 0.5, c.y, w * _item_progress(), 5 * k), LIME)
+	if _toast_t > 0.0:
+		_text(Vector2(c.x - 200 * k, c.y + 34 * k), _toast, int(15 * k), Color(1, 0.85, 0.4, clampf(_toast_t * 2.0, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, 400 * k)
 
 
 func _draw_reticle(vp: Vector2) -> void:

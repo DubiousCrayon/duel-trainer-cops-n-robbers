@@ -10,12 +10,15 @@ extends Node
 
 signal health_changed(peer_id: int)
 signal hit_confirmed(headshot: bool, killed: bool)   # on the shooter's game
+signal item_denied(reason: String)                   # on the requester's game
 
 const HISTORY_S := 1.0
 const MAX_BULLET_TIME := 3.0
 
 var arena: Node                      # arena.gd (has .players, .world)
 var health: Dictionary = {}          # peer_id -> HealthState (host: authoritative; others: mirror)
+var item_users: Dictionary = {}      # host: peer_id -> ItemUser
+var item_state: Dictionary = {}      # everyone: peer_id -> ItemUser.snapshot() (mirror)
 var _history: Dictionary = {}        # host: peer_id -> [[t, feet, height, dead], ...]
 var _bullets: Array = []
 var _fx_root: Node3D
@@ -62,6 +65,15 @@ func reset_health(id: int) -> void:
 	var hs: HealthState = health[id]
 	hs.setup(Data.tables.armor, str(lo.get("vest", "none")), bool(MatchManager.settings.get("start_with_full_armor", true)))
 	_broadcast_health(id)
+	var iu: ItemUser = item_users.get(id)
+	if iu == null:
+		iu = ItemUser.new()
+		item_users[id] = iu
+		iu.use_started.connect(func(_i, _d): _broadcast_items.call_deferred(id))
+		iu.use_finished.connect(func(_i): _broadcast_items.call_deferred(id))
+		iu.use_cancelled.connect(func(_i, _r): _broadcast_items.call_deferred(id))
+	iu.setup(hs, Data.tables.consumables.items, lo.get("items", {}))
+	_broadcast_items(id)
 
 
 func _broadcast_health(id: int) -> void:
@@ -80,6 +92,114 @@ func _sync_health(id: int, hp: int, max_hp: int, armor: int, armor_max: int, ves
 	hs.armor_max = armor_max
 	hs.vest_id = vest
 	health_changed.emit(id)
+
+
+# ---------------------------------------------------------------- healing items / plates
+
+func items_of(id: int) -> Dictionary:
+	return item_state.get(id, {})
+
+
+func is_busy(id: int) -> bool:
+	var st := items_of(id)
+	return str(st.get("active", "")) != "" or str(st.get("chain", "")) != ""
+
+
+## What the player's hands hold while using an item: "consumable", "plate" or "".
+func busy_kind(id: int) -> String:
+	var st := items_of(id)
+	var item := str(st.get("active", ""))
+	if item == "":
+		item = str(st.get("chain", ""))
+	if item == "":
+		return ""
+	return "plate" if str(Data.tables.consumables.items[item].kind) == "plate" else "consumable"
+
+
+func _broadcast_items(id: int) -> void:
+	var iu: ItemUser = item_users.get(id)
+	if iu:
+		_sync_items.rpc(id, iu.snapshot())
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_items(id: int, snap: Dictionary) -> void:
+	item_state[id] = snap
+	if OS.get_cmdline_user_args().size() > 0 and health.has(id):
+		var hs: HealthState = health[id]
+		print("Items: %s  using=%s chain=%s  counts=%s  (hp %d, armor %d)" % [Net.player_name(id), snap.active, snap.chain, JSON.stringify(snap.counts), hs.hp, hs.armor])
+
+
+## Local player: ask to start using an item.
+func request_item(item: String) -> void:
+	if Net.is_host():
+		_host_use_item(Net.my_id(), item)
+	else:
+		_req_item.rpc_id(1, item)
+
+
+func request_item_cancel() -> void:
+	if Net.is_host():
+		_host_cancel_item(Net.my_id())
+	else:
+		_req_item_cancel.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _req_item(item: String) -> void:
+	if multiplayer.is_server():
+		_host_use_item(multiplayer.get_remote_sender_id(), item)
+
+
+@rpc("any_peer", "reliable")
+func _req_item_cancel() -> void:
+	if multiplayer.is_server():
+		_host_cancel_item(multiplayer.get_remote_sender_id())
+
+
+func _host_use_item(id: int, item: String) -> void:
+	var iu: ItemUser = item_users.get(id)
+	var p: Player = arena.players.get(id)
+	var reason := ""
+	if iu == null or p == null or not MatchManager.is_fighting() or is_dead(id):
+		reason = "Not now"
+	else:
+		reason = iu.block_reason(item, p.moving, p.in_vehicle)
+	if reason == "":
+		iu.start(item, p.moving, p.in_vehicle)
+	elif id == Net.my_id():
+		print("Items: denied (%s)" % reason)
+		item_denied.emit(reason)
+	else:
+		_item_denied.rpc_id(id, reason)
+
+
+func _host_cancel_item(id: int) -> void:
+	var iu: ItemUser = item_users.get(id)
+	if iu:
+		iu.cancel("cancelled")
+
+
+@rpc("authority", "reliable")
+func _item_denied(reason: String) -> void:
+	print("Items: denied (%s)" % reason)
+	item_denied.emit(reason)
+
+
+func _tick_items(delta: float) -> void:
+	for id in item_users:
+		var iu: ItemUser = item_users[id]
+		var hs: HealthState = health[id]
+		var p: Player = arena.players.get(id)
+		if p == null:
+			continue
+		if hs.is_dead():
+			iu.cancel("died")
+			continue
+		var before := [hs.hp, hs.armor]
+		iu.tick(delta, p.moving, p.airborne, p.in_vehicle)
+		if before != [hs.hp, hs.armor]:
+			_broadcast_health(id)
 
 
 # ---------------------------------------------------------------- firing
@@ -131,6 +251,12 @@ func _one_way_latency(peer: int) -> float:
 func _physics_process(delta: float) -> void:
 	if Net.is_host():
 		_record_history()
+		_tick_items(delta)
+	# Item mirrors count down locally so progress bars move smoothly between syncs.
+	for id in item_state:
+		var st: Dictionary = item_state[id]
+		if str(st.get("active", "")) != "":
+			st.left = maxf(0.0, float(st.left) - delta)
 	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
 	if space == null:
 		return

@@ -28,11 +28,15 @@ var body_yaw := 0.0
 var aim_yaw := 0.0
 var aim_pitch := 0.0
 var moving := false
+var airborne := false
+var in_vehicle := false            # set by the car code (cars come later)
 
 # weapons (local player only)
 var weapons: Dictionary = {}       # "primary"/"secondary" -> WeaponState
 var _last_equipped := "primary"
 var _aim_t := 0.0                  # 0..1 how settled the aim is (aim_time)
+var selected_heal := ""            # healing item on slot 3 (T cycles)
+var _was_busy := false
 
 var _p: Dictionary                 # tuning.player
 var _crouch_t := 0.0
@@ -79,6 +83,50 @@ func reset_loadout() -> void:
 	sw.setup(Data.weapon(str(lo.secondary), 1), spare, inf)
 	weapons["secondary"] = sw
 	_equip("primary")
+	selected_heal = ""
+	_pick_heal(0)
+
+
+## Healing item ids you carry (not plates), in table order.
+func heal_ids() -> Array:
+	var out := []
+	var counts: Dictionary = _item_counts()
+	for id in Data.item_ids():
+		if str(Data.tables.consumables.items[id].kind) != "plate" and int(counts.get(id, 0)) > 0:
+			out.append(id)
+	return out
+
+
+## Plate to use: the legendary one first if you have it.
+func plate_id() -> String:
+	var counts: Dictionary = _item_counts()
+	for id in ["plate_legendary", "plate"]:
+		if int(counts.get(id, 0)) > 0:
+			return id
+	return ""
+
+
+func _item_counts() -> Dictionary:
+	if combat and combat.items_of(peer_id).has("counts"):
+		return combat.items_of(peer_id).counts
+	return Net.players.get(peer_id, {}).get("loadout", {}).get("items", {})
+
+
+## step 0: keep the current pick if still available; 1: next one.
+func _pick_heal(step: int) -> void:
+	var ids := heal_ids()
+	if ids.is_empty():
+		selected_heal = ""
+		return
+	var i := ids.find(selected_heal)
+	if i < 0:
+		selected_heal = ids[0]
+	else:
+		selected_heal = ids[(i + step) % ids.size()]
+
+
+func items_busy() -> bool:
+	return combat != null and combat.is_busy(peer_id)
 
 
 func place(xform: Transform3D) -> void:
@@ -197,6 +245,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		cam.swap_shoulder()
 	elif event.is_action_pressed("crouch") and not frozen:
 		crouching = not crouching
+	elif event.is_action_pressed("slot_heal"):
+		_pick_heal(0)
+		if selected_heal != "":
+			combat.request_item(selected_heal)
+		else:
+			combat.item_denied.emit("No healing items")
+	elif event.is_action_pressed("slot_plate"):
+		if plate_id() != "":
+			combat.request_item(plate_id())
+		else:
+			combat.item_denied.emit("No plates")
+	elif event.is_action_pressed("cycle_heal"):
+		_pick_heal(1)
+	elif items_busy() and (event.is_action_pressed("holster") or event.is_action_pressed("weapon_primary") \
+			or event.is_action_pressed("weapon_secondary") or event.is_action_pressed("fire") \
+			or event.is_action_pressed("reload")):
+		# Any weapon action puts the item away.
+		combat.request_item_cancel()
 	elif event.is_action_pressed("holster"):
 		_equip("" if equipped != "" else _last_equipped)
 	elif event.is_action_pressed("weapon_primary"):
@@ -234,7 +300,22 @@ func _physics_process(delta: float) -> void:
 	_update_visuals(delta)
 
 
+func _update_holding() -> void:
+	var busy := items_busy()
+	var kind: String = combat.busy_kind(peer_id) if busy else ""
+	if busy:
+		holding = kind
+		if current_weapon():
+			current_weapon().cancel_reload()
+	else:
+		holding = "weapon" if equipped != "" else "empty"
+		if _was_busy and current_weapon():
+			current_weapon().on_draw()   # gun comes back out
+	_was_busy = busy
+
+
 func _local_move(delta: float) -> void:
+	_update_holding()
 	var can_act := not frozen and not input_blocked and not dead
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_act else Vector2.ZERO
 	aiming = can_act and holding == "weapon" and Input.is_action_pressed("aim")
@@ -279,6 +360,7 @@ func _local_move(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 	velocity.y -= float(_p.gravity) * delta
 	move_and_slide()
+	airborne = not is_on_floor()
 
 	# Facing: turn toward movement; lock to the camera while aiming or shooting.
 	var turn := deg_to_rad(float(_p.body_turn_rate_deg_s)) * delta
@@ -362,7 +444,7 @@ func jumped_this_frame() -> bool:
 
 func _flags() -> int:
 	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 \
-		| int(holding == "weapon") << 4 | int(dead) << 5
+		| int(holding == "weapon") << 4 | int(dead) << 5 | int(airborne) << 6
 
 
 @rpc("authority", "unreliable_ordered", "call_remote")
@@ -398,6 +480,7 @@ func _interpolate() -> void:
 	sprinting = f & 4 != 0
 	moving = f & 8 != 0
 	holding = "weapon" if f & 16 != 0 else "empty"
+	airborne = f & 64 != 0
 	while _snapshots.size() > 2 and float(_snapshots[1][0]) < render_t:
 		_snapshots.pop_front()
 

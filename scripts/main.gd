@@ -61,6 +61,8 @@ func _on_match_state(s: int) -> void:
 #         --port=N  --set=key:value,key:value (host match settings)
 #         --die-every=SECONDS (report own death that long into each fight)
 #         --quit-on-match-end
+#         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
+#         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 
 func _parse_dev_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -109,6 +111,8 @@ func _parse_dev_args() -> void:
 			if s == MatchManager.State.ACTIVE:
 				for a in str(_dev["dev-move"]).split("+"):
 					Input.action_press(a))
+	if _dev.has("dev-hurt") or _dev.has("dev-press"):
+		MatchManager.state_changed.connect(_dev_script)
 	if _dev.has("log-speed"):
 		var t := Timer.new()
 		t.wait_time = 0.5
@@ -133,6 +137,45 @@ func _parse_dev_args() -> void:
 		get_tree().create_timer(float(_dev.get("screenshot-delay", 3.0))).timeout.connect(func():
 			get_viewport().get_texture().get_image().save_png(str(_dev.screenshot))
 			get_tree().quit())
+
+
+func _dev_script(s: int) -> void:
+	if s != MatchManager.State.ACTIVE or not (_current is Node3D):
+		return
+	var combat: Node = _current.combat
+	await get_tree().create_timer(0.3).timeout
+	if _dev.has("dev-hurt"):
+		for part in str(_dev["dev-hurt"]).split("+"):
+			var p := part.split(":")
+			combat.request_self_damage(int(p[0]), p.size() > 1 and p[1] == "gas")
+	if not _dev.has("dev-press"):
+		return
+	var t0 := Time.get_ticks_msec() / 1000.0
+	var steps := []
+	for e in str(_dev["dev-press"]).split(","):
+		var p := e.split("@")
+		var tt := p[1].split("~")
+		steps.append([float(tt[0]), p[0], float(tt[1]) if tt.size() > 1 else 0.0])
+	steps.sort_custom(func(a, b): return a[0] < b[0])
+	for st in steps:
+		var wait: float = float(st[0]) - (Time.get_ticks_msec() / 1000.0 - t0)
+		if wait > 0.0:
+			await get_tree().create_timer(wait).timeout
+		print("DEV: press %s" % st[1])
+		var ev := InputEventAction.new()
+		ev.action = st[1]
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		var action: String = st[1]
+		var release := func():
+			var up := InputEventAction.new()
+			up.action = action
+			Input.parse_input_event(up)
+		if float(st[2]) > 0.0:
+			get_tree().create_timer(float(st[2])).timeout.connect(release)
+		else:
+			await get_tree().process_frame
+			release.call()
 
 
 func _dev_ready_again() -> void:

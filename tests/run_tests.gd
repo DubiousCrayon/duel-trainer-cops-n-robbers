@@ -130,8 +130,24 @@ func _test_items() -> void:
 	h.setup(data.tables.armor, "heavy")
 	h.apply_damage(30)
 	check(u.start("plate", true, false), "plate while moving")
-	_run(u, 1.4, true, true, false)
+	_run(u, 1.45, true, true, false)
+	eq(h.armor, 70, "first plate also holsters the gun (1.3 + 0.2 s)")
+	_run(u, 0.1, true, true, false)
 	eq(h.armor, 95, "plate +1 segment, jumping doesn't cancel")
+	check(u.is_busy() and not u.is_using(), "plates chain: waiting the gap")
+	_run(u, 0.3 + 1.15, false, false, false)
+	eq(h.armor, 95, "chained plate has no holster time but still 1.3 s")
+	_run(u, 0.2, false, false, false)
+	eq(h.armor, 100, "second plate fills the vest (capped)")
+	eq(u.is_busy(), false, "chain stops when the vest is full")
+	eq(int(u.counts.plate), 0, "two plates used")
+	h.apply_damage(60)
+	u.counts.plate = 3
+	check(u.start("plate", false, false), "plate again")
+	_run(u, 1.6, false, false, false)
+	u.cancel("fired")
+	eq(u.is_busy(), false, "cancel stops the chain")
+	eq(h.armor, 65, "only one plate landed before the cancel")
 
 
 func _run(u: ItemUser, seconds: float, moving: bool, jump_first: bool, in_vehicle: bool) -> void:

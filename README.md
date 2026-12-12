@@ -7,8 +7,9 @@ and third-person gunfights. It's an original game, built only for two players' p
 **Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
 Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
 Playable now: on-foot movement, the over-the-shoulder camera, and guns with damage,
-armor, recoil, reloads, rounds and respawns, in a grey-box test yard.
-Next: healing items and plates, then cars, then the gas-station arena.
+armor, recoil, reloads, rounds and respawns, healing items and steel plates, in a
+grey-box test yard.
+Next: cars, then the gas-station arena.
 
 ## Trying it alone
 Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
@@ -25,6 +26,8 @@ with a brighter line every 5 m.
 | Aim / first-person sights | Right mouse / B while aiming |
 | Swap shoulder | X |
 | Holster | Z |
+| Use healing item / next healing item | 3 / T |
+| Steel plates (keep going until the vest is full) | 4 |
 | Pause | Esc |
 | Test: "I died" | F5 |
 
