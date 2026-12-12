@@ -23,6 +23,7 @@ func _init() -> void:
 	_test_car_shape()
 	_test_sound_cues()
 	_test_gun_models()
+	_test_audio_files()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -372,4 +373,19 @@ func _test_gun_models() -> void:
 		if g.foregrip:
 			check(g.foregrip.position.z < 0.0 and g.foregrip.position.z > g.muzzle.position.z, "%s foregrip between grip and muzzle" % id)
 		g.free()
+
+
+func _test_audio_files() -> void:
+	for id in data.weapon_ids():
+		var st: Dictionary = data.weapon(id, 1)
+		var near := "guns/%s_near" % st.get("sound", "")
+		var far := "guns/%s_far" % st.get("sound_far", st.get("sound", ""))
+		check(GameAudio.stream(near) != null, "%s has a gunshot (%s)" % [id, near])
+		check(GameAudio.stream(far) != null, "%s has a distant gunshot (%s)" % [id, far])
+	for k in ["reload/rifle", "reload/pistol", "reload/shotgun", "fx/hit_marker", "fx/hit_head", "fx/kill",
+			"fx/impact_concrete", "fx/impact_metal", "fx/impact_body", "fx/tyre_squeal_loop",
+			"car/engine_loop", "car/door_open", "car/door_close", "car/crash"]:
+		check(GameAudio.stream(k) != null, "sound %s exists" % k)
+	for i in range(1, GameAudio.STEP_SOUNDS + 1):
+		check(GameAudio.stream("steps/step_%d" % i) != null, "footstep %d exists" % i)
 

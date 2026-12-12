@@ -5,7 +5,8 @@
     "Mk3: bigger mag and a few extra metres of full damage.",
     "Anything under 'classes' is a default for every gun of that class; a gun can override any of it.",
     "UNVERIFIED (placeholders until we review gameplay video): bullet_speed, falloff_steps, falloff_beyond, recoil, reload/aim/draw times except where a gun lists its own, bloom values.",
-    "Measured from clips: PDW90 857 rpm (audio), reload 2.6 s from empty with auto-reload, SMG recoil re-measured (90 deg hFOV): 0.53 deg/shot easing linearly to 0.355 (~21 deg over 50), climb is smooth (eased ~70 ms per shot, no punch), horizontal ~0, crouch no effect, full return ~0.5 s after 60 ms. Other guns: no horizontal, vertical scaled from the SMG (guesses)."
+    "Measured from clips: PDW90 857 rpm (audio), reload 2.6 s from empty with auto-reload, SMG recoil re-measured (90 deg hFOV): 0.53 deg/shot easing linearly to 0.355 (~21 deg over 50), climb is smooth (eased ~70 ms per shot, no punch), horizontal ~0, crouch no effect, full return ~0.5 s after 60 ms. Other guns: no horizontal, vertical scaled from the SMG (guesses).",
+    "sound / sound_far: which recording in assets/audio/guns plays (<sound>_near / <sound_far>_far)."
   ],
   "classes": {
     "rifle": {
@@ -59,7 +60,8 @@
       "aim_time": 0.3,
       "draw_time": 0.35,
       "auto_reload_on_empty": true,
-      "auto_reload_delay_s": 0.2
+      "auto_reload_delay_s": 0.2,
+      "sound": "rifle"
     },
     "lmg": {
       "slot": "primary",
@@ -112,7 +114,8 @@
       "aim_time": 0.4,
       "draw_time": 0.5,
       "auto_reload_on_empty": true,
-      "auto_reload_delay_s": 0.2
+      "auto_reload_delay_s": 0.2,
+      "sound": "lmg"
     },
     "smg": {
       "slot": "primary",
@@ -166,7 +169,8 @@
       "aim_time": 0.25,
       "draw_time": 0.35,
       "auto_reload_on_empty": true,
-      "auto_reload_delay_s": 0.2
+      "auto_reload_delay_s": 0.2,
+      "sound": "smg"
     },
     "shotgun": {
       "slot": "primary",
@@ -221,7 +225,8 @@
       "aim_time": 0.3,
       "draw_time": 0.4,
       "auto_reload_on_empty": true,
-      "auto_reload_delay_s": 0.2
+      "auto_reload_delay_s": 0.2,
+      "sound": "shotgun"
     },
     "pistol": {
       "slot": "secondary",
@@ -274,7 +279,8 @@
       "aim_time": 0.2,
       "draw_time": 0.25,
       "auto_reload_on_empty": true,
-      "auto_reload_delay_s": 0.2
+      "auto_reload_delay_s": 0.2,
+      "sound": "pistol"
     }
   },
   "weapons": {
@@ -320,7 +326,8 @@
           "full_range": 50
         }
       },
-      "model": "AssaultRifle_1"
+      "model": "AssaultRifle_1",
+      "sound": "ak"
     },
     "rc556": {
       "name": "RC 5.56",
@@ -365,7 +372,8 @@
         }
       },
       "model": "SniperRifle_1",
-      "model_len_m": 1.15
+      "model_len_m": 1.15,
+      "sound": "sniper"
     },
     "star_h": {
       "name": "STAR-H",
@@ -520,7 +528,9 @@
       },
       "reload_time": 2.6,
       "model": "SubmachineGun_5",
-      "model_len_m": 0.5
+      "model_len_m": 0.5,
+      "sound": "pdw",
+      "sound_far": "smg"
     },
     "harris500": {
       "name": "Harris 500",
@@ -542,7 +552,8 @@
           "full_range": 9
         }
       },
-      "model": "Shotgun_1"
+      "model": "Shotgun_1",
+      "sound": "pump"
     },
     "ordr12": {
       "name": "ORDR-12",
@@ -564,7 +575,8 @@
           "full_range": 9
         }
       },
-      "model": "Shotgun_4"
+      "model": "Shotgun_4",
+      "sound": "auto_shotgun"
     },
     "tag12k": {
       "name": "TAG-12K",
@@ -616,7 +628,8 @@
         }
       },
       "model": "Revolver_1",
-      "model_len_m": 0.27
+      "model_len_m": 0.27,
+      "sound": "revolver"
     },
     "vulture50": {
       "name": "Vulture 50",
@@ -631,7 +644,8 @@
         }
       },
       "model": "Pistol_5",
-      "model_len_m": 0.26
+      "model_len_m": 0.26,
+      "sound": "heavy_pistol"
     }
   },
   "per_weapon_notes": {

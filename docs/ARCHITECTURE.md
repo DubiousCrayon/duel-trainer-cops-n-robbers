@@ -36,6 +36,9 @@ scripts/
                      AnimationTree from the CC0 animation library, arm IK for long guns.
     gun_model.gd     A weapon's 3D model sized to real length; grip, foregrip, stock and muzzle points.
     effects.gd       Bullet impacts (dust, sparks, blood, holes), muzzle flash, tyre smoke, skid marks.
+    game_audio.gd    Positional sound pool: gunshots (near/far by distance), impacts, footsteps, reloads,
+                     doors, crashes, hit markers; car engine/squeal loops; master limiter.
+                     Volumes and ranges live in data/sounds.json "audio".
     bush_mesh.gd     The one bush shape, built per size.
     surfaces.gd      Textured map materials (asphalt, concrete, stucco...), world-space mapped.
     world_kit.gd     Base for maps: sky, sun, ground, boxes, hooks for glass and bushes.
@@ -43,6 +46,8 @@ scripts/
     training_yard.gd Grey-box test map with a 1 m checker floor.
 tests/run_tests.gd  Headless unit tests.
 tools/bake_clothing_mask.py  Rebuilds assets/characters/body/clothing_mask.png from the body model.
+tools/cut_gun_sound.py       Trims one shot out of a firearm recording: src dst seconds [gain_db].
+tools/synth_fx_sounds.py     Rebuilds assets/audio/fx/*.ogg from scratch: out_dir.
 assets/         Free (CC0) art; see assets/CREDITS.md.
 docs/           This file and the video checklist.
 ```

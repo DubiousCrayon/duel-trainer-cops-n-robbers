@@ -3,7 +3,8 @@
     "Sound visualisation (the icons around the crosshair that show where a noise is coming from).",
     "kinds: one entry per kind of sound. icon = which symbol the HUD draws (footsteps, car, or anything else = a dot). hold_s = how long a cue lingers after the last report.",
     "sources: how far each built-in noise carries, in metres. Anyone within that distance sees the icon; it fades with distance.",
-    "UNVERIFIED: all distances are guesses until we measure them in the game."
+    "UNVERIFIED: all distances are guesses until we measure them in the game.",
+    "audio: what you actually hear. Footsteps and engines use the distances in sources, so the sound and the indicator agree. Volumes in dB."
   ],
   "indicator": {
     "ring_radius_frac": 0.28,
@@ -14,8 +15,14 @@
     "fade_s": 0.3
   },
   "kinds": {
-    "footsteps": {"icon": "footsteps", "hold_s": 0.45},
-    "car_engine": {"icon": "car", "hold_s": 0.5}
+    "footsteps": {
+      "icon": "footsteps",
+      "hold_s": 0.45
+    },
+    "car_engine": {
+      "icon": "car",
+      "hold_s": 0.5
+    }
   },
   "sources": {
     "footsteps": {
@@ -28,6 +35,30 @@
       "idle_m": 25.0,
       "per_kmh_m": 0.3,
       "max_m": 70.0
+    }
+  },
+  "audio": {
+    "guns": {
+      "own_db": -5.0,
+      "other_db": 0.0,
+      "max_m": 400.0,
+      "reload_m": 12.0
+    },
+    "impacts": {
+      "max_m": 30.0
+    },
+    "footsteps": {
+      "walk_stride_m": 1.5,
+      "sprint_stride_m": 1.9,
+      "crouch_stride_m": 1.1,
+      "own_db": -6.0
+    },
+    "car": {
+      "engine_db": -6.0,
+      "idle_pitch": 0.75,
+      "top_pitch": 1.9,
+      "squeal_db": -9.0,
+      "crash_dv": 3.5
     }
   }
 }

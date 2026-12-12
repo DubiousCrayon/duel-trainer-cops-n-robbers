@@ -228,6 +228,8 @@ func _spawn_bullets(shooter: int, origin: Vector3, dirs: Array, weapon_id: Strin
 	var w: Dictionary = Data.weapon(weapon_id, mk)
 	var p: Player = arena.players.get(shooter)
 	var vis_off := Vector3.ZERO
+	if p and arena.audio:
+		arena.audio.gun_shot(p, w, shooter == Net.my_id())
 	if p:
 		var m := p.muzzle_world()
 		if m.distance_to(origin) < 1.5:
@@ -345,6 +347,8 @@ func _impact(b: Dictionary, hit: Dictionary) -> void:
 	var back: Vector3 = -(b.vel as Vector3).normalized()
 	if arena.effects:
 		arena.effects.impact(hit.point, hit.get("normal", back), str(hit.kind))
+	if arena.audio:
+		arena.audio.impact(hit.point, str(hit.kind))
 	if hit.kind != "player" or not Net.is_host():
 		return
 	var victim: int = hit.id

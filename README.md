@@ -110,6 +110,7 @@ godot --path . -- --join=127.0.0.1 --name=B --auto-ready --die-every=2
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's put together.
 
 ## Art
-All art is free public-domain (CC0) assets: characters, animations and guns from
-Quaternius, sky and textures from Poly Haven. Nothing comes from ROB RUN. See
-[assets/CREDITS.md](assets/CREDITS.md).
+All art and sound is free public-domain (CC0) assets: characters, animations and guns from
+Quaternius, sky and textures from Poly Haven, gun/car/footstep sounds from OpenGameArt.
+A few small sounds (hit marker, impacts, tyre squeal) are synthesised for this project.
+Nothing comes from ROB RUN. See [assets/CREDITS.md](assets/CREDITS.md).

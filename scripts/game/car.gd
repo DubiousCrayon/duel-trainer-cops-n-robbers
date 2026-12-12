@@ -31,6 +31,9 @@ var _push_cd := 0.0
 var _grounded := true
 var _smoke: Array[CPUParticles3D] = []
 var _last_vel := Vector3.ZERO
+var _engine: AudioStreamPlayer3D
+var _squeal: AudioStreamPlayer3D
+var _slide := 0.0
 
 ## Tyres: sliding sideways faster than this (m/s) smokes and leaves marks.
 const SLIDE_SMOKE_MS := 2.6
@@ -65,6 +68,9 @@ func setup(owner_peer: int, vid: String, color: Color) -> void:
 		sm.position = w
 		add_child(sm)
 		_smoke.append(sm)
+	var ecfg: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
+	_engine = GameAudio.make_loop("car/engine_loop", self, float(ecfg.get("max_m", 70.0)))
+	_squeal = GameAudio.make_loop("fx/tyre_squeal_loop", self, 60.0)
 
 
 func is_sim() -> bool:
@@ -312,6 +318,35 @@ func _send(pos: Vector3, yaw_v: float, vel: Vector3, drv: int) -> void:
 	driver = drv
 
 
+# ---------------------------------------------------------------- sound
+
+## Engine pitch follows speed; the engine and its indicator carry the same distance.
+## Tyres squeal while sliding.
+func _process(_delta: float) -> void:
+	var cfg: Dictionary = Data.tables.get("sounds", {}).get("audio", {}).get("car", {})
+	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
+	var running := driver != 0
+	if _engine and _engine.stream:
+		if running and not _engine.playing:
+			_engine.play()
+		elif not running and _engine.playing:
+			_engine.stop()
+		if running:
+			var kmh := speed_kmh()
+			var top := float(_p.get("vmax", 30.0)) * CarModel.KMH
+			var f := clampf(kmh / maxf(1.0, top), 0.0, 1.0)
+			_engine.pitch_scale = lerpf(float(cfg.get("idle_pitch", 0.75)), float(cfg.get("top_pitch", 1.9)), f)
+			_engine.volume_db = float(cfg.get("engine_db", -6.0)) + f * 4.0
+			_engine.max_distance = minf(float(src.get("max_m", 70.0)), float(src.get("idle_m", 25.0)) + float(src.get("per_kmh_m", 0.3)) * kmh)
+	if _squeal and _squeal.stream:
+		if _slide > 0.0 and not _squeal.playing:
+			_squeal.play()
+		elif _slide <= 0.0 and _squeal.playing:
+			_squeal.stop()
+		_squeal.volume_db = float(cfg.get("squeal_db", -9.0)) + linear_to_db(maxf(0.05, _slide))
+		_squeal.pitch_scale = 0.9 + 0.2 * _slide
+
+
 # ---------------------------------------------------------------- effects
 
 ## Smoke and skid marks while the tyres slide sideways (drifts, handbrake turns). Every
@@ -322,6 +357,7 @@ func _tyre_fx() -> void:
 	var lat := absf(v.dot(global_transform.basis.x))
 	var on_ground := _grounded if is_sim() else absf(v.y) < 1.5
 	var slide := clampf((lat - SLIDE_SMOKE_MS) / 6.0, 0.0, 1.0) if on_ground else 0.0
+	_slide = slide
 	for i in REAR_WHEELS.size():
 		var sm := _smoke[i]
 		sm.emitting = slide > 0.0
@@ -346,6 +382,8 @@ func _crash_check() -> void:
 	var me: Player = arena.players.get(Net.my_id())
 	if me and me.car == self and me.cam:
 		me.cam.shake(clampf(dv / 20.0, 0.15, 1.0))
+	if arena.audio:
+		arena.audio.crash(global_position, dv / 15.0)
 
 
 # ---------------------------------------------------------------- pushing

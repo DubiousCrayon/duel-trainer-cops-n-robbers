@@ -13,6 +13,7 @@ var _dev := {}
 
 
 func _ready() -> void:
+	GameAudio.add_limiter()
 	Net.session_started.connect(func(): _go("lobby"))
 	Net.session_ended.connect(func(reason): _go("menu", reason))
 	MatchManager.state_changed.connect(_on_match_state)

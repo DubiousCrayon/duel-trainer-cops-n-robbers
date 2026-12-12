@@ -70,6 +70,11 @@ var _gun_model: GunModel
 var _gun_model_id := ""
 var _flash: Node3D
 var _flash_left := 0.0
+var _step_left := 0.0               # metres until the next footstep sound
+var _step_last := Vector3.ZERO
+var _snd_air := false
+var _snd_reloading := false
+var _snd_in_vehicle := false
 var _nameplate: Label3D
 var _snapshots: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -340,6 +345,45 @@ func _place_gun_in_hand() -> void:
 	rig.left_pole.global_position = fg + b * Vector3(-0.35, -0.6, 0.25)
 	rig.left_hand_basis = b * LEFT_HAND_TURN
 	rig.right_hand_basis = b * RIGHT_HAND_TURN
+
+
+## Footsteps, landing, reload and car doors, for this player as every game sees them.
+func _sounds() -> void:
+	var audio: GameAudio = arena.audio if arena else null
+	var pos := global_position
+	var flat := Vector2(pos.x - _step_last.x, pos.z - _step_last.z).length()
+	_step_last = pos
+	if audio == null:
+		return
+	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("footsteps", {})
+	var cfg: Dictionary = Data.tables.get("sounds", {}).get("audio", {}).get("footsteps", {})
+	var loud := float(cfg.get("own_db", -6.0)) if is_local else 0.0
+	var on_foot := not dead and not in_vehicle
+	if on_foot and _snd_air and not airborne:
+		audio.footstep(pos, float(src.get("land_m", 16.0)), loud + 3.0)
+		_step_left = 0.4
+	_snd_air = airborne
+	if on_foot and not airborne and flat < 1.0 and flat > 0.0005:
+		var stride := float(cfg.get("walk_stride_m", 1.5))
+		var radius := float(src.get("walk_m", 14.0))
+		if sprinting:
+			stride = float(cfg.get("sprint_stride_m", 1.9))
+			radius = float(src.get("sprint_m", 24.0))
+		elif crouching:
+			stride = float(cfg.get("crouch_stride_m", 1.1))
+			radius = float(src.get("crouch_m", 5.0))
+		_step_left -= flat
+		if _step_left <= 0.0:
+			_step_left += stride * 0.5          # a sound per foot
+			audio.footstep(pos, radius, loud)
+	if reloading and not _snd_reloading:
+		var st := _shown_gun_stats()
+		if not st.is_empty():
+			audio.reload(self, st)
+	_snd_reloading = reloading
+	if in_vehicle != _snd_in_vehicle:
+		audio.door(pos + Vector3(0, 1.0, 0), in_vehicle)
+	_snd_in_vehicle = in_vehicle
 
 
 ## Grenade thrown (both games call this).
@@ -948,6 +992,7 @@ func _interpolate() -> void:
 
 
 func _update_visuals(delta: float) -> void:
+	_sounds()
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		if _flash_left <= 0.0:

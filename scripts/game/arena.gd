@@ -12,6 +12,7 @@ const COLORS := [Color(0.25, 0.45, 0.9), Color(0.85, 0.3, 0.25)]
 var world: WorldKit
 var combat: Node
 var effects: Effects
+var audio: GameAudio
 var grenades: Node
 var players: Dictionary = {}     # peer_id -> Player
 var sound_cues: SoundCues        # where noises are, for the HUD's sound indicators
@@ -28,9 +29,13 @@ func _ready() -> void:
 	add_child(world)
 	effects = Effects.new()
 	add_child(effects)
+	audio = GameAudio.new()
+	audio.arena = self
+	add_child(audio)
 	combat = Combat.new()
 	combat.arena = self
 	add_child(combat)
+	audio.connect_combat(combat)
 	grenades = Grenades.new()
 	grenades.arena = self
 	grenades.combat = combat
