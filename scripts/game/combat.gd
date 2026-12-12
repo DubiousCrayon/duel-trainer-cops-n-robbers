@@ -347,6 +347,11 @@ func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool,
 		MatchManager.report_kill(attacker, victim)
 
 
+## Host only: damage credited to a player but not from a bullet (gas).
+func damage_from(attacker: int, victim: int, amount: int, ignores_armor: bool) -> void:
+	_apply_damage(attacker, victim, amount, ignores_armor)
+
+
 ## Host only: damage not from a bullet (bail-out, gas...).
 func damage_env(victim: int, amount: int, ignores_armor: bool) -> void:
 	_apply_damage(0, victim, amount, ignores_armor)

@@ -17,6 +17,7 @@ var input_blocked := false         # pause menu open
 var dead := false
 var cam: PlayerCamera
 var combat: Node                   # arena's Combat node
+var grenades: Node                 # arena's Grenades node
 
 # replicated state
 var aiming := false
@@ -36,6 +37,11 @@ var weapons: Dictionary = {}       # "primary"/"secondary" -> WeaponState
 var _last_equipped := "primary"
 var _aim_t := 0.0                  # 0..1 how settled the aim is (aim_time)
 var selected_heal := ""            # healing item on slot 3 (T cycles)
+var grenade_counts: Dictionary = {}
+var selected_grenade := ""         # slot 5 (G cycles)
+var grenade_ready := false         # grenade in hand, left mouse throws
+var _arc: MeshInstance3D
+var _fire_needs_release := false   # after a throw, don't start shooting until LMB is let go
 var _was_busy := false
 
 var _p: Dictionary                 # tuning.player
@@ -85,6 +91,23 @@ func reset_loadout() -> void:
 	_equip("primary")
 	selected_heal = ""
 	_pick_heal(0)
+	grenade_counts = lo.get("grenades", {}).duplicate()
+	grenade_ready = false
+	selected_grenade = ""
+	_pick_grenade(0)
+
+
+func _pick_grenade(step: int) -> void:
+	var ids := []
+	for id in Data.grenade_ids():
+		if int(grenade_counts.get(id, 0)) > 0:
+			ids.append(id)
+	if ids.is_empty():
+		selected_grenade = ""
+		grenade_ready = false
+		return
+	var i := ids.find(selected_grenade)
+	selected_grenade = ids[0] if i < 0 else ids[(i + step) % ids.size()]
 
 
 ## Healing item ids you carry (not plates), in table order.
@@ -258,6 +281,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			combat.item_denied.emit("No plates")
 	elif event.is_action_pressed("cycle_heal"):
 		_pick_heal(1)
+	elif event.is_action_pressed("cycle_grenade"):
+		_pick_grenade(1)
+	elif event.is_action_pressed("slot_grenade") and not items_busy():
+		_pick_grenade(0)
+		if selected_grenade == "":
+			combat.item_denied.emit("No grenades")
+		else:
+			grenade_ready = not grenade_ready
+			if current_weapon():
+				current_weapon().cancel_reload()
+	elif grenade_ready and event.is_action_pressed("fire"):
+		_throw_grenade()
+	elif grenade_ready and (event.is_action_pressed("holster") or event.is_action_pressed("weapon_primary") \
+			or event.is_action_pressed("weapon_secondary")):
+		grenade_ready = false
+		if current_weapon():
+			current_weapon().on_draw()
 	elif items_busy() and (event.is_action_pressed("holster") or event.is_action_pressed("weapon_primary") \
 			or event.is_action_pressed("weapon_secondary") or event.is_action_pressed("fire") \
 			or event.is_action_pressed("reload")):
@@ -294,6 +334,7 @@ func _physics_process(delta: float) -> void:
 	if is_local:
 		_local_move(delta)
 		_local_shoot(delta)
+		_update_arc()
 		_send_state.rpc(global_position, velocity, body_yaw, cam.yaw + cam.recoil.x, cam.pitch + cam.recoil.y, _flags())
 	else:
 		_interpolate()
@@ -305,8 +346,11 @@ func _update_holding() -> void:
 	var kind: String = combat.busy_kind(peer_id) if busy else ""
 	if busy:
 		holding = kind
+		grenade_ready = false
 		if current_weapon():
 			current_weapon().cancel_reload()
+	elif grenade_ready:
+		holding = "empty"
 	else:
 		holding = "weapon" if equipped != "" else "empty"
 		if _was_busy and current_weapon():
@@ -380,6 +424,10 @@ func _local_shoot(delta: float) -> void:
 	var w := current_weapon()
 	var can_act := not frozen and not input_blocked and not dead
 	var trigger := can_act and holding == "weapon" and Input.is_action_pressed("fire")
+	if _fire_needs_release:
+		if not Input.is_action_pressed("fire"):
+			_fire_needs_release = false
+		trigger = false
 	if w == null:
 		cam.recovering = true
 		return
@@ -434,6 +482,59 @@ func _random_in_cone(dir: Vector3, half_angle_deg: float) -> Vector3:
 		right = Vector3.RIGHT
 	var up := right.cross(dir).normalized()
 	return (dir + right * cos(a) * r + up * sin(a) * r).normalized()
+
+
+func _throw_origin() -> Vector3:
+	return global_position + Vector3(0, current_height() - 0.25, 0) \
+		+ Basis(Vector3.UP, cam.yaw) * Vector3(0.25 * cam.shoulder, 0, -0.3)
+
+
+func _throw_velocity() -> Vector3:
+	var t: Dictionary = Data.tables.grenades.throw
+	var target := cam.aim_point(get_world_3d().direct_space_state, 600.0, [get_rid()])
+	var dir := (target - _throw_origin()).normalized()
+	var right := dir.cross(Vector3.UP).normalized()
+	if right.length() > 0.1:
+		dir = dir.rotated(right, deg_to_rad(float(t.get("upward_angle_deg", 12.0))))
+	return dir * float(t.speed_m_s) + Vector3(velocity.x, 0, velocity.z)
+
+
+func _throw_grenade() -> void:
+	if frozen or dead or selected_grenade == "" or int(grenade_counts.get(selected_grenade, 0)) <= 0:
+		return
+	grenades.throw_local(peer_id, selected_grenade, _throw_origin(), _throw_velocity())
+	grenade_counts[selected_grenade] = int(grenade_counts[selected_grenade]) - 1
+	grenade_ready = false
+	_fire_needs_release = true
+	_pick_grenade(0)
+	if current_weapon():
+		current_weapon().on_draw()
+
+
+## Local only: the dotted path a grenade would take while one is in hand.
+func _update_arc() -> void:
+	if _arc == null:
+		_arc = MeshInstance3D.new()
+		_arc.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(0.78, 0.94, 0.24)
+		m.no_depth_test = true
+		_arc.material_override = m
+		_arc.top_level = true
+		add_child(_arc)
+	var im: ImmediateMesh = _arc.mesh
+	im.clear_surfaces()
+	if not grenade_ready or dead:
+		return
+	var pts: PackedVector3Array = grenades.predict(get_world_3d().direct_space_state, _throw_origin(), _throw_velocity(), 3.0, [get_rid()])
+	if pts.size() < 2:
+		return
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in range(0, pts.size() - 1, 2):
+		im.surface_add_vertex(pts[i])
+		im.surface_add_vertex(pts[i + 1])
+	im.surface_end()
 
 
 func jumped_this_frame() -> bool:

@@ -75,6 +75,13 @@ func _ready() -> void:
 
 	var mine: Dictionary = Net.players.get(Net.my_id(), {}).get("loadout", {})
 	_loadout = mine if not mine.is_empty() else Loadout.default_loadout(Data)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dev-nades="):   # automated tests: pick grenades
+			_loadout.grenades = {}
+			for part in a.trim_prefix("--dev-nades=").split("+"):
+				var p := part.split(":")
+				_loadout.grenades[p[0]] = int(p[1])
+			Net.set_loadout.call_deferred(_loadout)
 	_build_settings()
 	_build_loadout()
 	_refresh_players()

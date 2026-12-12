@@ -61,6 +61,7 @@ func _on_match_state(s: int) -> void:
 #         --port=N  --set=key:value,key:value (host match settings)
 #         --die-every=SECONDS (report own death that long into each fight)
 #         --quit-on-match-end
+#         --dev-nades=gas:2+smoke:1  (grenades in your kit; read by the lobby)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 

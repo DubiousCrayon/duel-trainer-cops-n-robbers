@@ -235,6 +235,8 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 				var f := _item_progress()
 				draw_rect(Rect2(x, y0 + sh * (1.0 - f), sw, sh * f), Color(LIME, 0.45))
 				draw_rect(r, LIME, false, 2.0 * k)
+			if it.size() > 3 and bool(it[3]):
+				draw_rect(r, LIME, false, 2.0 * k)
 			if it.is_empty():
 				draw_line(r.position + Vector2(sw * 0.3, sh * 0.3), r.position + Vector2(sw * 0.7, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
 				draw_line(r.position + Vector2(sw * 0.7, sh * 0.3), r.position + Vector2(sw * 0.3, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
@@ -260,9 +262,9 @@ func _item_slots(lo: Dictionary) -> Array:
 	if plates > 0 or using.begins_with("plate"):
 		plate = ["Plate", plates, using.begins_with("plate")]
 	var nade := []
-	for id in lo.get("grenades", {}):
-		nade = [Data.display_name("grenades", id).split(" ")[0], int(lo.grenades[id])]
-		break
+	if player.selected_grenade != "":
+		nade = [Data.display_name("grenades", player.selected_grenade).split(" ")[0],
+			int(player.grenade_counts.get(player.selected_grenade, 0)), false, player.grenade_ready]
 	return [heal, plate, nade, []]
 
 

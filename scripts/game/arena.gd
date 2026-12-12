@@ -5,10 +5,12 @@ extends Node3D
 const World := preload("res://scripts/game/training_yard.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Combat := preload("res://scripts/game/combat.gd")
+const Grenades := preload("res://scripts/game/grenades.gd")
 const COLORS := [Color(0.25, 0.45, 0.9), Color(0.85, 0.3, 0.25)]
 
 var world: Node3D
 var combat: Node
+var grenades: Node
 var players: Dictionary = {}     # peer_id -> Player
 var local_player: Player
 var _hud: Control
@@ -21,6 +23,10 @@ func _ready() -> void:
 	combat = Combat.new()
 	combat.arena = self
 	add_child(combat)
+	grenades = Grenades.new()
+	grenades.arena = self
+	grenades.combat = combat
+	add_child(grenades)
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	var holder := Node3D.new()
@@ -32,6 +38,7 @@ func _ready() -> void:
 		holder.add_child(p)
 		p.setup(id, id == Net.my_id(), Net.player_name(id), COLORS[i % COLORS.size()])
 		p.combat = combat
+		p.grenades = grenades
 		players[id] = p
 		if p.is_local:
 			local_player = p
@@ -51,12 +58,23 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Nameplates hide when smoke is between you and the other player.
+func _process(_delta: float) -> void:
+	if local_player == null or local_player.cam == null:
+		return
+	var eye: Vector3 = local_player.cam.camera.global_position
+	for p in players.values():
+		if p != local_player:
+			p.set_nameplate_hidden(grenades.blocks_view(eye, p.global_position + Vector3(0, 1.2, 0)))
+
+
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _on_state(s: int) -> void:
 	if s == MatchManager.State.COUNTDOWN:
+		grenades.clear_all()
 		_place_all()
 		if local_player:
 			local_player.reset_loadout()

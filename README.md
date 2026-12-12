@@ -7,7 +7,7 @@ and third-person gunfights. It's an original game, built only for two players' p
 **Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
 Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
 Playable now: on-foot movement, the over-the-shoulder camera, and guns with damage,
-armor, recoil, reloads, rounds and respawns, healing items and steel plates, in a
+armor, recoil, reloads, rounds and respawns, healing items, steel plates and smoke/gas grenades, in a
 grey-box test yard.
 Next: cars, then the gas-station arena.
 
@@ -28,6 +28,7 @@ with a brighter line every 5 m.
 | Holster | Z |
 | Use healing item / next healing item | 3 / T |
 | Steel plates (keep going until the vest is full) | 4 |
+| Grenade in hand / throw / next grenade | 5 / left mouse / G |
 | Pause | Esc |
 | Test: "I died" | F5 |
 

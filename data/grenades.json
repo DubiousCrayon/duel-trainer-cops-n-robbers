@@ -1,6 +1,8 @@
 {
   "_notes": [
-    "No official numbers are published for grenades. Everything here is a placeholder to tune from video."
+    "No official numbers are published for grenades. Everything here is a placeholder to tune from video.",
+    "Gas damage is credited to the thrower (you can gas yourself). Smoke hides nameplates behind or inside it.",
+    "Throw: left mouse with a grenade in hand (key 5); the lime arc shows where it will land."
   ],
   "grenades": {
     "smoke": {"name": "Smoke Grenade", "fuse_s": 1.5, "radius_m": 7.0, "duration_s": 20.0, "damage_per_s": 0, "ignores_armor": false},
