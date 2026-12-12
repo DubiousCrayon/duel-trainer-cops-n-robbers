@@ -65,8 +65,17 @@ func look(dx_px: float, dy_px: float) -> void:
 	pitch = clampf(pitch, deg_to_rad(float(lim[0])), deg_to_rad(float(lim[1])))
 
 
+## Recoil is not a jump: each shot's kick is fed in over KICK_EASE_S, so a held
+## trigger climbs at a steady rate you can pull against (measured from clips).
+const KICK_EASE_S := 0.07
+const RECOVER_DELAY_S := 0.06
+var _kick_pending := Vector2.ZERO
+var _since_kick := 99.0
+
+
 func add_recoil(kick_deg: Vector2) -> void:
-	recoil += Vector2(deg_to_rad(kick_deg.x), deg_to_rad(kick_deg.y))
+	_kick_pending += Vector2(deg_to_rad(kick_deg.x), deg_to_rad(kick_deg.y))
+	_since_kick = 0.0
 
 
 func swap_shoulder() -> void:
@@ -104,7 +113,14 @@ func _process(delta: float) -> void:
 	var off := Vector3(lerpf(float(hip_off[0]), float(ads_off[0]), a) * s,
 		lerpf(float(hip_off[1]), float(ads_off[1]), a), 0.0)
 
-	if recovering:
+	_since_kick += delta
+	if _kick_pending != Vector2.ZERO:
+		var step := _kick_pending * clampf(delta / KICK_EASE_S, 0.0, 1.0)
+		if _kick_pending.length() < 0.00002:
+			step = _kick_pending
+		recoil += step
+		_kick_pending -= step
+	elif recovering and _since_kick > RECOVER_DELAY_S:
 		recoil = recoil.lerp(Vector2.ZERO, clampf(delta * recovery_rate, 0.0, 1.0))
 
 	if vehicle:
@@ -141,6 +157,7 @@ func _vehicle_cam(delta: float) -> void:
 		_since_look = 10.0
 	_since_look += delta
 	recoil = Vector2.ZERO
+	_kick_pending = Vector2.ZERO
 	var car_yaw: float = vehicle.rotation.y
 	var rb := vehicle as RigidBody3D
 	var spd := Vector2(rb.linear_velocity.x, rb.linear_velocity.z).length() if rb else 0.0

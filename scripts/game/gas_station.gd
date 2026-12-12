@@ -11,7 +11,10 @@ extends WorldKit
 ## Shop x -10..10, z -22..-8: front room with glass windows (shoot them out, jump through
 ## the low sill; cars break them but the sill stops cars), back rooms (storage, office,
 ## restrooms) and a back door. Canopy with 4 unbreakable pumps in front.
-## Bushes: walk and shoot through them, see out from inside, and they hide nameplates.
+## Hedges (long, boxy, in planters and on medians) are solid: they block you, bullets and
+## cars; climb on a car to shoot over them. Bushes (round, spiky mounds, three sizes) are
+## the only plants you can walk into: they hide you and your nameplate, bullets pass
+## through, and on your own screen the bush you're in fades away so you can see out.
 
 const ASPHALT := Color(0.2, 0.2, 0.22)
 const ROAD := Color(0.16, 0.16, 0.17)
@@ -21,14 +24,20 @@ const SHOP_WALL := Color(0.86, 0.83, 0.74)
 const TRIM := Color(0.75, 0.2, 0.15)
 const METAL := Color(0.45, 0.47, 0.5)
 const LEAF := Color(0.2, 0.42, 0.17)
+const HEDGE := Color(0.17, 0.33, 0.14)
+## Bush sizes, [radius, height] in metres (measured from clips; small is a guess).
+const BUSH_SIZES := {"large": [2.75, 3.0], "medium": [1.45, 1.9], "small": [0.75, 1.1]}
+const BUSH_FADE_S := 0.12
+const BUSH_RESTORE_M := 2.75      # it comes back once you're this far outside it
 
 var _bushes: Array[AABB] = []
 var _glass: Array = []               # id -> StaticBody3D (null once broken)
 var _glass_defs: Array = []          # id -> [corner a, corner b], to rebuild each round
 var _glass_mat: StandardMaterial3D
-var _bush_mat: StandardMaterial3D
-var _bush_see_mat: StandardMaterial3D      # on your own screen while you're inside a bush
 var _bush_meshes: Array[MeshInstance3D] = []
+var _bush_round: Array = []          # [centre, radius, height] per bush
+var _bush_fade: Array[float] = []    # 1 = drawn, 0 = faded out (local screen only)
+var _bush_hidden: Array[bool] = []
 
 
 func _ready() -> void:
@@ -53,22 +62,30 @@ func hides_nameplate(eye: Vector3, target: Vector3) -> bool:
 	return bushes_hide(_bushes, eye, target)
 
 
-## Local player inside a bush: the bushes around them go see-through on this screen only,
-## so the over-the-shoulder camera can see out. Everyone else still sees solid leaves.
+## Local player inside a bush: that bush fades out on this screen only (its shadow
+## stays), so the over-the-shoulder camera can see out. Everyone else still sees it.
 func update_local_view(head: Vector3) -> void:
-	if _bush_see_mat == null:
-		_bush_see_mat = _bush_mat.duplicate()
-		_bush_see_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_bush_see_mat.albedo_color = Color(LEAF, 0.22)
-		_bush_see_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var inside := false
-	for b in _bushes:
-		if b.grow(0.05).has_point(head):
-			inside = true
-			break
-	for i in _bushes.size():
-		var near := inside and _bushes[i].grow(4.0).has_point(head)
-		_bush_meshes[i].material_override = _bush_see_mat if near else _bush_mat
+	var dt := get_process_delta_time()
+	for i in _bush_round.size():
+		var c: Vector3 = _bush_round[i][0]
+		var r: float = _bush_round[i][1]
+		var h: float = _bush_round[i][2]
+		var flat := Vector2(head.x - c.x, head.z - c.z).length()
+		if flat < r * 0.9 and head.y < c.y + h:
+			_bush_hidden[i] = true
+		elif flat > r + BUSH_RESTORE_M or head.y > c.y + h + BUSH_RESTORE_M:
+			_bush_hidden[i] = false
+		var goal := 0.0 if _bush_hidden[i] else 1.0
+		if _bush_fade[i] == goal:
+			continue
+		_bush_fade[i] = move_toward(_bush_fade[i], goal, dt / BUSH_FADE_S)
+		var m := _bush_meshes[i]
+		if _bush_fade[i] <= 0.0:
+			m.transparency = 0.0
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		else:
+			m.transparency = 1.0 - _bush_fade[i]
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func on_glass_hit(collider: Object) -> bool:
@@ -171,24 +188,42 @@ func reset_round() -> void:
 			_make_glass(id)
 
 
-func _bush(center: Vector3, size: Vector3) -> void:
-	if _bush_mat == null:
-		_bush_mat = StandardMaterial3D.new()
-		_bush_mat.albedo_color = LEAF
-		_bush_mat.roughness = 1.0
-		# Faces point outward and back faces are culled, so from inside you see out.
-		_bush_mat.cull_mode = BaseMaterial3D.CULL_BACK
-	# Hedge: a box of leaves (a person standing inside is fully covered).
+## A bush you can walk into (no collision; bullets pass through).
+func _bush(center: Vector3, size_name: String, turn := 0.0) -> void:
+	var rh: Array = BUSH_SIZES[size_name]
+	var r := float(rh[0])
+	var h := float(rh[1])
 	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE
-	m.mesh = bm
-	m.scale = size
-	m.material_override = _bush_mat
-	m.position = center + Vector3(0, size.y * 0.5, 0)
+	m.mesh = BushMesh.get_mesh(r, h)
+	m.material_override = BushMesh.material()
+	m.position = center
+	m.rotation.y = turn
 	add_child(m)
 	_bush_meshes.append(m)
-	_bushes.append(AABB(center - Vector3(size.x * 0.5, 0, size.z * 0.5), size))
+	_bush_round.append([center, r, h])
+	_bush_fade.append(1.0)
+	_bush_hidden.append(false)
+	# For hiding nameplates: the dense part of the mound, as a box.
+	var k := r * 0.85
+	_bushes.append(AABB(center - Vector3(k, 0, k), Vector3(k * 2.0, h * 0.95, k * 2.0)))
+
+
+## A hedge: solid leafy box. Blocks movement, cars and bullets.
+func _hedge(center: Vector3, size: Vector3) -> void:
+	var body := _box(center + Vector3(0, size.y * 0.5, 0), size, HEDGE)
+	var mesh := body.get_child(1) as MeshInstance3D
+	(mesh.material_override as StandardMaterial3D).roughness = 1.0
+	# Softer, slightly lighter top so it reads as foliage rather than a wall.
+	var top := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(size.x - 0.12, 0.14, size.z - 0.12)
+	top.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = HEDGE.lightened(0.18)
+	mat.roughness = 1.0
+	top.material_override = mat
+	top.position = Vector3(0, size.y * 0.5 + 0.07, 0)
+	body.add_child(top)
 
 
 func _palm(at: Vector3) -> void:
@@ -285,8 +320,8 @@ func _roads() -> void:
 		# Raised concrete medians mid-block (cars can't cross them)
 		_block(Vector3(-12, 0, s * 42.0 - 0.5), Vector3(12, 0.35, s * 42.0 + 0.5), CONCRETE)
 		_block(Vector3(s * 42.0 - 0.5, 0, -12), Vector3(s * 42.0 + 0.5, 0.35, 12), CONCRETE)
-		_bush(Vector3(-6, 0.35, s * 42.0), Vector3(3.5, 1.1, 0.9))
-		_bush(Vector3(s * 42.0, 0.35, 6), Vector3(0.9, 1.1, 3.5))
+		_hedge(Vector3(-6, 0.35, s * 42.0), Vector3(3.5, 1.1, 0.9))
+		_hedge(Vector3(s * 42.0, 0.35, 6), Vector3(0.9, 1.1, 3.5))
 
 
 func _stadium() -> void:
@@ -400,19 +435,32 @@ func _lot_props() -> void:
 			var n := int((b - a) / 3.0)
 			for i in n:
 				var c := a + 1.5 + i * 3.0
-				_bush(Vector3(c, 0, s * 34.0), Vector3(3.0, 2.0, 1.6))
-				_bush(Vector3(s * 34.0, 0, c), Vector3(1.6, 2.0, 3.0))
+				_hedge(Vector3(c, 0, s * 34.0), Vector3(3.0, 2.0, 1.6))
+				_hedge(Vector3(s * 34.0, 0, c), Vector3(1.6, 2.0, 3.0))
 			_palm(Vector3(a - 1.5, 0, s * 34.0))
 			_palm(Vector3(b + 1.5, 0, s * 34.0))
 			_palm(Vector3(s * 34.0, 0, a - 1.5))
 			_palm(Vector3(s * 34.0, 0, b + 1.5))
-	# Bushes around the shop and the canopy (cover to hide in, not to stop bullets)
-	for x in [-14.0, -12.0, 12.0, 14.0]:
-		_bush(Vector3(x, 0, -16), Vector3(1.8, 2.0, 1.8))
-	_bush(Vector3(-17, 0, 5), Vector3(1.6, 1.3, 4.0))      # crouch-height: hides you crouched
-	_bush(Vector3(17, 0, 5), Vector3(1.6, 1.3, 4.0))
-	_bush(Vector3(-7, 0, -27), Vector3(3.0, 2.0, 1.4))
-	_bush(Vector3(7, 0, -27), Vector3(3.0, 2.0, 1.4))
+	# Low hedges by the canopy and behind the shop (solid cover)
+	_hedge(Vector3(-17, 0, 5), Vector3(1.6, 1.3, 4.0))
+	_hedge(Vector3(17, 0, 5), Vector3(1.6, 1.3, 4.0))
+	_hedge(Vector3(-7, 0, -27), Vector3(3.0, 2.0, 1.4))
+	_hedge(Vector3(7, 0, -27), Vector3(3.0, 2.0, 1.4))
+	# Bushes: single mounds on open ground (hide in them, bullets go through)
+	_bush(Vector3(-14, 0, -15), "medium", 0.4)
+	_bush(Vector3(14.5, 0, -12), "medium", 1.9)
+	_bush(Vector3(-24, 0, 12), "large", 0.0)
+	_bush(Vector3(23, 0, -16), "large", 2.2)
+	_bush(Vector3(4, 0, 27), "medium", 1.1)
+	_bush(Vector3(-26, 0, -6), "small", 0.7)
+	_bush(Vector3(26, 0, 9), "small", 2.6)
+	_bush(Vector3(-17, 0, 20), "small", 1.4)
+	_bush(Vector3(-4, 0, -29.5), "small", 0.2)
+	# On the sidewalk verges outside the planters
+	for s2 in [-1, 1]:
+		_bush(Vector3(s2 * 20.0, 0, s2 * 37.3), "small", 0.9)
+		_bush(Vector3(s2 * 37.3, 0, -s2 * 21.0), "small", 2.0)
+		_bush(Vector3(s2 * 46.8, 0, s2 * 24.0), "small", 0.3)
 	_palm(Vector3(-12, 0, -6))
 	_palm(Vector3(12, 0, -6))
 	# Lot corners: light poles

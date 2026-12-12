@@ -5,7 +5,7 @@
     "Mk3: bigger mag and a few extra metres of full damage.",
     "Anything under 'classes' is a default for every gun of that class; a gun can override any of it.",
     "UNVERIFIED (placeholders until we review gameplay video): bullet_speed, falloff_steps, falloff_beyond, recoil, reload/aim/draw times except where a gun lists its own, bloom values.",
-    "Measured from clips: PDW90 857 rpm (audio), reload 2.6 s from empty with auto-reload, SMG recoil (90 deg hFOV) ~0.59 deg/shot easing to 0.40, fixed pattern, full recovery ~0.6 s, crouch no effect on recoil."
+    "Measured from clips: PDW90 857 rpm (audio), reload 2.6 s from empty with auto-reload, SMG recoil re-measured (90 deg hFOV): 0.53 deg/shot easing linearly to 0.355 (~21 deg over 50), climb is smooth (eased ~70 ms per shot, no punch), horizontal ~0, crouch no effect, full return ~0.5 s after 60 ms. Other guns: no horizontal, vertical scaled from the SMG (guesses)."
   ],
   "classes": {
     "rifle": {
@@ -48,9 +48,12 @@
       "bloom_per_shot": 0.2,
       "bloom_recovery_per_s": 1.5,
       "recoil": {
-        "vertical_deg": 0.9,
-        "horizontal_deg": 0.35,
-        "recovery_per_s": 6.0
+        "vertical_deg": 0.62,
+        "horizontal_deg": 0.0,
+        "vertical_end_deg": 0.45,
+        "horizontal_jitter_deg": 0.0,
+        "recovery_rate_per_s": 5.5,
+        "crouch_mult": 1.0
       },
       "reload_time": 2.5,
       "fast_reload_time": 2.2,
@@ -99,9 +102,12 @@
       "bloom_per_shot": 0.15,
       "bloom_recovery_per_s": 1.2,
       "recoil": {
-        "vertical_deg": 1.0,
-        "horizontal_deg": 0.45,
-        "recovery_per_s": 5.0
+        "vertical_deg": 0.7,
+        "horizontal_deg": 0.0,
+        "vertical_end_deg": 0.5,
+        "horizontal_jitter_deg": 0.0,
+        "recovery_rate_per_s": 5.0,
+        "crouch_mult": 1.0
       },
       "reload_time": 5.0,
       "fast_reload_time": 4.6,
@@ -150,12 +156,12 @@
       "bloom_per_shot": 0.12,
       "bloom_recovery_per_s": 2.0,
       "recoil": {
-        "vertical_deg": 0.59,
-        "vertical_end_deg": 0.4,
-        "horizontal_deg": -0.05,
-        "horizontal_jitter_deg": 0.065,
+        "vertical_deg": 0.53,
+        "vertical_end_deg": 0.355,
+        "horizontal_deg": 0.0,
+        "horizontal_jitter_deg": 0.0,
         "pattern": "fixed",
-        "recovery_rate_per_s": 6.0,
+        "recovery_rate_per_s": 5.5,
         "crouch_mult": 1.0
       },
       "reload_time": 2.3,
@@ -207,9 +213,12 @@
       "bloom_per_shot": 0.3,
       "bloom_recovery_per_s": 1.5,
       "recoil": {
-        "vertical_deg": 3.0,
-        "horizontal_deg": 0.6,
-        "recovery_per_s": 5.0
+        "vertical_deg": 2.2,
+        "horizontal_deg": 0.0,
+        "vertical_end_deg": 2.2,
+        "horizontal_jitter_deg": 0.0,
+        "recovery_rate_per_s": 5.0,
+        "crouch_mult": 1.0
       },
       "reload_time": 3.0,
       "fast_reload_time": 2.6,
@@ -258,9 +267,12 @@
       "bloom_per_shot": 0.25,
       "bloom_recovery_per_s": 2.0,
       "recoil": {
-        "vertical_deg": 1.6,
-        "horizontal_deg": 0.3,
-        "recovery_per_s": 7.0
+        "vertical_deg": 1.1,
+        "horizontal_deg": 0.0,
+        "vertical_end_deg": 1.1,
+        "horizontal_jitter_deg": 0.0,
+        "recovery_rate_per_s": 6.0,
+        "crouch_mult": 1.0
       },
       "reload_time": 1.8,
       "fast_reload_time": 1.5,

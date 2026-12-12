@@ -1,7 +1,8 @@
 class_name Car
 extends RigidBody3D
-## A drivable car. Plain coloured blocks for now (an open cabin, so you can shoot
-## through the windows and under the car).
+## A drivable car: a small hatchback like the rental, built from boxes (CarShape).
+## Bullets pass through the windows (which never break) and under the car; the body,
+## roof, pillars and wheels stop them. You can stand on it to shoot over things.
 ##
 ## Networking: whoever last drove the car simulates it (its "authority"); at the start of
 ## every round that is its owner again. The other game shows a copy that follows the
@@ -11,11 +12,9 @@ extends RigidBody3D
 ## Ramming: the driver's game checks for players in the car's path and knocks them down.
 
 const INTERP_DELAY := 0.1
-const SIZE := Vector3(1.8, 1.45, 4.3)        # width, height, length
-const BODY_LOW := 0.32                        # ground clearance (bullets fly under)
-const BODY_TOP := 0.95                        # top of the doors (bullets fly through windows above)
-const SEAT := Vector3(-0.42, 0.35, 0.15)       # driver seat (left-hand drive), local
-const DOOR := Vector3(-1.45, 0.0, 0.1)         # where you stand to get in / land when getting out
+const SIZE := Vector3(CarShape.WIDTH, CarShape.HEIGHT, CarShape.LENGTH)
+const SEAT := CarShape.SEAT                   # driver seat (left-hand drive), local
+const DOOR := CarShape.DOOR                   # where you stand to get in / land when getting out
 
 var owner_id := 1
 var vehicle_id := "fukurou_spark"
@@ -103,65 +102,92 @@ func set_driver(peer: int) -> void:
 # ---------------------------------------------------------------- body
 
 func _build(color: Color) -> void:
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(SIZE.x, SIZE.y - BODY_LOW + 0.1, SIZE.z)
-	shape.shape = box
-	shape.position.y = (SIZE.y + BODY_LOW - 0.1) * 0.5
-	add_child(shape)
-	# Wheels as small spheres underneath so the body rides on the ground.
-	for x in [-0.75, 0.75]:
-		for z in [-1.35, 1.35]:
+	# Physics: lower body, a narrower cabin on top, and wheel spheres it rides on.
+	var lower := CollisionShape3D.new()
+	var lb := BoxShape3D.new()
+	lb.size = Vector3(SIZE.x, CarShape.BELT - 0.22, SIZE.z)
+	lower.shape = lb
+	lower.position.y = (CarShape.BELT + 0.22) * 0.5
+	add_child(lower)
+	var cabin := CollisionShape3D.new()
+	var cb := BoxShape3D.new()
+	cb.size = Vector3(SIZE.x - 0.12, SIZE.y - CarShape.BELT, CarShape.REAR_GLASS_BASE_Z - CarShape.WINDSHIELD_BASE_Z - 0.3)
+	cabin.shape = cb
+	cabin.position = Vector3(0, (SIZE.y + CarShape.BELT) * 0.5, (CarShape.REAR_GLASS_BASE_Z + CarShape.WINDSHIELD_BASE_Z) * 0.5)
+	add_child(cabin)
+	for x in [-0.7, 0.7]:
+		for z in [-1.3, 1.3]:
 			var ws := CollisionShape3D.new()
 			var sp := SphereShape3D.new()
-			sp.radius = 0.33
+			sp.radius = 0.3
 			ws.shape = sp
-			ws.position = Vector3(x, 0.33, z)
+			ws.position = Vector3(x, 0.3, z)
 			add_child(ws)
 
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = color
-	paint.metallic = 0.3
-	paint.roughness = 0.4
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.08, 0.08, 0.09)
+	# Looks: the rental's white body with an orange and green livery, tinted glass, and a
+	# thin strip along the roof in the owner's colour so you can tell whose car it is.
+	var paint := _mat(Color(0.93, 0.92, 0.88))
+	var orange := _mat(Color(0.95, 0.5, 0.12))
+	var green := _mat(Color(0.3, 0.68, 0.25))
+	var owner := _mat(color)
+	var trim := _mat(Color(0.35, 0.36, 0.38))
+	var dark := _mat(Color(0.08, 0.08, 0.09))
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.6, 0.75, 0.85, 0.18)
+	glass.albedo_color = Color(0.25, 0.32, 0.36, 0.38)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# lower body
-	_mesh(Vector3(SIZE.x, BODY_TOP - BODY_LOW, SIZE.z), Vector3(0, (BODY_TOP + BODY_LOW) * 0.5, 0), paint)
-	# roof + pillars (cabin is open: windows are see-through and shoot-through)
-	var cab_len := 2.1
-	_mesh(Vector3(SIZE.x - 0.1, 0.06, cab_len), Vector3(0, SIZE.y - 0.03, 0.2), paint)
-	for x in [-0.82, 0.82]:
-		for z in [0.2 - cab_len * 0.5 + 0.05, 0.2 + cab_len * 0.5 - 0.05]:
-			_mesh(Vector3(0.07, SIZE.y - BODY_TOP, 0.07), Vector3(x, (SIZE.y + BODY_TOP) * 0.5, z), paint)
-	_mesh(Vector3(SIZE.x - 0.15, SIZE.y - BODY_TOP - 0.06, 0.02), Vector3(0, (SIZE.y + BODY_TOP) * 0.5, 0.2 - cab_len * 0.5), glass)
-	for x in [-0.75, 0.75]:
-		for z in [-1.35, 1.35]:
-			var w := MeshInstance3D.new()
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.metallic = 0.5
+	glass.roughness = 0.1
+	for part in CarShape.solids():
+		var box: AABB = part[0]
+		if part[1] == "wheel":
+			continue
+		_mesh(box.size, box.get_center(), paint)
+	var hw := SIZE.x * 0.5
+	var hl := SIZE.z * 0.5
+	# bumpers; orange side stripe, green lower-rear band and hood stripe
+	_mesh(Vector3(SIZE.x + 0.04, 0.2, 0.12), Vector3(0, 0.42, -hl - 0.02), trim)
+	_mesh(Vector3(SIZE.x + 0.04, 0.2, 0.12), Vector3(0, 0.42, hl + 0.02), trim)
+	for sx in [-1.0, 1.0]:
+		_mesh(Vector3(0.02, 0.12, SIZE.z * 0.8), Vector3(sx * (hw + 0.005), 0.66, 0.0), orange)
+		_mesh(Vector3(0.02, 0.26, 1.1), Vector3(sx * (hw + 0.005), 0.5, hl - 0.6), green)
+		_mesh(Vector3(0.08, 0.02, CarShape.ROOF_BACK_Z - CarShape.ROOF_FRONT_Z),
+			Vector3(sx * (hw - 0.1), CarShape.HEIGHT + 0.005, (CarShape.ROOF_BACK_Z + CarShape.ROOF_FRONT_Z) * 0.5), owner)
+	_mesh(Vector3(0.3, 0.02, 1.2), Vector3(-0.3, CarShape.BELT + 0.005, -hl + 0.6), green)
+	for w in CarShape.windows():
+		var m := _mesh(w[1], w[0], glass)
+		m.rotation.x = -float(w[2]) if absf(float(w[2])) > 0.0 else 0.0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-hw + 0.13, hw - 0.13]:
+		for z in [-1.3, 1.3]:
+			var wm := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
-			cm.top_radius = 0.33
-			cm.bottom_radius = 0.33
+			cm.top_radius = 0.3
+			cm.bottom_radius = 0.3
 			cm.height = 0.22
-			w.mesh = cm
-			w.material_override = dark
-			w.rotation.z = PI * 0.5
-			w.position = Vector3(x, 0.33, z)
-			add_child(w)
+			wm.mesh = cm
+			wm.material_override = dark
+			wm.rotation.z = PI * 0.5
+			wm.position = Vector3(x, 0.3, z)
+			add_child(wm)
 	# headlights / tail lights so you can tell front from back
-	var head := StandardMaterial3D.new()
-	head.albedo_color = Color(1, 1, 0.85)
+	var head := _mat(Color(1, 1, 0.85))
 	head.emission_enabled = true
 	head.emission = Color(1, 1, 0.8)
-	var tail := StandardMaterial3D.new()
-	tail.albedo_color = Color(0.8, 0.05, 0.05)
+	var tail := _mat(Color(0.8, 0.05, 0.05))
 	for x in [-0.6, 0.6]:
-		_mesh(Vector3(0.35, 0.12, 0.04), Vector3(x, 0.75, -SIZE.z * 0.5 - 0.01), head)
-		_mesh(Vector3(0.35, 0.12, 0.04), Vector3(x, 0.78, SIZE.z * 0.5 + 0.01), tail)
+		_mesh(Vector3(0.32, 0.12, 0.04), Vector3(x, 0.72, -hl - 0.01), head)
+		_mesh(Vector3(0.28, 0.2, 0.04), Vector3(x, 0.74, hl + 0.01), tail)
 
 
-func _mesh(size: Vector3, pos: Vector3, mat: Material) -> void:
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.5
+	return m
+
+
+func _mesh(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var b := BoxMesh.new()
 	b.size = size
@@ -169,19 +195,17 @@ func _mesh(size: Vector3, pos: Vector3, mat: Material) -> void:
 	m.material_override = mat
 	m.position = pos
 	add_child(m)
+	return m
 
 
-## Does a bullet path hit the solid lower body? (Windows and the gap underneath are open.)
+## Does a bullet path hit the car's solid parts? Windows and the gap underneath are open.
 func bullet_hit(from: Vector3, to: Vector3) -> Dictionary:
 	var inv := global_transform.affine_inverse()
-	var a := inv * from
-	var b := inv * to
-	var box := AABB(Vector3(-SIZE.x * 0.5, BODY_LOW, -SIZE.z * 0.5), Vector3(SIZE.x, BODY_TOP - BODY_LOW, SIZE.z))
-	var hit = box.intersects_segment(a, b)
-	if hit == null:
+	var h := CarShape.bullet_hit_local(inv * from, inv * to)
+	if h.is_empty():
 		return {}
-	var p: Vector3 = global_transform * (hit as Vector3)
-	return {"point": p, "t": from.distance_to(p) / maxf(0.0001, from.distance_to(to))}
+	var p: Vector3 = global_transform * (h.point as Vector3)
+	return {"point": p, "t": float(h.t), "part": h.part}
 
 
 # ---------------------------------------------------------------- simulation

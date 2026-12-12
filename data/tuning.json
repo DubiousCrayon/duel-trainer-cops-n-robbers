@@ -41,7 +41,9 @@
     "facing": "face_movement_unless_aiming",
     "body_turn_rate_deg_s": 800,
     "crouch_transition_s": 0.17,
-    "crouch_camera_drop_m": 0.5
+    "crouch_camera_drop_m": 0.5,
+    "climb_assist_max_m": 1.5,
+    "_climb_note": "Assumption: you can jump onto a car (to shoot over hedges). A jump at a top between ~0.5 m and this height gets just enough lift."
   },
   "camera": {
     "_note": "FOV values are VERTICAL degrees (Godot default). 59 vertical = 90 horizontal at 16:9. Measured.",

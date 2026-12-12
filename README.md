@@ -19,8 +19,16 @@ concrete medians, and a stadium wall as the boundary.
   floor are a storage room, an office, restrooms and a back door. Windows come back
   every round.
 - **Pumps, palms, light poles, guard rails, medians:** solid. Cars can't move them.
-- **Bushes:** you walk and shoot through them. Inside one you're hidden and so is your
-  nameplate, and you can see out. From outside you can't see in.
+- **Hedges** (the long boxy ones in the planters, by the canopy, behind the shop and on
+  the medians): solid. They stop you, cars and bullets. Jump onto a car (hood ~0.9 m,
+  roof ~1.4 m; jumping at it gives you a climb boost) to shoot over them.
+- **Bushes** (round spiky mounds, small / medium / large): the only plants you can
+  walk into. Bullets pass through. Inside one you're hidden and so is your nameplate;
+  on your own screen the bush fades away so you can see out (its shadow stays), and
+  it comes back once you're ~3 m clear. A large bush hides a whole car.
+- **Cars:** the rental hatchback. Only the windshield, side windows and rear window
+  can be shot through (they don't break). The body, the roof, the pillars and the
+  wheels stop bullets, so a car is real cover.
 
 ## Trying it alone
 Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.

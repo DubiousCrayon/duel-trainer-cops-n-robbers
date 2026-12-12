@@ -20,6 +20,7 @@ func _init() -> void:
 	_test_hit_test()
 	_test_car_model()
 	_test_bushes()
+	_test_car_shape()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -218,6 +219,17 @@ func _test_weapon_state() -> void:
 	check(shots >= 14 and shots <= 15, "857 rpm = 14-15 shots in 1 s at 60 fps (got %d)" % shots)
 	var k1 := w.recoil_kick()
 	check(k1.y > 0.3 and k1.y < 0.7, "SMG kick ~0.4-0.6 deg")
+	var total := 0.0
+	var no_side := true
+	var w2 := WeaponState.new()
+	w2.setup(data.weapon("pdw90", 1), 2)
+	while w2.mag > 0:
+		if w2.tick(dt, true) > 0:
+			var k := w2.recoil_kick()
+			total += k.y
+			no_side = no_side and absf(k.x) < 0.0001
+	check(total > 18.0 and total < 24.0, "SMG climbs ~21 deg over the mag (got %.1f)" % total)
+	check(no_side, "no horizontal recoil")
 	while w.mag > 0:
 		w.tick(dt, true)
 	eq(w.is_reloading(), false, "auto-reload waits a moment")
@@ -318,3 +330,16 @@ func _test_bushes() -> void:
 	check(not WorldKit.bushes_hide(bushes, inside, outside), "from inside a bush you see out")
 	check(WorldKit.bushes_hide(bushes, Vector3(-10, 1.0, 0), Vector3(10, 1.0, 0)), "a bush between two people hides the nameplate")
 	check(not WorldKit.bushes_hide(bushes, Vector3(-10, 2.0, 0), Vector3(10, 2.0, 0)), "you can see over a bush")
+
+
+func _test_car_shape() -> void:
+	var head := CarShape.SEAT + Vector3(0, 1.0 - 0.17, 0)
+	eq(CarShape.bullet_hit_local(Vector3(0, 1.2, -10), head).is_empty(), true, "shoot the driver through the windscreen")
+	eq(CarShape.bullet_hit_local(Vector3(-10, head.y, head.z), head).is_empty(), true, "shoot the driver through the side window")
+	eq(CarShape.bullet_hit_local(Vector3(0, 1.1, 10), Vector3(0, 1.1, 0)).is_empty(), true, "shoot through the rear hatch glass")
+	eq(str(CarShape.bullet_hit_local(Vector3(-10, 1.37, 0.2), Vector3(0, 1.37, 0.2)).get("part", "")), "roof", "above the side window is solid")
+	eq(str(CarShape.bullet_hit_local(Vector3(-10, 0.6, 0), Vector3(0, 0.6, 0)).get("part", "")), "body", "doors stop bullets")
+	eq(str(CarShape.bullet_hit_local(Vector3(-10, 1.1, 1.5), Vector3(10, 1.1, 1.5)).get("part", "")), "pillar", "thick rear pillar stops bullets")
+	eq(str(CarShape.bullet_hit_local(Vector3(-10, 1.1, 0.56), Vector3(10, 1.1, 0.56)).get("part", "")), "pillar", "door pillar stops bullets")
+	eq(CarShape.bullet_hit_local(Vector3(-10, 0.15, 0), Vector3(10, 0.15, 0)).is_empty(), true, "shoot under the car")
+	eq(str(CarShape.bullet_hit_local(Vector3(-10, 0.2, 1.3), Vector3(10, 0.2, 1.3)).get("part", "")), "wheel", "wheels stop bullets")

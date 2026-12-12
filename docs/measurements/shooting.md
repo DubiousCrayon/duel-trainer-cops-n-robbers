@@ -10,6 +10,15 @@ Tools used: audio-envelope autocorrelation, OpenCV LK feature tracking with a si
 - **Fire rate: 70.0 ms period = 857 RPM.** Autocorrelation of the audio gives exactly 70 ms in all three clips (S 1.95-5.6 s, C 4.1-7.7 s, K 9.45-12.0 s). The ammo counter agrees (C: 50→3 in about 190 f, 4.2 f/shot). This **matches our table (857)**. *Measured, high.*
 
 ## 2. Recoil (ADS, full 50-round mag, no visible player compensation)
+
+> **Re-measured (later pass, 90° hFOV with 1.22× ADS, 1 px ≈ 0.073°).** Feature tracking on the rock wall, cross-checked against the compass strip and the ammo counter:
+> - Vertical: 0.53°/shot easing linearly to 0.355° (7.3 → 4.85 px), about 21° in total (290 px). Standing and crouched agree within 3%.
+> - Horizontal: about 1.5–2° left over the whole mag, a fixed pattern. This is treated as **0**.
+> - The climb is **smooth**: every frame moves up 1–4 px, with no per-shot jumps and no punch that springs back. This is why it is easy to pull down.
+> - After firing, it returns about 100% (60 ms delay, then exponential with τ ≈ 0.18 s). This overlaps with leaving ADS.
+> - In-game values: vertical_deg 0.53 → vertical_end_deg 0.355, horizontal 0, recovery_rate_per_s 5.5, crouch_mult 1. The camera eases each kick in over 70 ms (player_camera.gd).
+>
+> The older numbers below used a 75° hFOV assumption.
 Camera pitch/yaw came from tracking the rock wall, with the character and HUD masked out.
 
 | | Standing (S) | Crouched (C) |

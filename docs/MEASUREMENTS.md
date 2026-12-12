@@ -46,11 +46,11 @@ There's no speedometer in the game, so speeds come from timing road markings (±
 | Thing | Value | Conf. |
 |---|---|---|
 | Fire rate | 857 rpm (70 ms between shots, from audio) | high |
-| Recoil | Fixed pattern; 0.59°/shot easing to 0.40°, slight left drift; full recovery in ~0.6 s | med |
+| Recoil | Smooth, steady climb (each kick eased over ~70 ms, no punch-back); 0.53°/shot easing linearly to 0.355° (~21° over 50); horizontal ~0 (1.5–2° left over a whole mag, treated as 0); returns fully ~0.5 s after you stop (60 ms delay, time constant ~0.18 s) | high (shape), med (degrees) |
 | Crouching | No change to recoil | med |
 | Aimed spread | Impacts within ~0.4° of the reticle; the reticle bloom is mostly visual | med |
 | Reload | 2.6 s from empty, starts automatically | high |
-| Cars | Bullets pass through windows and under cars; car bodies stop them | med |
+| Cars | Bullets pass through the windshield, side and rear windows (no breaking) and under cars; body, roof, pillars and wheels stop them | med |
 
 ## Items
 | Thing | Value | Conf. |

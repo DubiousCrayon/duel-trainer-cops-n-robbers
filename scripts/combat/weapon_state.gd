@@ -121,7 +121,7 @@ func recoil_kick() -> Vector2:
 	var n := maxi(1, shots_in_spray)
 	var frac := clampf(float(n - 1) / maxf(1.0, float(stats.mag) - 1.0), 0.0, 1.0)
 	var v := lerpf(float(r.get("vertical_deg", 0.5)), float(r.get("vertical_end_deg", r.get("vertical_deg", 0.5))), frac)
-	var h := float(r.get("horizontal_deg", 0.0)) + float(r.get("horizontal_jitter_deg", 0.05)) * _wobble(n)
+	var h := float(r.get("horizontal_deg", 0.0)) + float(r.get("horizontal_jitter_deg", 0.0)) * _wobble(n)
 	return Vector2(h, v)
 
 

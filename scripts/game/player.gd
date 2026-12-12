@@ -57,6 +57,7 @@ var _crouch_t := 0.0
 var _jump_cd := 0.0
 var _was_on_floor := true
 var _jumped_this_frame := false
+var _climb_left := 0.0
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _visual: Node3D
@@ -198,7 +199,7 @@ func head_height() -> float:
 
 func _build_body(color: Color) -> void:
 	collision_layer = 2
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | 4     # world, players, cars
 	_capsule = CapsuleShape3D.new()
 	_capsule.radius = RADIUS
 	_capsule.height = STAND_HEIGHT
@@ -424,12 +425,14 @@ func _local_move(delta: float) -> void:
 	elif is_on_floor():
 		cur = cur.move_toward(target, rate * delta)
 	else:
-		cur = cur.move_toward(target, rate * float(_p.air_control) * delta)
+		# Normal air control is weak; while climbing onto something you keep full control.
+		cur = cur.move_toward(target, rate * (1.0 if _climb_left > 0.0 else float(_p.air_control)) * delta)
 	velocity.x = cur.x
 	velocity.z = cur.y
 
 	_jumped_this_frame = false
 	_jump_cd = maxf(0.0, _jump_cd - delta)
+	_climb_left = maxf(0.0, _climb_left - delta)
 	if is_on_floor():
 		if not _was_on_floor:
 			_jump_cd = float(_p.bunny_hop_cooldown_s)
@@ -438,6 +441,11 @@ func _local_move(delta: float) -> void:
 				crouching = false
 			else:
 				velocity.y = float(_p.jump_velocity)
+				# Climb assist: jumping at a car (hood ~0.9 m) or a low ledge lifts you onto it.
+				var ledge := _ledge_ahead(dir if dir.length() > 0.1 else cam.forward_flat())
+				if ledge > 0.0:
+					velocity.y = maxf(velocity.y, sqrt(2.0 * float(_p.gravity) * (ledge + 0.35)))
+					_climb_left = 0.6
 				_jumped_this_frame = true
 	_was_on_floor = is_on_floor()
 	velocity.y -= float(_p.gravity) * delta
@@ -709,6 +717,32 @@ func knock_down(fling: Vector3) -> void:
 @rpc("any_peer", "reliable")
 func knock_down_remote(fling: Vector3) -> void:
 	knock_down(fling)
+
+
+## Height of a climbable top just in front of you (0 if none): higher than a normal
+## jump reaches but at most climb_assist_max_m, with room to stand on it.
+func _ledge_ahead(fwd: Vector3) -> float:
+	var max_h := float(_p.get("climb_assist_max_m", 1.5))
+	var plain := float(_p.jump_velocity) * float(_p.jump_velocity) / (2.0 * float(_p.gravity))
+	fwd.y = 0.0
+	if fwd.length() < 0.01:
+		return 0.0
+	fwd = fwd.normalized()
+	var space := get_world_3d().direct_space_state
+	for reach: float in [0.55, 0.8]:
+		var top := global_position + fwd * reach + Vector3(0, max_h + 0.05, 0)
+		var q := PhysicsRayQueryParameters3D.create(top, top - Vector3(0, max_h + 0.05, 0), 1 | 4)
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var h: float = hit.position.y - global_position.y
+		if h <= plain * 0.8 or h > max_h or (hit.normal as Vector3).y < 0.7:
+			continue
+		var room := PhysicsRayQueryParameters3D.create(hit.position + Vector3(0, 0.05, 0), hit.position + Vector3(0, 1.8, 0), 1 | 4)
+		if space.intersect_ray(room).is_empty():
+			return h
+	return 0.0
 
 
 func jumped_this_frame() -> bool:
