@@ -11,6 +11,7 @@ const COLORS := [Color(0.25, 0.45, 0.9), Color(0.85, 0.3, 0.25)]
 
 var world: WorldKit
 var combat: Node
+var effects: Effects
 var grenades: Node
 var players: Dictionary = {}     # peer_id -> Player
 var sound_cues: SoundCues        # where noises are, for the HUD's sound indicators
@@ -25,6 +26,8 @@ func _ready() -> void:
 	world = Yard.new() if str(MatchManager.settings.get("map", "gas_station")) == "training_yard" else GasStation.new()
 	world.name = "World"
 	add_child(world)
+	effects = Effects.new()
+	add_child(effects)
 	combat = Combat.new()
 	combat.arena = self
 	add_child(combat)

@@ -29,6 +29,14 @@ var _snapshots: Array = []
 var _ram_cd: Dictionary = {}        # victim id -> seconds before they can be rammed again
 var _push_cd := 0.0
 var _grounded := true
+var _smoke: Array[CPUParticles3D] = []
+var _last_vel := Vector3.ZERO
+
+## Tyres: sliding sideways faster than this (m/s) smokes and leaves marks.
+const SLIDE_SMOKE_MS := 2.6
+## A change in speed this big in one physics step (m/s) counts as a crash.
+const CRASH_DV := 3.5
+const REAR_WHEELS := [Vector3(-CarShape.WIDTH * 0.5 + 0.13, 0.05, 1.3), Vector3(CarShape.WIDTH * 0.5 - 0.13, 0.05, 1.3)]
 
 
 func setup(owner_peer: int, vid: String, color: Color) -> void:
@@ -52,6 +60,11 @@ func setup(owner_peer: int, vid: String, color: Color) -> void:
 	pm.bounce = 0.05
 	physics_material_override = pm
 	_build(color)
+	for w in REAR_WHEELS:
+		var sm := Effects.make_tyre_smoke()
+		sm.position = w
+		add_child(sm)
+		_smoke.append(sm)
 
 
 func is_sim() -> bool:
@@ -282,6 +295,8 @@ func _follow(state: PhysicsDirectBodyState3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tyre_fx()
+	_crash_check()
 	if is_sim():
 		_send.rpc(global_position, rotation.y, linear_velocity, driver)
 		if driver != 0:
@@ -295,6 +310,42 @@ func _send(pos: Vector3, yaw_v: float, vel: Vector3, drv: int) -> void:
 	if _snapshots.size() > 30:
 		_snapshots.pop_front()
 	driver = drv
+
+
+# ---------------------------------------------------------------- effects
+
+## Smoke and skid marks while the tyres slide sideways (drifts, handbrake turns). Every
+## game works this out from the car's own motion, so the copy smokes too.
+func _tyre_fx() -> void:
+	var fx: Effects = arena.effects if arena else null
+	var v := linear_velocity
+	var lat := absf(v.dot(global_transform.basis.x))
+	var on_ground := _grounded if is_sim() else absf(v.y) < 1.5
+	var slide := clampf((lat - SLIDE_SMOKE_MS) / 6.0, 0.0, 1.0) if on_ground else 0.0
+	for i in REAR_WHEELS.size():
+		var sm := _smoke[i]
+		sm.emitting = slide > 0.0
+		if fx == null:
+			continue
+		var key := "%s:%d" % [name, i]
+		if slide > 0.0:
+			var at: Vector3 = global_transform * (REAR_WHEELS[i] as Vector3)
+			at.y = global_position.y
+			fx.skid(key, at, slide)
+		else:
+			fx.skid_end(key)
+
+
+## Hard hits shake the driver's camera.
+func _crash_check() -> void:
+	var v := linear_velocity
+	var dv := Vector3(v.x - _last_vel.x, 0.0, v.z - _last_vel.z).length()
+	_last_vel = v
+	if dv < CRASH_DV or arena == null:
+		return
+	var me: Player = arena.players.get(Net.my_id())
+	if me and me.car == self and me.cam:
+		me.cam.shake(clampf(dv / 20.0, 0.15, 1.0))
 
 
 # ---------------------------------------------------------------- pushing

@@ -14,6 +14,11 @@ signal item_denied(reason: String)                   # on the requester's game
 
 const HISTORY_S := 1.0
 const MAX_BULLET_TIME := 3.0
+const TRACER_LEN := 1.0          # mesh length; stretched per bullet
+## Tracer streak length: the distance the bullet covers in this long (like motion blur).
+const TRACER_STREAK_S := 0.016
+## Tracers start at the gun's barrel and blend onto the bullet's real path over this long.
+const TRACER_BLEND_S := 0.1
 
 var arena: Node                      # arena.gd (has .players, .world)
 var health: Dictionary = {}          # peer_id -> HealthState (host: authoritative; others: mirror)
@@ -24,25 +29,19 @@ var _bullets: Array = []
 var _fx_root: Node3D
 var _tracer_mesh: BoxMesh
 var _tracer_mat: StandardMaterial3D
-var _puff_mesh: SphereMesh
-var _puff_mat: StandardMaterial3D
 
 
 func _ready() -> void:
 	name = "Combat"
 	_fx_root = Node3D.new()
 	add_child(_fx_root)
+	# Tracer: a thin glowing streak, brightest at the head.
 	_tracer_mesh = BoxMesh.new()
-	_tracer_mesh.size = Vector3(0.025, 0.025, 2.2)
+	_tracer_mesh.size = Vector3(0.03, 0.03, TRACER_LEN)
 	_tracer_mat = StandardMaterial3D.new()
 	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tracer_mat.albedo_color = Color(1.0, 0.85, 0.3)
-	_puff_mesh = SphereMesh.new()
-	_puff_mesh.radius = 0.08
-	_puff_mesh.height = 0.16
-	_puff_mat = StandardMaterial3D.new()
-	_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_puff_mat.albedo_color = Color(0.8, 0.75, 0.6)
+	# Plain (not additive) so it still shows against bright walls and sky.
+	_tracer_mat.albedo_color = Color(1.0, 0.78, 0.32)
 	for id in Net.players:
 		health[id] = HealthState.new()
 
@@ -227,6 +226,12 @@ func _remote_fire(shooter: int, origin: Vector3, dirs: Array, weapon_id: String,
 
 func _spawn_bullets(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, mk: int, rewind: float) -> void:
 	var w: Dictionary = Data.weapon(weapon_id, mk)
+	var p: Player = arena.players.get(shooter)
+	var vis_off := Vector3.ZERO
+	if p:
+		var m := p.muzzle_world()
+		if m.distance_to(origin) < 1.5:
+			vis_off = m - origin
 	for d in dirs:
 		var tracer := MeshInstance3D.new()
 		tracer.mesh = _tracer_mesh
@@ -234,7 +239,9 @@ func _spawn_bullets(shooter: int, origin: Vector3, dirs: Array, weapon_id: Strin
 		tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_fx_root.add_child(tracer)
 		_bullets.append({"pos": origin, "vel": (d as Vector3).normalized() * float(w.bullet_speed),
-			"origin": origin, "shooter": shooter, "w": w, "rewind": rewind, "age": 0.0, "tracer": tracer})
+			"origin": origin, "shooter": shooter, "w": w, "rewind": rewind, "age": 0.0, "tracer": tracer,
+			"vis_off": vis_off})
+		tracer.visible = false      # shown from the first step, once it has a direction
 
 
 func _one_way_latency(peer: int) -> float:
@@ -279,9 +286,16 @@ func _physics_process(delta: float) -> void:
 		b.pos = to
 		b.vel = vel
 		var tr: MeshInstance3D = b.tracer
-		tr.global_position = to - vel.normalized() * 1.1
+		var off: Vector3 = (b.vis_off as Vector3) * clampf(1.0 - float(b.age) / TRACER_BLEND_S, 0.0, 1.0)
+		var head := to + off
+		# Don't draw the streak behind the barrel while it is still leaving the gun.
+		var travelled := (b.origin as Vector3).distance_to(to)
+		var length := minf(vel.length() * TRACER_STREAK_S, travelled)
+		tr.global_position = head - vel.normalized() * length * 0.5
 		if vel.length() > 0.01:
-			tr.look_at(to + vel, Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT)
+			tr.look_at(tr.global_position + vel, Vector3.UP if absf(vel.normalized().y) < 0.99 else Vector3.RIGHT)
+		tr.scale = Vector3(1, 1, maxf(0.05, length / TRACER_LEN))
+		tr.visible = true
 		keep.append(b)
 	_bullets = keep
 
@@ -298,12 +312,13 @@ func _trace(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, b: Dic
 		wh = space.intersect_ray(q)
 		tries += 1
 	if wh:
-		best = {"kind": "world", "point": wh.position, "t": from.distance_to(wh.position) / maxf(0.0001, from.distance_to(to))}
+		best = {"kind": "world", "point": wh.position, "normal": wh.normal,
+			"t": from.distance_to(wh.position) / maxf(0.0001, from.distance_to(to))}
 	# Cars: only the lower body stops bullets (windows and underneath are open).
 	for c in arena.cars.values():
 		var ch: Dictionary = (c as Car).bullet_hit(from, to)
 		if not ch.is_empty() and (best.is_empty() or float(ch.t) < float(best.t)):
-			best = {"kind": "world", "point": ch.point, "t": ch.t}
+			best = {"kind": "car", "point": ch.point, "t": ch.t, "normal": (from - to).normalized()}
 	var t_query := now() - float(b.rewind)
 	for id in arena.players:
 		if id == int(b.shooter) or is_dead(id):
@@ -327,7 +342,9 @@ func _trace(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, b: Dic
 
 
 func _impact(b: Dictionary, hit: Dictionary) -> void:
-	_spawn_puff(hit.point, hit.kind == "player")
+	var back: Vector3 = -(b.vel as Vector3).normalized()
+	if arena.effects:
+		arena.effects.impact(hit.point, hit.get("normal", back), str(hit.kind))
 	if hit.kind != "player" or not Net.is_host():
 		return
 	var victim: int = hit.id
@@ -385,23 +402,6 @@ func _req_self_damage(amount: int, ignores_armor: bool) -> void:
 @rpc("authority", "reliable")
 func _hit_confirm(headshot: bool, killed: bool) -> void:
 	hit_confirmed.emit(headshot, killed)
-
-
-func _spawn_puff(at: Vector3, on_player: bool) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = _puff_mesh
-	if on_player:
-		var red := _puff_mat.duplicate() as StandardMaterial3D
-		red.albedo_color = Color(0.8, 0.15, 0.1)
-		m.material_override = red
-	else:
-		m.material_override = _puff_mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fx_root.add_child(m)
-	m.global_position = at
-	var tw := m.create_tween()
-	tw.tween_property(m, "scale", Vector3.ONE * 2.5, 0.25)
-	tw.tween_callback(m.queue_free)
 
 
 # ---------------------------------------------------------------- lag-compensation history (host)

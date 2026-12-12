@@ -35,6 +35,7 @@ scripts/
     character_rig.gd The animated person: CC0 body, painted-on clothes in the player's colour,
                      AnimationTree from the CC0 animation library, arm IK for long guns.
     gun_model.gd     A weapon's 3D model sized to real length; grip, foregrip, stock and muzzle points.
+    effects.gd       Bullet impacts (dust, sparks, blood, holes), muzzle flash, tyre smoke, skid marks.
     bush_mesh.gd     The one bush shape, built per size.
     surfaces.gd      Textured map materials (asphalt, concrete, stucco...), world-space mapped.
     world_kit.gd     Base for maps: sky, sun, ground, boxes, hooks for glass and bushes.

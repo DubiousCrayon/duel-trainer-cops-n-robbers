@@ -68,7 +68,8 @@ var _was_busy_anim := false
 var _gun: Node3D
 var _gun_model: GunModel
 var _gun_model_id := ""
-var _flash: MeshInstance3D
+var _flash: Node3D
+var _flash_left := 0.0
 var _nameplate: Label3D
 var _snapshots: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -247,16 +248,7 @@ func _build_body(color: Color) -> void:
 		rig.hand_r.add_child(_gun)
 	else:
 		_visual.add_child(_gun)
-	_flash = MeshInstance3D.new()
-	var fm := SphereMesh.new()
-	fm.radius = 0.07
-	fm.height = 0.14
-	_flash.mesh = fm
-	var fmat := StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.albedo_color = Color(1.0, 0.7, 0.25)
-	_flash.material_override = fmat
-	_flash.visible = false
+	_flash = Effects.make_muzzle_flash()
 	_gun.add_child(_flash)
 	_gun_model_id = ""
 
@@ -385,8 +377,16 @@ func _refresh_gun_model() -> void:
 
 
 func show_muzzle_flash() -> void:
+	Effects.flicker(_flash, _rng)
 	_flash.visible = true
-	get_tree().create_timer(0.04).timeout.connect(func(): _flash.visible = false)
+	_flash_left = 0.05
+
+
+## Where the barrel tip is in the world (for tracers); a guess if no gun is shown.
+func muzzle_world() -> Vector3:
+	if _gun and _gun.visible and _gun.is_inside_tree():
+		return _flash.global_position
+	return global_position + Vector3(0, current_height() - 0.4, 0) + Basis(Vector3.UP, body_yaw) * Vector3(0.2, 0, -0.6)
 
 
 # ---------------------------------------------------------------- local control
@@ -822,6 +822,8 @@ func knock_down(fling: Vector3) -> void:
 	if dead or in_vehicle:
 		return
 	knocked = true
+	if cam:
+		cam.shake(0.8)
 	if OS.get_cmdline_user_args().size() > 0:
 		print("Car: %s knocked down, fling %s" % [display_name, fling.snappedf(0.1)])
 	_knock_left = float(Data.tables.tuning.vehicle.ram.get("knockdown_s", 1.8))
@@ -946,6 +948,10 @@ func _interpolate() -> void:
 
 
 func _update_visuals(delta: float) -> void:
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _flash_left <= 0.0:
+			_flash.visible = false
 	if not is_local:
 		_crouch_t = move_toward(_crouch_t, 1.0 if crouching else 0.0, delta / maxf(0.01, float(_p.crouch_transition_s)))
 	if combat:

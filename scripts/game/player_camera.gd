@@ -27,6 +27,9 @@ var _arm: SpringArm3D
 var camera: Camera3D
 var _since_look := 10.0
 var _last_vehicle: Node3D
+var _trauma := 0.0
+var _shake_t := 0.0
+var _shake_noise := FastNoiseLite.new()
 
 
 func setup(cfg: Dictionary, follow: Node3D, exclude: CollisionObject3D) -> void:
@@ -78,6 +81,25 @@ func add_recoil(kick_deg: Vector2) -> void:
 	_since_kick = 0.0
 
 
+## Camera shake (crashes, being run over). amount 0..1 adds up; it settles in ~0.6 s.
+## Only the picture moves, not the aim.
+func shake(amount: float) -> void:
+	_trauma = minf(1.0, _trauma + amount)
+
+
+func _apply_shake(delta: float) -> void:
+	if _trauma <= 0.0:
+		if camera.h_offset != 0.0 or camera.v_offset != 0.0:
+			camera.h_offset = 0.0
+			camera.v_offset = 0.0
+		return
+	_trauma = maxf(0.0, _trauma - delta * 1.6)
+	_shake_t += delta * 38.0
+	var k := _trauma * _trauma * 0.12
+	camera.h_offset = _shake_noise.get_noise_2d(_shake_t, 0.0) * k
+	camera.v_offset = _shake_noise.get_noise_2d(0.0, _shake_t) * k
+
+
 func swap_shoulder() -> void:
 	shoulder = -shoulder
 
@@ -101,6 +123,7 @@ func aim_point(space: PhysicsDirectSpaceState3D, max_dist := 500.0, exclude: Arr
 func _process(delta: float) -> void:
 	if target == null or _cfg.is_empty():
 		return
+	_apply_shake(delta)
 	var in_s := maxf(0.01, float(_cfg.get("ads_in_s", 0.3)))
 	var out_s := maxf(0.01, float(_cfg.get("ads_out_s", 0.2)))
 	_ads_t = move_toward(_ads_t, 1.0 if aiming else 0.0, delta / (in_s if aiming else out_s))
