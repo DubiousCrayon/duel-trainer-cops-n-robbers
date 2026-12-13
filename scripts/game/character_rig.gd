@@ -27,6 +27,13 @@ const JOG_AT := 3.4
 const SPRINT_AT := 6.1
 const CROUCH_AT := 1.6
 
+## The "Driving" clip sits at chair height, too tall for the hatchback (head ~0.4 m
+## through the roof). In the car: sink the body, lean the back like a car seat and
+## stretch the legs toward the pedals so the head stays under the roof.
+const SEAT_DROP := 0.42
+const SEAT_RECLINE := deg_to_rad(18.0)
+const SEAT_KNEE := deg_to_rad(68.0)
+
 static var _lib: AnimationLibrary
 
 var skeleton: Skeleton3D
@@ -45,6 +52,8 @@ var left_hand_weight := 0.0
 var left_hand_basis := Basis.IDENTITY
 var right_hand_basis := Basis.IDENTITY
 var _left_ik: TwoBoneIK3D
+var _seat_pose: SeatPose
+var _seat := 0.0             # 0..1 blend into the low car-seat pose
 var _left_turn: HandTurn
 var _right_turn: HandTurn
 var _tree: AnimationTree
@@ -75,6 +84,7 @@ func _init(color: Color) -> void:
 	shoulder_r = BoneAttachment3D.new()
 	shoulder_r.bone_name = "upperarm_r"
 	skeleton.add_child(shoulder_r)
+	_add_seat_pose()                  # before the arm IK, so it runs first
 	_add_arm_ik()
 	var player := AnimationPlayer.new()
 	player.name = "Anim"
@@ -166,6 +176,17 @@ func _add_arm_ik() -> void:
 	_right_turn = _hand_turn("r")
 
 
+func _add_seat_pose() -> void:
+	_seat_pose = SeatPose.new()
+	_seat_pose.name = "SeatPose"
+	_seat_pose.rig = self
+	skeleton.add_child(_seat_pose)
+	_seat_pose.spine = skeleton.find_bone("spine_01")
+	_seat_pose.calves = [skeleton.find_bone("calf_l"), skeleton.find_bone("calf_r")]
+	_seat_pose.influence = 0.0
+	_seat_pose.active = false
+
+
 func _hand_turn(side: String) -> HandTurn:
 	var t := HandTurn.new()
 	t.name = "HandTurn_" + side
@@ -192,6 +213,33 @@ class HandTurn extends SkeletonModifier3D:
 		var world := rig.right_hand_basis if right else rig.left_hand_basis
 		var want := (sk.global_transform.basis.inverse() * world).orthonormalized()
 		sk.set_bone_global_pose(bone, Transform3D(want.scaled(pose.basis.get_scale()), pose.origin))
+
+
+## Low car-seat pose (see SEAT_*): turns bones about the character's side axis.
+class SeatPose extends SkeletonModifier3D:
+	var rig: Node3D
+	var spine := -1
+	var calves: Array = []
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk := get_skeleton()
+		if sk == null or spine < 0:
+			return
+		# The character's side axis (+X in rig space) in skeleton space. Turning a bone
+		# about it by +angle moves what's above it backwards / what's below it forwards.
+		var side := (sk.global_transform.basis.inverse() * rig.global_transform.basis * Vector3.RIGHT).normalized()
+		_turn(sk, spine, side, SEAT_RECLINE)
+		for c in calves:
+			_turn(sk, int(c), side, SEAT_KNEE)
+
+	func _turn(sk: Skeleton3D, bone: int, axis: Vector3, angle: float) -> void:
+		if bone < 0:
+			return
+		var parent := sk.get_bone_parent(bone)
+		var pb := sk.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis.IDENTITY
+		var local := Basis(sk.get_bone_pose_rotation(bone))
+		var turned := pb.inverse() * Basis(axis, angle) * pb * local
+		sk.set_bone_pose_rotation(bone, turned.get_rotation_quaternion())
 
 
 ## The eyebrows use the same near-white hair texture: dye them to match.
@@ -323,6 +371,10 @@ func update(delta: float, s: Dictionary) -> void:
 		st = "knocked"
 	elif s.get("driving", false):
 		st = "drive"
+	_seat = move_toward(_seat, 1.0 if st == "drive" else 0.0, delta / 0.25)
+	_seat_pose.influence = _seat
+	_seat_pose.active = _seat > 0.0
+	_model.position.y = -SEAT_DROP * _seat
 	if st != _state:
 		_state = st
 		_tree.set("parameters/state/transition_request", st)
