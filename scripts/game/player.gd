@@ -288,6 +288,24 @@ var LEFT_HAND_TURN := _hand_basis(Vector3(0.45, 0.1, -1.0), Vector3(0.5, 1.0, 0.
 var RIGHT_HAND_TURN := _hand_basis(Vector3(-0.15, -0.45, -1.0), Vector3(1.0, 0.0, 0.0))
 
 
+## Driving: wrists at ten-to-two on the car's steering wheel, elbows down and out.
+## The rig stands on the seat facing the car's way, so the wheel is a fixed offset.
+func _hands_on_wheel() -> void:
+	var b := Basis(Vector3.UP, body_yaw)
+	var tilt := Basis(Vector3.RIGHT, -CarShape.STEERING_TILT)
+	var centre := global_position + b * (CarShape.STEERING_WHEEL - CarShape.SEAT)
+	var r := CarShape.STEERING_RADIUS
+	for side in [-1.0, 1.0]:
+		var grip := centre + b * (tilt * Vector3(side * r * 0.85, r * 0.5, 0.0)) + b * Vector3(0, 0, 0.04)
+		var pole := grip + b * Vector3(side * 0.35, -0.6, 0.35)
+		if side < 0.0:
+			rig.left_target.global_position = grip
+			rig.left_pole.global_position = pole
+		else:
+			rig.right_target.global_position = grip
+			rig.right_pole.global_position = pole
+
+
 func _update_rig(delta: float) -> void:
 	_visual.rotation = Vector3(0, body_yaw, 0)
 	_visual.position = Vector3.ZERO
@@ -306,7 +324,10 @@ func _update_rig(delta: float) -> void:
 		"dead": dead,
 		"knocked": knocked,
 		"two_hand": _gun.visible and _gun_model != null and _gun_model.foregrip != null,
+		"wheel": in_vehicle,
 	})
+	if in_vehicle:
+		_hands_on_wheel()
 	if reloading and not _was_reloading:
 		rig.play_action("reload")
 	_was_reloading = reloading

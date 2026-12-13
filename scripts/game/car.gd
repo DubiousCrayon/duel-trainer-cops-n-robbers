@@ -21,6 +21,9 @@ var vehicle_id := "fukurou_spark"
 var driver := 0                     # peer id in the driver seat, 0 = empty
 var throttle := 0.0                 # set by the driver's Player each frame
 var steer := 0.0
+var _steering: Node3D                # steering wheel mesh, turned with steer
+var _steering_tilt := Basis.IDENTITY
+var _steering_turn := 0.0
 var handbrake := false
 var arena: Node
 
@@ -203,6 +206,34 @@ func _build(color: Color) -> void:
 			wm.rotation.z = PI * 0.5
 			wm.position = Vector3(x, 0.3, z)
 			add_child(wm)
+	# Dashboard under the windscreen and the steering wheel in front of the driver.
+	_mesh(Vector3(SIZE.x - 0.24, 0.1, 0.34), Vector3(0, CarShape.BELT + 0.02, CarShape.WINDSHIELD_BASE_Z + 0.2), trim)
+	var sw := CarShape.STEERING_WHEEL
+	var tilt := Basis(Vector3.RIGHT, PI * 0.5 - CarShape.STEERING_TILT)    # torus axis +Y -> toward the driver
+	var col := _mesh(Vector3(0.05, 0.05, 0.34), Vector3.ZERO, dark)
+	col.basis = tilt * Basis(Vector3.RIGHT, -PI * 0.5)
+	col.position = sw + tilt * Vector3(0, -0.17, 0)
+	_steering = Node3D.new()
+	_steering.basis = tilt
+	_steering_tilt = tilt
+	_steering.position = sw
+	add_child(_steering)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = CarShape.STEERING_RADIUS - 0.022
+	tm.outer_radius = CarShape.STEERING_RADIUS + 0.022
+	tm.rings = 24
+	tm.ring_segments = 8
+	rim.mesh = tm
+	rim.material_override = dark
+	_steering.add_child(rim)
+	var spoke := MeshInstance3D.new()
+	var sb := BoxMesh.new()
+	sb.size = Vector3(CarShape.STEERING_RADIUS * 2.0, 0.02, 0.035)
+	spoke.mesh = sb
+	spoke.material_override = dark
+	_steering.add_child(spoke)
+
 	# headlights / tail lights so you can tell front from back
 	var head := _mat(Color(1, 1, 0.85))
 	head.emission_enabled = true
@@ -323,6 +354,9 @@ func _send(pos: Vector3, yaw_v: float, vel: Vector3, drv: int) -> void:
 ## Engine pitch follows speed; the engine and its indicator carry the same distance.
 ## Tyres squeal while sliding.
 func _process(_delta: float) -> void:
+	# Steering wheel follows the driver's steer (the driving game's own input; copies stay straight).
+	_steering_turn = move_toward(_steering_turn, -steer * 1.6 if driver != 0 else 0.0, _delta * 8.0)
+	_steering.basis = _steering_tilt * Basis(Vector3.UP, _steering_turn)
 	var cfg: Dictionary = Data.tables.get("sounds", {}).get("audio", {}).get("car", {})
 	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
 	var running := driver != 0

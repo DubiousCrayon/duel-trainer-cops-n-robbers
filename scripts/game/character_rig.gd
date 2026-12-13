@@ -27,12 +27,15 @@ const JOG_AT := 3.4
 const SPRINT_AT := 6.1
 const CROUCH_AT := 1.6
 
-## The "Driving" clip sits at chair height, too tall for the hatchback (head ~0.4 m
-## through the roof). In the car: sink the body, lean the back like a car seat and
-## stretch the legs toward the pedals so the head stays under the roof.
-const SEAT_DROP := 0.42
-const SEAT_RECLINE := deg_to_rad(18.0)
-const SEAT_KNEE := deg_to_rad(68.0)
+## The "Driving" clip sits at chair height with the body behind the origin: in the
+## hatchback the head went through the roof behind the door pillar. In the car: move
+## the body forward so the head is over the origin (the seat), sink it, sit upright and
+## stretch the legs toward the pedals so the head stays under the roof. The hands go on
+## the steering wheel by the arm IK (see Player).
+const SEAT_DROP := 0.5
+const SEAT_FORWARD := 0.36
+const SEAT_RECLINE := deg_to_rad(4.0)
+const SEAT_KNEE := deg_to_rad(78.0)
 
 static var _lib: AnimationLibrary
 
@@ -53,6 +56,7 @@ var left_hand_basis := Basis.IDENTITY
 var right_hand_basis := Basis.IDENTITY
 var _left_ik: TwoBoneIK3D
 var _seat_pose: SeatPose
+var _turn_weight := 0.0     # hands turned onto the gun (long guns only)
 var _seat := 0.0             # 0..1 blend into the low car-seat pose
 var _left_turn: HandTurn
 var _right_turn: HandTurn
@@ -374,7 +378,7 @@ func update(delta: float, s: Dictionary) -> void:
 	_seat = move_toward(_seat, 1.0 if st == "drive" else 0.0, delta / 0.25)
 	_seat_pose.influence = _seat
 	_seat_pose.active = _seat > 0.0
-	_model.position.y = -SEAT_DROP * _seat
+	_model.position = Vector3(0, -SEAT_DROP, -SEAT_FORWARD) * _seat
 	if st != _state:
 		_state = st
 		_tree.set("parameters/state/transition_request", st)
@@ -393,13 +397,17 @@ func update(delta: float, s: Dictionary) -> void:
 	_tree.set("parameters/raise/blend_amount", _aim)
 	_tree.set("parameters/aim/blend_position", clampf(float(s.get("pitch", 0.0)) / deg_to_rad(60.0), -1.0, 1.0))
 	# Left hand on the foregrip: long guns only, and not during reload / heal / throw.
-	var grip_on: bool = st == "alive" and s.get("two_hand", false) and not bool(_tree.get("parameters/action/active"))
-	left_hand_weight = move_toward(left_hand_weight, 1.0 if grip_on else 0.0, delta / 0.15)
+	# Driving: both hands on the steering wheel (not while healing).
+	var acting := bool(_tree.get("parameters/action/active"))
+	var grip_on: bool = st == "alive" and s.get("two_hand", false) and not acting
+	var wheel_on: bool = st == "drive" and s.get("wheel", false) and not acting
+	left_hand_weight = move_toward(left_hand_weight, 1.0 if grip_on or wheel_on else 0.0, delta / 0.15)
 	_left_ik.influence = left_hand_weight
 	_left_ik.active = left_hand_weight > 0.0
+	_turn_weight = move_toward(_turn_weight, 1.0 if grip_on else 0.0, delta / 0.15)
 	for t in [_left_turn, _right_turn]:
-		t.influence = left_hand_weight
-		t.active = left_hand_weight > 0.0
+		t.influence = _turn_weight
+		t.active = _turn_weight > 0.0
 
 
 ## One-off upper-body move: "reload", "heal", "throw".

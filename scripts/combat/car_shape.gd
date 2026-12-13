@@ -17,7 +17,10 @@ const WINDSHIELD_BASE_Z := -0.80
 const ROOF_FRONT_Z := -0.15
 const ROOF_BACK_Z := 1.65
 const REAR_GLASS_BASE_Z := 1.95
-const SEAT := Vector3(-0.38, 0.35, 0.2)     # driver's feet when seated
+const SEAT := Vector3(-0.38, 0.35, 0.15)    # driver's origin when seated (under the head)
+const STEERING_WHEEL := Vector3(-0.38, 0.98, -0.27)   # centre of the steering wheel
+const STEERING_RADIUS := 0.18
+const STEERING_TILT := deg_to_rad(25.0)    # top of the wheel leans back toward the driver
 const DOOR := Vector3(-1.3, 0.0, 0.1)       # stand here to get in; land here getting out
 
 
