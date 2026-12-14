@@ -98,10 +98,10 @@ round and the next match.
 - The match setting *Change loadout between rounds* off means you only choose before round 1.
 
 ## Time to kill
-The match setting **Gun damage %** scales every bullet. It's 40% by default, so fights last
-about 2.5x longer than with the guns' real numbers; set 100 for the real thing.
-
-Both of you play by the **host's** numbers. The lobby shows a "Data" code to confirm it.
+The match setting **Fire rate %** slows every gun down: it's 50% by default, so each gun fires
+half as many bullets per second as its listed rpm (an AP Scalar does 500 rpm instead of 1000)
+and fights last about twice as long. Damage per bullet is the real number. Set 100 for the
+guns' full speed.
 
 ## Practising alone: the AI opponent
 Click **Practice vs AI** on the main menu, or pick *AI opponent* in the lobby while you're

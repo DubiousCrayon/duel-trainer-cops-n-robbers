@@ -166,13 +166,13 @@ func _card(i: int) -> Control:
 	# Primary and pistol, with magazine size.
 	var pid := str(lo.get("primary", ""))
 	var mk := int(lo.get("primary_mk", 1))
-	var pstats: Dictionary = Data.weapon(pid, mk) if pid != "" else {}
+	var pstats: Dictionary = Player.match_stats(Data.weapon(pid, mk)) if pid != "" else {}
 	var prim := UI.tile(Icons.gun(pid, mk), rarity, Vector2(w, 104), str(int(pstats.get("mag", 0))), _weapon_label(pid, mk))
 	(prim as UI.Tile).ammo = true
 	prim.tooltip_text = _weapon_tip(pstats)
 	col.add_child(prim)
 	var sid := str(lo.get("secondary", ""))
-	var sstats: Dictionary = Data.weapon(sid, 1) if sid != "" else {}
+	var sstats: Dictionary = Player.match_stats(Data.weapon(sid, 1)) if sid != "" else {}
 	var sec := UI.tile(Icons.gun(sid, 1), rarity, Vector2(w, 84), str(int(sstats.get("mag", 0))), Data.display_name("weapons", sid))
 	(sec as UI.Tile).ammo = true
 	sec.tooltip_text = _weapon_tip(sstats)

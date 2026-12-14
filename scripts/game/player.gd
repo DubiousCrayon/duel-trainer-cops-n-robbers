@@ -105,6 +105,15 @@ func setup(id: int, local: bool, name_text: String, color: Color, bot_brain: Nod
 		add_child(brain)
 
 
+## A gun's numbers for this match: the match setting "Fire rate %" slows every gun's rpm
+## (fewer bullets per second = longer time to kill; damage per bullet is unchanged).
+static func match_stats(st: Dictionary) -> Dictionary:
+	var s := st.duplicate(true)
+	if s.has("rpm"):
+		s.rpm = maxf(1.0, float(s.rpm) * float(MatchManager.settings.get("fire_rate_pct", 100)) / 100.0)
+	return s
+
+
 ## Fresh guns and full mags from the loadout (start of round / respawn).
 func reset_loadout() -> void:
 	var lo: Dictionary = Net.players.get(peer_id, {}).get("loadout", {})
@@ -114,10 +123,10 @@ func reset_loadout() -> void:
 	var inf := bool(MatchManager.settings.get("infinite_ammo", false))
 	weapons.clear()
 	var pw := WeaponState.new()
-	pw.setup(Data.weapon(str(lo.primary), int(lo.get("primary_mk", 1))), spare, inf)
+	pw.setup(match_stats(Data.weapon(str(lo.primary), int(lo.get("primary_mk", 1)))), spare, inf)
 	weapons["primary"] = pw
 	var sw := WeaponState.new()
-	sw.setup(Data.weapon(str(lo.secondary), 1), spare, inf)
+	sw.setup(match_stats(Data.weapon(str(lo.secondary), 1)), spare, inf)
 	weapons["secondary"] = sw
 	_equip("primary")
 	selected_heal = ""

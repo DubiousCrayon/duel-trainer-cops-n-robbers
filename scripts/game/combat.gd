@@ -357,8 +357,6 @@ func _impact(b: Dictionary, hit: Dictionary) -> void:
 	var hs_mult := float(Data.tables.armor.get("headshot_multiplier", 1.5))
 	var min_dmg := int(Data.tables.tuning.ballistics.min_damage_per_hit)
 	var dmg := Ballistics.damage_at(w, dist, bool(hit.head), hs_mult, min_dmg)
-	# Match setting: scales every bullet (100 = the guns' real numbers).
-	dmg = maxi(min_dmg, roundi(dmg * float(MatchManager.settings.get("gun_damage_pct", 100)) / 100.0))
 	var bypass := bool(hit.head) and bool(Data.tables.armor.get("headshots_bypass_armor", false))
 	_apply_damage(int(b.shooter), victim, dmg, bypass, bool(hit.head))
 

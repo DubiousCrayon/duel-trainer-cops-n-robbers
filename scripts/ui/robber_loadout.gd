@@ -183,9 +183,9 @@ func _build_gear() -> void:
 	UI.clear(_gear)
 	var pid := str(_loadout.primary)
 	var mk := int(_loadout.primary_mk)
-	var pst: Dictionary = Data.weapon(pid, mk)
+	var pst: Dictionary = Player.match_stats(Data.weapon(pid, mk))
 	var sid := str(_loadout.secondary)
-	var sst: Dictionary = Data.weapon(sid, 1)
+	var sst: Dictionary = Player.match_stats(Data.weapon(sid, 1))
 	var row1 := UI.hbox(10)
 	var prim := _slot_tile("primary", Icons.gun(pid, mk), _mk_rarity(mk), Vector2(310, 130), str(int(pst.get("mag", 0))), _gun_label(pid, mk))
 	prim.ammo = true
@@ -318,7 +318,7 @@ func _weapon_stash(slot: String) -> void:
 	var g := _grid(4)
 	var cur := str(_loadout[slot])
 	for id in Data.weapon_ids(slot):
-		var w: Dictionary = Data.weapon(id, 1)
+		var w: Dictionary = Player.match_stats(Data.weapon(id, 1))
 		var mk := int(_loadout.primary_mk) if slot == "primary" and id == cur else 1
 		var t := _choice(Icons.gun(id, mk), _mk_rarity(mk) if id == cur else "common", Vector2(196, 104),
 			str(w.get("class", "")).to_upper(), Data.display_name("weapons", id), id == cur, func():
