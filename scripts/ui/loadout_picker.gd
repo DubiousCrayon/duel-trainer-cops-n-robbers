@@ -1,10 +1,11 @@
 class_name LoadoutPicker
 extends Control
-## "Select equipment": shown during the countdown before each round. One card per kit
-## for your side (data/kits.json) plus your Custom kit from the lobby. Each card shows
+## "Select equipment": the cop's screen during the countdown before each round (the
+## robber builds a loadout instead: RobberLoadout). One card per police kit
+## (data/kits.json). Each card shows
 ## the primary and pistol (with magazine size), the vest (armour segments), the car and
 ## up to four items with counts, tinted by rarity. Click a card or its CONFIRM button,
-## or press 1-6. When the countdown ends you fight with the selected card; your pick is
+## or press 1-5. When the countdown ends you fight with the selected card; your pick is
 ## remembered for the next round and the next match.
 
 const CARD_W := 232.0
@@ -18,7 +19,7 @@ var _selected := ""
 var _dev_kit := ""        # --dev-kit=<id>: picked at the last moment (lag test)
 var _timer_label: Label
 var _bar: ColorRect
-var _total := 5.0
+var _total := 10.0
 
 
 func _ready() -> void:
@@ -40,13 +41,13 @@ func _ready() -> void:
 	var head := UI.hbox(24)
 	var title_col := UI.vbox(0)
 	title_col.add_child(UI.heading("Select equipment", 52))
-	var sub := UI.label("%s  •  click a card or press 1-%d" % ["Police" if side == "cop" else "Robbers", 0], 17, UI.DIM)
+	var sub := UI.label("", 17, UI.DIM)
 	title_col.add_child(sub)
 	head.add_child(title_col)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	_timer_label = UI.heading("5", 64, UI.LIME)
+	_timer_label = UI.heading("10", 64, UI.LIME)
 	head.add_child(_timer_label)
 	col.add_child(head)
 	var bar_bg := ColorRect.new()
@@ -67,23 +68,15 @@ func _ready() -> void:
 		row.add_child(card)
 		_card_nodes.append(card)
 	col.add_child(row)
-	sub.text = "%s  •  click a card or press 1-%d  •  fight with the highlighted kit when the timer ends" % [
-		"Police" if side == "cop" else "Robbers", _cards.size()]
+	sub.text = "Police  •  click a card or press 1-%d  •  you go with the highlighted kit when the timer ends" % _cards.size()
 	add_child(UI.margins(col, 44))
-	_total = maxf(0.5, float(MatchManager.settings.get("pre_round_countdown_s", 5)))
+	_total = maxf(0.5, float(MatchManager.settings.get("pre_round_countdown_s", 10)))
 	_choose_initial()
 
 
 func _build_cards() -> void:
 	for k: Dictionary in Data.kits(side):
 		_cards.append({id = str(k.id), name = str(k.name), rarity = str(k.get("rarity", "common")), loadout = Data.kit_loadout(k)})
-	var custom: Dictionary = Settings.custom_kit
-	if custom.is_empty():
-		custom = Net.players.get(Net.my_id(), {}).get("loadout", {})
-	if custom.is_empty():
-		custom = Loadout.default_loadout(Data)
-	var mk := int(custom.get("primary_mk", 1))
-	_cards.append({id = "custom", name = "Custom", rarity = "legendary" if mk >= 3 else ("rare" if mk == 2 else "common"), loadout = custom})
 
 
 ## Start on the kit you picked last time (else the first card). In automated tests that
@@ -94,8 +87,7 @@ func _choose_initial() -> void:
 			_dev_kit = a.trim_prefix("--dev-kit=")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev-guns=") or a.begins_with("--dev-nades="):
-			_highlight("custom")
-			return
+			return   # keep the lobby's test loadout
 	var last := str(Settings.last_kit.get(side, ""))
 	for c in _cards:
 		if c.id == last:
@@ -220,7 +212,7 @@ func _card(i: int) -> Control:
 	col.add_child(items)
 	if entries.size() > 4:
 		col.add_child(UI.label("+ " + ", ".join(entries.slice(4).map(func(e): return "%s x%d" % [Data.display_name(e[0], e[1]), e[2]])), 13, UI.DIM))
-	var price := UI.label("Free" if c.id != "custom" else "Your lobby kit", 16, UI.TEXT)
+	var price := UI.label("Free", 16, UI.TEXT)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(price)
 	var key := UI.label("[%d]" % (i + 1), 13, UI.DIM)

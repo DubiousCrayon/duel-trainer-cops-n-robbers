@@ -1,17 +1,16 @@
 extends Control
-## Lobby: who's here, match settings (host edits, joiner sees them), loadout picker, ready/start.
+## Lobby: who's here, match settings (host edits, joiner sees them), how loadouts work,
+## ready/start. Loadouts are chosen in the arena before each round (LoadoutPicker for the
+## cop, RobberLoadout for the robber), not here.
 
 var _players_box: VBoxContainer
 var _settings_grid: GridContainer
-var _loadout_grid: GridContainer
 var _ready_btn: Button
 var _start_btn: Button
 var _bot_row: HBoxContainer
 var _bot_pick: OptionButton
 var _info: Label
 var _loadout: Dictionary = {}
-var _building := false
-var _kit_preview: HBoxContainer
 
 
 func _ready() -> void:
@@ -67,24 +66,14 @@ func _ready() -> void:
 	mid_panel.size_flags_horizontal = SIZE_EXPAND_FILL
 	cols.add_child(mid_panel)
 
-	# Right: the custom kit (the last card in the pick before each round).
-	var right := UI.vbox(10)
-	right.add_child(UI.label("Before every round you get 5 seconds to pick a kit. This one is the \"Custom\" card.", 14, UI.DIM))
-	(right.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD
-	_kit_preview = UI.hbox(6)
-	right.add_child(_kit_preview)
-	var right_scroll := ScrollContainer.new()
-	right_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_loadout_grid = GridContainer.new()
-	_loadout_grid.columns = 2
-	_loadout_grid.size_flags_horizontal = SIZE_EXPAND_FILL
-	_loadout_grid.add_theme_constant_override("h_separation", 12)
-	_loadout_grid.add_theme_constant_override("v_separation", 6)
-	right_scroll.add_child(_loadout_grid)
-	right.add_child(right_scroll)
-	var right_panel := UI.titled_panel("Custom kit", right)
-	right_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	# Right: how picking a loadout works.
+	var right := UI.vbox(12)
+	right.add_child(_how("Before every round", "You get %s seconds to choose your gear, then the fight starts."))
+	right.add_child(_how("Cop (host)", "Picks one of five police kits: Patrol Officer up to Captain. Click a card or press 1-5."))
+	right.add_child(_how("Robber (joiner)", "Builds their own loadout: gun and tier, sidearm, vest, getaway car, healing, plates and grenades, or one-click presets."))
+	right.add_child(_how("Between rounds", "Your last pick or build is kept, so you can just wait for the timer."))
+	var right_panel := UI.titled_panel("Loadouts", right)
+	right_panel.custom_minimum_size = Vector2(340, 0)
 	cols.add_child(right_panel)
 	page.add_child(cols)
 
@@ -104,11 +93,15 @@ func _ready() -> void:
 
 	Net.players_changed.connect(_refresh_players)
 	MatchManager.settings_changed.connect(_on_settings_changed)
-	Data.tables_changed.connect(_build_loadout)
 
+	# Until the first round's pick: the cop's last police kit, or the robber's saved build.
 	var mine: Dictionary = Settings.custom_kit
-	if mine.is_empty():
-		mine = Net.players.get(Net.my_id(), {}).get("loadout", {})
+	if Net.side_of(Net.my_id()) == "cop":
+		mine = {}
+		var kits := Data.kits("cop")
+		for k: Dictionary in kits:
+			if str(k.id) == str(Settings.last_kit.get("cop", "")) or mine.is_empty():
+				mine = Data.kit_loadout(k)
 	_loadout = mine.duplicate(true) if not mine.is_empty() else Loadout.default_loadout(Data)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev-nades="):   # automated tests: pick grenades
@@ -123,7 +116,6 @@ func _ready() -> void:
 				_loadout.secondary = g[1]
 	Net.set_loadout.call_deferred(_loadout)
 	_build_settings()
-	_build_loadout()
 	_refresh_players()
 
 
@@ -205,6 +197,7 @@ func _seat(side: String, id: int) -> Control:
 # ---------------------------------------------------------------- settings
 
 func _on_settings_changed() -> void:
+	_update_how()
 	if Net.is_host():
 		return   # host's controls already show the new values
 	_build_settings()
@@ -259,81 +252,24 @@ func _revalidate_after_settings() -> void:
 		Net._apply_loadout(id, Net.players[id].get("loadout", {}))
 
 
-# ---------------------------------------------------------------- loadout
+# ---------------------------------------------------------------- loadouts
 
-func _build_loadout() -> void:
-	_building = true
-	UI.clear(_loadout_grid)
-
-	_add_choice("Primary", _weapon_items("primary"), _loadout.primary, func(id):
-		_loadout.primary = id
-		_loadout.primary_mk = Data.weapon_tiers(id)[0]
-		_build_loadout.call_deferred())
-	var mk_items := []
-	for mk in Data.weapon_tiers(_loadout.primary):
-		mk_items.append([str(mk), "Mk%d" % mk])
-	_add_choice("Primary tier", mk_items, str(_loadout.primary_mk), func(id): _loadout.primary_mk = int(id))
-	_add_choice("Secondary", _weapon_items("secondary"), _loadout.secondary, func(id): _loadout.secondary = id)
-	var vests := []
-	for id in Data.vest_ids():
-		vests.append([id, "%s (%d)" % [Data.display_name("vests", id), int(Data.tables.armor.vests[id].protection)]])
-	_add_choice("Vest", vests, _loadout.vest, func(id): _loadout.vest = id)
-	var cars := []
-	for id in Data.vehicle_ids():
-		var v: Dictionary = Data.tables.vehicles.vehicles[id]
-		cars.append([id, "%s  (spd %d / acc %d / hnd %d)" % [v.name, v.top_speed, v.acceleration, v.handling]])
-	_add_choice("Car", cars, _loadout.vehicle, func(id): _loadout.vehicle = id)
-
-	for id in Data.item_ids():
-		_add_count(Data.display_name("items", id), _loadout.items, id)
-	for id in Data.grenade_ids():
-		_add_count(Data.display_name("grenades", id), _loadout.grenades, id)
-	_building = false
-	_update_preview()
+var _how_labels: Array[Label] = []
 
 
-func _weapon_items(slot: String) -> Array:
-	var out := []
-	for id in Data.weapon_ids(slot):
-		var w: Dictionary = Data.tables.weapons.weapons[id]
-		out.append([id, "%s  (%s, %d dmg, %d rpm)" % [w.name, w["class"], int(w.damage), int(w.rpm)]])
-	return out
+func _how(title: String, body: String) -> Control:
+	var v := UI.vbox(2)
+	v.add_child(UI.heading(title, 20, UI.LIME))
+	var l := UI.label(body, 15, UI.DIM)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.set_meta("template", body)
+	_how_labels.append(l)
+	v.add_child(l)
+	_update_how()
+	return v
 
 
-func _add_choice(text: String, items: Array, selected: String, on_pick: Callable) -> void:
-	_loadout_grid.add_child(UI.label(text))
-	var o := UI.options(items, selected)
-	o.item_selected.connect(func(_i):
-		on_pick.call(UI.selected_id(o))
-		_send_loadout())
-	_loadout_grid.add_child(o)
-
-
-func _add_count(text: String, bucket: Dictionary, id: String) -> void:
-	_loadout_grid.add_child(UI.label(text))
-	var s := UI.spin(0, 30, int(bucket.get(id, 0)))
-	s.value_changed.connect(func(v):
-		bucket[id] = int(v)
-		_send_loadout())
-	_loadout_grid.add_child(s)
-
-
-func _send_loadout() -> void:
-	if not _building:
-		Settings.custom_kit = _loadout.duplicate(true)
-		Settings.save()
-		Net.set_loadout(_loadout)
-		_update_preview()
-
-
-## Tiles for the custom kit: primary, pistol, vest, car.
-func _update_preview() -> void:
-	if _kit_preview == null:
-		return
-	UI.clear(_kit_preview)
-	var mk := int(_loadout.get("primary_mk", 1))
-	var rarity := "legendary" if mk >= 3 else ("rare" if mk == 2 else "common")
-	_kit_preview.add_child(UI.tile(Icons.gun(str(_loadout.primary), mk), rarity, Vector2(150, 70)))
-	_kit_preview.add_child(UI.tile(Icons.gun(str(_loadout.secondary), 1), rarity, Vector2(90, 70)))
-	_kit_preview.add_child(UI.tile(Icons.vest(str(_loadout.vest)), rarity, Vector2(70, 70)))
-	_kit_preview.add_child(UI.tile(Icons.car(str(_loadout.vehicle), Net.side_of(Net.my_id()) == "cop"), rarity, Vector2(100, 70)))
+func _update_how() -> void:
+	for l in _how_labels:
+		var t: String = l.get_meta("template")
+		l.text = t % int(MatchManager.settings.get("pre_round_countdown_s", 10)) if "%s" in t else t

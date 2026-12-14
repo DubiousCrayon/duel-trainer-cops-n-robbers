@@ -65,6 +65,8 @@ func _on_match_state(s: int) -> void:
 #         --dev-nades=gas:2+smoke:1  (grenades in your kit; read by the lobby)
 #         --dev-guns=harris500+lbr44  (primary+secondary ids; read by the lobby)
 #         --dev-cam=x,y,z:tx,ty,tz  (screenshots: a fixed camera looking at a point)
+#         --screenshot=out.png --screenshot-delay=S [--screenshot-state=1] (delay counted from that match state)
+#         --dev-kit=<kit id> --dev-pick-lag=S  (pick at the last moment / send the pick late)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 #         --bot=easy|normal|hard|expert  (host: add the AI opponent)
@@ -159,9 +161,17 @@ func _parse_dev_args() -> void:
 				get_tree().create_timer(1.0).timeout.connect(func(): get_tree().quit()))
 	Net.session_ended.connect(func(reason): print("DEV: session ended: %s" % reason))
 	if _dev.has("screenshot"):
-		get_tree().create_timer(float(_dev.get("screenshot-delay", 3.0))).timeout.connect(func():
-			get_viewport().get_texture().get_image().save_png(str(_dev.screenshot))
-			get_tree().quit())
+		var shoot := func():
+			get_tree().create_timer(float(_dev.get("screenshot-delay", 3.0))).timeout.connect(func():
+				get_viewport().get_texture().get_image().save_png(str(_dev.screenshot))
+				get_tree().quit())
+		if _dev.has("screenshot-state"):     # count the delay from entering this match state (1 = countdown)
+			var want := int(_dev["screenshot-state"])
+			MatchManager.state_changed.connect(func(st):
+				if st == want:
+					shoot.call(), CONNECT_ONE_SHOT)
+		else:
+			shoot.call()
 
 
 func _dev_script(s: int) -> void:

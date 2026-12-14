@@ -24,7 +24,7 @@ var local_player: Player          # you (the AI is never this)
 var nav: BotNav                  # walkable map for the AI (only when there is one)
 var _hud: Control
 var _pause: Control
-var _picker: LoadoutPicker
+var _picker: Control            # LoadoutPicker (cop) or RobberLoadout, during the countdown
 var _ui: CanvasLayer
 var _last_state := -1
 ## A pick can reach the host a moment after the round starts (lag). Until then, and
@@ -355,8 +355,12 @@ func _open_picker() -> void:
 		return
 	if MatchManager.round_number > 1 and not bool(MatchManager.settings.get("loadout_change_between_rounds", true)):
 		return
-	_picker = LoadoutPicker.new()
-	_picker.side = Net.side_of(Net.my_id())
+	if Net.side_of(Net.my_id()) == "cop":
+		var lp := LoadoutPicker.new()
+		lp.side = "cop"
+		_picker = lp
+	else:
+		_picker = RobberLoadout.new()
 	_ui.add_child(_picker)
 	_ui.move_child(_picker, _pause.get_index())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

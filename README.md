@@ -79,16 +79,23 @@ Then add your brother to your tailnet, or share your machine with him. This give
 - The host is always the **cop**, the one who joins is the **robber**.
 
 ## Picking your equipment
-Before every round you get the countdown (5 seconds by default) on a **Select equipment**
-screen. Click a card, or press 1-6, to take that kit; when the timer runs out you fight
-with the highlighted one. Your pick is remembered for the next round and the next match.
+Before every round both of you get the countdown (10 seconds by default) to gear up. When
+the timer runs out you fight with what you've got selected, and it's kept for the next
+round and the next match.
 
-- Cops choose Patrol Officer, Sergeant I, Sergeant II, Lieutenant I or Captain; robbers choose
-  Street Thief, Burglar, Hustler, Enforcer or Kingpin. Card colour is the tier: green, purple, gold.
-  Everything is free.
-- The last card, **Custom**, is the kit you build in the lobby's *Custom kit* panel.
-- The kits live in `data/kits.json` if you want to change them.
-- The match setting *Change loadout between rounds* off means you only pick before round 1.
+- **Cop:** a **Select equipment** screen with five police kits: Patrol Officer, Sergeant I,
+  Sergeant II, Lieutenant I, Captain. Click a card or press 1-5. Card colour is the tier:
+  green, purple, gold.
+- **Robber:** a **Gear up** screen to build your own loadout. Click a slot on the left
+  (primary, sidearm, vest, getaway car, healing & plates, grenades) and pick from the stash
+  on the right; +/- (or left/right click) for item counts, Mk buttons for the gun tier.
+  *Quick presets* (Street Thief ... Kingpin) fill everything in one click.
+- The kits and presets live in `data/kits.json` if you want to change them.
+- The match setting *Change loadout between rounds* off means you only choose before round 1.
+
+## Time to kill
+The match setting **Gun damage %** scales every bullet. It's 40% by default, so fights last
+about 2.5x longer than with the guns' real numbers; set 100 for the real thing.
 
 Both of you play by the **host's** numbers. The lobby shows a "Data" code to confirm it.
 
