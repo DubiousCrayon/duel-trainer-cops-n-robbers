@@ -1,0 +1,44 @@
+{
+  "_notes": [
+    "AI opponent tuning. The bot plays by the same rules as you: same guns, recoil,",
+    "spread, movement and items. Only its 'hands and eyes' are tuned here.",
+    "reaction_s: seconds from first seeing you to starting to shoot.",
+    "aim_error_deg: how far off its aim wanders when it first lines up; it closes in",
+    "  to aim_error_settled_deg over settle_s while it keeps tracking you.",
+    "turn_deg_s: fastest it can swing its view. recoil_control: 0..1 how much kick it pulls down.",
+    "head_chance: share of time it aims at your head instead of your chest.",
+    "burst_s / burst_pause_s: automatic guns fire in bursts (longer pauses far away).",
+    "strafe: 0..1 how much it dodges side to side while shooting.",
+    "heal_below: retreat to cover and heal under this share of health+armour.",
+    "push_when_weak: rushes you when you're low, reloading or knocked down.",
+    "drives: uses its car to chase and ram you, then bails out to fight (expert)."
+  ],
+  "names": {"easy": "Bot (Easy)", "normal": "Bot", "hard": "Bot (Hard)", "expert": "Bot (Expert)"},
+  "difficulties": {
+    "easy": {
+      "reaction_s": 0.6, "aim_error_deg": 7.0, "aim_error_settled_deg": 2.6, "settle_s": 1.4,
+      "turn_deg_s": 200, "recoil_control": 0.25, "head_chance": 0.0,
+      "burst_s": 0.3, "burst_pause_s": 0.6, "strafe": 0.3, "crouch_chance": 0.0,
+      "heal_below": 0.35, "push_when_weak": false, "hearing": 0.6, "drives": false
+    },
+    "normal": {
+      "reaction_s": 0.36, "aim_error_deg": 4.5, "aim_error_settled_deg": 1.4, "settle_s": 0.9,
+      "turn_deg_s": 380, "recoil_control": 0.55, "head_chance": 0.12,
+      "burst_s": 0.45, "burst_pause_s": 0.35, "strafe": 0.7, "crouch_chance": 0.15,
+      "heal_below": 0.45, "push_when_weak": true, "hearing": 0.85, "drives": false
+    },
+    "hard": {
+      "reaction_s": 0.22, "aim_error_deg": 3.0, "aim_error_settled_deg": 0.7, "settle_s": 0.55,
+      "turn_deg_s": 650, "recoil_control": 0.8, "head_chance": 0.3,
+      "burst_s": 0.65, "burst_pause_s": 0.22, "strafe": 1.0, "crouch_chance": 0.3,
+      "heal_below": 0.5, "push_when_weak": true, "hearing": 1.0, "drives": false
+    },
+    "expert": {
+      "reaction_s": 0.18, "aim_error_deg": 2.6, "aim_error_settled_deg": 0.55, "settle_s": 0.45,
+      "turn_deg_s": 750, "recoil_control": 0.88, "head_chance": 0.35,
+      "burst_s": 0.75, "burst_pause_s": 0.2, "strafe": 1.0, "crouch_chance": 0.3,
+      "heal_below": 0.5, "push_when_weak": true, "hearing": 1.0, "drives": true
+    }
+  },
+  "preferred_range_m": {"rifle": 22, "lmg": 22, "smg": 12, "shotgun": 6, "pistol": 12, "sniper": 40}
+}

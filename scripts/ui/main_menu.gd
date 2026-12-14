@@ -50,6 +50,14 @@ func _ready() -> void:
 	col.add_child(join_row)
 
 	col.add_child(HSeparator.new())
+	var ai_row := UI.hbox()
+	ai_row.add_child(UI.label("No opponent online?"))
+	var ai_btn := UI.button("Practice vs AI", _on_practice)
+	ai_btn.size_flags_horizontal = SIZE_EXPAND_FILL
+	ai_row.add_child(ai_btn)
+	col.add_child(ai_row)
+
+	col.add_child(HSeparator.new())
 	var bottom := UI.hbox()
 	bottom.add_child(UI.button("Settings & keybinds", func(): open_settings.emit()))
 	bottom.add_child(UI.button("Quit", func(): get_tree().quit()))
@@ -75,6 +83,13 @@ func _on_host() -> void:
 	var err := Net.host(int(_host_port.value), Settings.player_name)
 	if err != OK:
 		_status.text = "Couldn't host on port %d (%s). Is another copy already hosting?" % [int(_host_port.value), error_string(err)]
+
+
+## Host a session with the AI opponent in it (Normal; change it in the lobby).
+func _on_practice() -> void:
+	_on_host()
+	if Net.is_host():
+		Net.set_bot("normal")
 
 
 func _on_join() -> void:

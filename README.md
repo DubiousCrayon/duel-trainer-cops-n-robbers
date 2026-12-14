@@ -79,6 +79,21 @@ Then add your brother to your tailnet, or share your machine with him. This give
 
 Both of you play by the **host's** numbers. The lobby shows a "Data" code to confirm it.
 
+## Practising alone: the AI opponent
+Click **Practice vs AI** on the main menu, or pick *AI opponent* in the lobby while you're
+hosting and nobody has joined. Difficulties:
+
+- **Easy:** slow to react, loose aim, barely fights recoil, no headshots.
+- **Normal:** a decent player. It strafes, keeps the range its gun likes, retreats to heal
+  and pushes you when you're weak.
+- **Hard:** fast reactions, tight tracking, good recoil control, more headshots.
+- **Expert:** Hard, and it also drives: chases and rams you with its car, then gets out to fight.
+
+The AI plays by your rules. It uses the same guns, recoil, spread, movement, items and
+damage, and it only sees you with a clear line (walls, car bodies, bushes and smoke block it).
+It hears footsteps and gunshots. It gets a random main gun each time it's added. Its numbers
+(reaction time, aim wander, recoil control...) are in `data/bots.json`.
+
 ## Tuning numbers
 Every gameplay number lives in `data/*.json`: guns, armor, healing, cars, grenades,
 movement, camera, and match defaults. Values that are placeholder guesses are listed
@@ -105,6 +120,12 @@ godot --path . -- --host --name=A --auto-ready --auto-start --set=rounds_to_win:
 ```
 ```bash
 godot --path . -- --join=127.0.0.1 --name=B --auto-ready --die-every=2
+```
+
+Against the AI (`--bot=easy|normal|hard|expert`); `--dev-self-bot=normal` lets an AI play your
+side too, to watch AI-vs-AI fights; `--bot-debug` prints what the AI is doing each second:
+```bash
+godot --path . -- --host --name=A --auto-ready --auto-start --bot=normal
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's put together.

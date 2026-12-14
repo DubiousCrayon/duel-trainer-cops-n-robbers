@@ -24,6 +24,7 @@ func _init() -> void:
 	_test_sound_cues()
 	_test_gun_models()
 	_test_audio_files()
+	_test_bots()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -389,3 +390,21 @@ func _test_audio_files() -> void:
 	for i in range(1, GameAudio.STEP_SOUNDS + 1):
 		check(GameAudio.stream("steps/step_%d" % i) != null, "footstep %d exists" % i)
 
+
+
+func _test_bots() -> void:
+	var bots: Dictionary = data.tables.get("bots", {})
+	var keys := ["reaction_s", "aim_error_deg", "aim_error_settled_deg", "settle_s", "turn_deg_s",
+		"recoil_control", "head_chance", "burst_s", "burst_pause_s", "strafe", "heal_below", "hearing"]
+	for d in ["easy", "normal", "hard", "expert"]:
+		var c: Dictionary = bots.get("difficulties", {}).get(d, {})
+		check(not c.is_empty(), "bot difficulty %s exists" % d)
+		for k in keys:
+			check(c.has(k), "bot %s has %s" % [d, k])
+	var e: Dictionary = bots.difficulties.easy
+	var h: Dictionary = bots.difficulties.hard
+	check(float(e.reaction_s) > float(h.reaction_s), "easy bot reacts slower than hard")
+	check(float(e.aim_error_deg) > float(h.aim_error_deg), "easy bot aims worse than hard")
+	check(bool(bots.difficulties.expert.drives) and not bool(h.drives), "only the expert drives")
+	for cls in ["rifle", "lmg", "smg", "shotgun", "pistol", "sniper"]:
+		check(bots.get("preferred_range_m", {}).has(cls), "bot knows its range with a %s" % cls)

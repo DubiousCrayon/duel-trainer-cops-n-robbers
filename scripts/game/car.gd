@@ -50,7 +50,7 @@ func setup(owner_peer: int, vid: String, color: Color) -> void:
 	vehicle_id = vid if Data.tables.vehicles.vehicles.has(vid) else Data.vehicle_ids()[0]
 	name = "Car%d" % owner_peer
 	add_to_group(SoundCues.GROUP)
-	set_multiplayer_authority(owner_peer)
+	set_multiplayer_authority(Net.sim_peer(owner_peer))
 	_p = CarModel.params(Data.vehicle_physics(vehicle_id), Data.tables.tuning.vehicle)
 	mass = 1200.0
 	collision_layer = 4
@@ -115,7 +115,7 @@ func display_name() -> String:
 
 ## New round: park it here, owner simulates it again.
 func park(xf: Transform3D) -> void:
-	set_multiplayer_authority(owner_id)
+	set_multiplayer_authority(Net.sim_peer(owner_id))
 	driver = 0
 	throttle = 0.0
 	steer = 0.0
@@ -130,8 +130,8 @@ func park(xf: Transform3D) -> void:
 ## Everyone: who drives and who simulates. Called through arena RPCs.
 func set_driver(peer: int) -> void:
 	driver = peer
-	if peer != 0 and get_multiplayer_authority() != peer:
-		set_multiplayer_authority(peer)
+	if peer != 0 and get_multiplayer_authority() != Net.sim_peer(peer):
+		set_multiplayer_authority(Net.sim_peer(peer))
 		_snapshots.clear()
 
 
@@ -484,7 +484,7 @@ func _check_rams(delta: float) -> void:
 				continue
 			_ram_cd[id] = 2.5
 			var fling := v * float(ram.get("fling_speed_mult", 0.6)) + Vector3(0, 3.0, 0)
-			if id == Net.my_id():
-				p.knock_down(fling)
+			if p.is_local:
+				p.knock_down(fling)        # you, or the AI on the host
 			else:
 				p.knock_down_remote.rpc_id(id, fling)

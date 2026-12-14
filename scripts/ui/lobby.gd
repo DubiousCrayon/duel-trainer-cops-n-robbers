@@ -6,6 +6,8 @@ var _settings_grid: GridContainer
 var _loadout_grid: GridContainer
 var _ready_btn: Button
 var _start_btn: Button
+var _bot_row: HBoxContainer
+var _bot_pick: OptionButton
 var _info: Label
 var _loadout: Dictionary = {}
 var _building := false
@@ -36,6 +38,14 @@ func _ready() -> void:
 	left.add_child(_ready_btn)
 	_start_btn = UI.button("Start match", func(): MatchManager.start_match())
 	left.add_child(_start_btn)
+	_bot_row = UI.hbox()
+	_bot_row.add_child(UI.label("AI opponent"))
+	_bot_pick = UI.options([["", "Off"], ["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"],
+		["expert", "Expert (drives)"]], Net.bot_difficulty())
+	_bot_pick.size_flags_horizontal = SIZE_EXPAND_FILL
+	_bot_pick.item_selected.connect(func(_i): Net.set_bot(UI.selected_id(_bot_pick)))
+	_bot_row.add_child(_bot_pick)
+	left.add_child(_bot_row)
 	left.add_child(UI.button("Leave", func(): Net.leave()))
 	cols.add_child(left)
 
@@ -115,10 +125,15 @@ func _refresh_players() -> void:
 		row.add_child(UI.label(Loadout.summary(p.get("loadout", {}), Data), 13, Color(0.75, 0.75, 0.75)))
 		_players_box.add_child(row)
 	if Net.players.size() < 2:
-		_players_box.add_child(UI.label("Waiting for your opponent to join...", 16, Color(0.6, 0.6, 0.6)))
+		_players_box.add_child(UI.label("Waiting for your opponent to join... or add the AI below.", 16, Color(0.6, 0.6, 0.6)))
 
 	_ready_btn.text = "Not ready" if _my_ready() else "Ready"
 	_start_btn.visible = Net.is_host()
+	# The AI can be added while nobody else has joined (it takes the second seat).
+	_bot_row.visible = Net.is_host() and (Net.players.size() < 2 or Net.has_bot())
+	for i in _bot_pick.item_count:
+		if str(_bot_pick.get_item_metadata(i)) == Net.bot_difficulty():
+			_bot_pick.select(i)
 	_start_btn.disabled = not MatchManager.can_start()
 	_start_btn.text = "Start match" if Net.players.size() >= 2 else "Start solo (test)"
 	_info.text = "%s. Data %s%s. Everyone must be ready before the host can start." % [

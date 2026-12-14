@@ -46,6 +46,7 @@ var _bush_faded: Array = []          # per bush: its see-through material, made 
 
 func _ready() -> void:
 	name = "World"
+	nav_floor_size = 100.0          # inside the stadium wall
 	_environment()
 	_ground()
 	_roads()

@@ -12,7 +12,9 @@ const SEATED_HEIGHT := 1.0
 const DOWN_HEIGHT := 0.6
 
 var peer_id := 1
-var is_local := false
+var is_local := false               # simulated by this game (you, or the AI on the host)
+var is_bot := false
+var brain: Node = null             # BotBrain: presses this player's buttons instead of a person
 var display_name := ""
 var frozen := true                 # countdown etc.
 var input_blocked := false         # pause menu open
@@ -80,12 +82,13 @@ var _snapshots: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(id: int, local: bool, name_text: String, color: Color) -> void:
+func setup(id: int, local: bool, name_text: String, color: Color, bot_brain: Node = null) -> void:
 	peer_id = id
 	is_local = local
+	is_bot = bot_brain != null
 	display_name = name_text
 	name = "P%d" % id
-	set_multiplayer_authority(id)
+	set_multiplayer_authority(Net.sim_peer(id))
 	_p = Data.tables.tuning.player
 	add_to_group(SoundCues.GROUP)
 	_build_body(color)
@@ -94,6 +97,12 @@ func setup(id: int, local: bool, name_text: String, color: Color) -> void:
 		cam = PlayerCamera.new()
 		add_child(cam)
 		cam.setup(Data.tables.tuning.camera, self, self)
+		if is_bot:
+			cam.camera.current = false     # the AI aims with it; your screen keeps yours
+	if is_bot:
+		brain = bot_brain
+		brain.set("player", self)
+		add_child(brain)
 
 
 ## Fresh guns and full mags from the loadout (start of round / respawn).
@@ -264,12 +273,12 @@ func _build_body(color: Color) -> void:
 	_nameplate.font_size = 48
 	_nameplate.pixel_size = 0.004
 	_nameplate.modulate = Color(1, 1, 1, 0.9)
-	_nameplate.visible = not is_local
+	_nameplate.visible = peer_id != Net.my_id()
 	add_child(_nameplate)
 
 
 func set_nameplate_hidden(hidden: bool) -> void:
-	_nameplate.visible = not hidden and not is_local
+	_nameplate.visible = not hidden and peer_id != Net.my_id()
 
 
 ## From the wrist bone to the palm, in the gun's own frame (x right, y up, -z forward).
@@ -378,7 +387,7 @@ func _sounds() -> void:
 		return
 	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("footsteps", {})
 	var cfg: Dictionary = Data.tables.get("sounds", {}).get("audio", {}).get("footsteps", {})
-	var loud := float(cfg.get("own_db", -6.0)) if is_local else 0.0
+	var loud := float(cfg.get("own_db", -6.0)) if is_local and not is_bot else 0.0
 	var on_foot := not dead and not in_vehicle
 	if on_foot and _snd_air and not airborne:
 		audio.footstep(pos, float(src.get("land_m", 16.0)), loud + 3.0)
@@ -456,73 +465,113 @@ func muzzle_world() -> Vector3:
 
 # ---------------------------------------------------------------- local control
 
+## The buttons a person (or the AI) can press, in the order they're checked.
+const ACTIONS := ["interact", "shoulder_swap", "crouch", "slot_heal", "slot_plate", "cycle_heal",
+	"cycle_grenade", "slot_grenade", "fire", "holster", "weapon_primary", "weapon_secondary",
+	"reload", "first_person_aim"]
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_local or input_blocked:
+	if not is_local or is_bot or input_blocked:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		cam.look(event.relative.x, event.relative.y)
 		return
+	var hit: Array = []
+	for a in ACTIONS:
+		if event.is_action_pressed(a):
+			hit.append(a)
+	if not hit.is_empty():
+		press(hit)
+
+
+## Held buttons: from the keyboard and mouse, or from the AI's brain.
+func _pressed(action: String) -> bool:
+	if brain:
+		return brain.pressed(action)
+	return Input.is_action_pressed(action)
+
+
+func _just_pressed(action: String) -> bool:
+	if brain:
+		return brain.just_pressed(action)
+	return Input.is_action_just_pressed(action)
+
+
+func _move_input() -> Vector2:
+	if brain:
+		return brain.move
+	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+
+
+func _crouch_hold() -> bool:
+	return brain != null or Settings.crouch_hold
+
+
+func _deny(reason: String) -> void:
+	if not is_bot:
+		combat.item_denied.emit(reason)
+
+
+## One button press (several if they share a key). The AI calls this too.
+func press(a: Array) -> void:
 	if dead:
 		return
-	if event.is_action_pressed("interact") and car == null and not knocked and not frozen:
+	if a.has("interact") and car == null and not knocked and not frozen:
 		var c := nearest_enterable_car()
 		if c:
-			arena.request_enter(c)
+			arena.request_enter(c, peer_id)
 		return
 	if car:
 		# In a car: only healing (3 / 4 / T) works.
-		if event.is_action_pressed("slot_heal") or event.is_action_pressed("slot_plate") or event.is_action_pressed("cycle_heal"):
-			pass
-		else:
+		if not (a.has("slot_heal") or a.has("slot_plate") or a.has("cycle_heal")):
 			return
-	if event.is_action_pressed("shoulder_swap"):
+	if a.has("shoulder_swap"):
 		cam.swap_shoulder()
-	elif event.is_action_pressed("crouch") and not frozen and not Settings.crouch_hold:
+	elif a.has("crouch") and not frozen and not _crouch_hold():
 		crouching = not crouching
-	elif event.is_action_pressed("slot_heal"):
+	elif a.has("slot_heal"):
 		_pick_heal(0)
 		if selected_heal != "":
-			combat.request_item(selected_heal)
+			combat.request_item(selected_heal, peer_id)
 		else:
-			combat.item_denied.emit("No healing items")
-	elif event.is_action_pressed("slot_plate"):
+			_deny("No healing items")
+	elif a.has("slot_plate"):
 		if plate_id() != "":
-			combat.request_item(plate_id())
+			combat.request_item(plate_id(), peer_id)
 		else:
-			combat.item_denied.emit("No plates")
-	elif event.is_action_pressed("cycle_heal"):
+			_deny("No plates")
+	elif a.has("cycle_heal"):
 		_pick_heal(1)
-	elif event.is_action_pressed("cycle_grenade"):
+	elif a.has("cycle_grenade"):
 		_pick_grenade(1)
-	elif event.is_action_pressed("slot_grenade") and not items_busy():
+	elif a.has("slot_grenade") and not items_busy():
 		_pick_grenade(0)
 		if selected_grenade == "":
-			combat.item_denied.emit("No grenades")
+			_deny("No grenades")
 		else:
 			grenade_ready = not grenade_ready
 			if current_weapon():
 				current_weapon().cancel_reload()
-	elif grenade_ready and event.is_action_pressed("fire"):
+	elif grenade_ready and a.has("fire"):
 		_throw_grenade()
-	elif grenade_ready and (event.is_action_pressed("holster") or event.is_action_pressed("weapon_primary") \
-			or event.is_action_pressed("weapon_secondary")):
+	elif grenade_ready and (a.has("holster") or a.has("weapon_primary") or a.has("weapon_secondary")):
 		grenade_ready = false
 		if current_weapon():
 			current_weapon().on_draw()
-	elif items_busy() and (event.is_action_pressed("holster") or event.is_action_pressed("weapon_primary") \
-			or event.is_action_pressed("weapon_secondary") or event.is_action_pressed("fire") \
-			or event.is_action_pressed("reload")):
+	elif items_busy() and (a.has("holster") or a.has("weapon_primary") or a.has("weapon_secondary") \
+			or a.has("fire") or a.has("reload")):
 		# Any weapon action puts the item away.
-		combat.request_item_cancel()
-	elif event.is_action_pressed("holster"):
+		combat.request_item_cancel(peer_id)
+	elif a.has("holster"):
 		_equip("" if equipped != "" else _last_equipped)
-	elif event.is_action_pressed("weapon_primary"):
+	elif a.has("weapon_primary"):
 		_equip("primary")
-	elif event.is_action_pressed("weapon_secondary"):
+	elif a.has("weapon_secondary"):
 		_equip("secondary")
-	elif event.is_action_pressed("reload") and current_weapon():
+	elif a.has("reload") and current_weapon():
 		current_weapon().start_reload()
-	elif event.is_action_pressed("first_person_aim") and aiming and current_weapon() \
+	elif a.has("first_person_aim") and aiming and current_weapon() \
 			and bool(current_weapon().stats.get("first_person_ads", false)):
 		cam.first_person = not cam.first_person
 
@@ -579,15 +628,15 @@ func _local_move(delta: float) -> void:
 		if _knock_left <= 0.0:
 			knocked = false
 	var can_act := not frozen and not input_blocked and not dead and not knocked
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_act else Vector2.ZERO
-	aiming = can_act and holding == "weapon" and Input.is_action_pressed("aim")
+	var input := _move_input() if can_act else Vector2.ZERO
+	aiming = can_act and holding == "weapon" and _pressed("aim")
 	if not aiming:
 		cam.first_person = false
-	var firing := can_act and holding == "weapon" and Input.is_action_pressed("fire")
+	var firing := can_act and holding == "weapon" and _pressed("fire")
 	moving = input.length() > 0.1
-	if Settings.crouch_hold and car == null:
-		crouching = can_act and Input.is_action_pressed("crouch")
-	sprinting = moving and Input.is_action_pressed("sprint") and not crouching and not firing \
+	if _crouch_hold() and car == null:
+		crouching = can_act and _pressed("crouch")
+	sprinting = moving and _pressed("sprint") and not crouching and not firing \
 		and not (aiming and bool(_p.get("ads_blocks_sprint", true)))
 
 	var speed := float(_p.walk_speed)
@@ -621,7 +670,7 @@ func _local_move(delta: float) -> void:
 	if is_on_floor():
 		if not _was_on_floor:
 			_jump_cd = float(_p.bunny_hop_cooldown_s)
-		if can_act and Input.is_action_just_pressed("jump") and _jump_cd <= 0.0:
+		if can_act and _just_pressed("jump") and _jump_cd <= 0.0:
 			if crouching:
 				crouching = false
 			else:
@@ -656,9 +705,9 @@ func _local_shoot(delta: float) -> void:
 	var can_act := not frozen and not input_blocked and not dead
 	if car or knocked:
 		can_act = false
-	var trigger := can_act and holding == "weapon" and Input.is_action_pressed("fire")
+	var trigger := can_act and holding == "weapon" and _pressed("fire")
 	if _fire_needs_release:
-		if not Input.is_action_pressed("fire"):
+		if not _pressed("fire"):
 			_fire_needs_release = false
 		trigger = false
 	if w == null:
@@ -810,10 +859,10 @@ func enter_car(c: Car) -> void:
 
 func _drive(delta: float) -> void:
 	var can_act := not frozen and not input_blocked and not dead
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_act else Vector2.ZERO
+	var input := _move_input() if can_act else Vector2.ZERO
 	car.throttle = -input.y
 	car.steer = input.x
-	car.handbrake = can_act and Input.is_action_pressed("jump")
+	car.handbrake = can_act and _pressed("jump")
 	global_position = car.seat_position()
 	velocity = car.linear_velocity
 	body_yaw = car.yaw()
@@ -829,7 +878,7 @@ func _drive(delta: float) -> void:
 		if _exit_after < 0.0:
 			_leave_car(true)
 		return
-	if can_act and Input.is_action_pressed("interact"):
+	if can_act and _pressed("interact"):
 		exit_hold = minf(1.0, exit_hold + delta / maxf(0.01, float(vcfg.get("exit_hold_s", 0.5))))
 		if exit_hold >= 1.0:
 			_exit_after = float(vcfg.get("exit_after_hold_s", 0.13))
@@ -877,7 +926,7 @@ func _leave_car(hurt: bool) -> void:
 	var cfg: Dictionary = Data.tables.tuning.vehicle.exit_damage
 	var dmg := ExitDamage.damage(speed, cfg)
 	if dmg > 0:
-		combat.request_self_damage(dmg, bool(cfg.get("ignores_armor", false)))
+		combat.request_self_damage(dmg, bool(cfg.get("ignores_armor", false)), peer_id)
 	if current_weapon():
 		current_weapon().on_draw()
 
@@ -896,7 +945,7 @@ func knock_down(fling: Vector3) -> void:
 	crouching = false
 	grenade_ready = false
 	if items_busy():
-		combat.request_item_cancel()
+		combat.request_item_cancel(peer_id)
 	if current_weapon():
 		current_weapon().cancel_reload()
 

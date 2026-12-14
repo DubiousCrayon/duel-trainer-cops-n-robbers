@@ -4,6 +4,9 @@ extends Node3D
 ## override the hooks below (breakable glass, bushes that hide nameplates).
 
 var spawns: Array[Transform3D] = []
+## Side of the square of flat ground the AI may walk on, centred on the origin (the
+## ground's collision is an endless plane, which the AI's map can't be built from).
+var nav_floor_size := 160.0
 
 
 ## Does something on the map (a bush) hide a player at `target` from someone at `eye`?

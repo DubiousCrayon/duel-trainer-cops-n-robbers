@@ -39,6 +39,9 @@ scripts/
     game_audio.gd    Positional sound pool: gunshots (near/far by distance), impacts, footsteps, reloads,
                      doors, crashes, hit markers; car engine/squeal loops; master limiter.
                      Volumes and ranges live in data/sounds.json "audio".
+    bot_brain.gd     The AI opponent's brain (host only): sees/hears you, presses its Player's
+                     buttons and turns its view: fight, take cover, heal, push, search.
+    bot_nav.gd       Walkable map for the AI, baked from the map's static colliders + floor.
     bush_mesh.gd     The one bush shape, built per size.
     surfaces.gd      Textured map materials (asphalt, concrete, stucco...), world-space mapped.
     world_kit.gd     Base for maps: sky, sun, ground, boxes, hooks for glass and bushes.
@@ -51,6 +54,15 @@ tools/synth_fx_sounds.py     Rebuilds assets/audio/fx/*.ogg from scratch: out_di
 assets/         Free (CC0) art; see assets/CREDITS.md.
 docs/           This file and the video checklist.
 ```
+
+## The AI opponent
+The AI is an extra entry in `Net.players` (id `Net.BOT_ID`) that the host simulates, like
+its own player. Its Player node is "local" on the host but has a BotBrain child. Player reads
+every button through `_pressed()` / `_just_pressed()` / `_move_input()` / `press()`, which
+ask the brain instead of the keyboard. The bot has its own PlayerCamera (not on screen), so
+aiming, the crosshair ray and recoil work exactly as for a person. `Net.sim_peer(id)` maps
+the bot to the host for network authority (its player and car). Joins are refused while the
+AI is in the lobby. Tuning: data/bots.json.
 
 ## Fairness: both players use identical numbers
 When the joiner connects, the host sends its full data tables and match settings.

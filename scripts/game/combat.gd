@@ -129,17 +129,17 @@ func _sync_items(id: int, snap: Dictionary) -> void:
 		print("Items: %s  using=%s chain=%s  counts=%s  (hp %d, armor %d)" % [Net.player_name(id), snap.active, snap.chain, JSON.stringify(snap.counts), hs.hp, hs.armor])
 
 
-## Local player: ask to start using an item.
-func request_item(item: String) -> void:
+## A player simulated here (you, or the AI on the host): ask to start using an item.
+func request_item(item: String, who: int = 0) -> void:
 	if Net.is_host():
-		_host_use_item(Net.my_id(), item)
+		_host_use_item(who if who != 0 else Net.my_id(), item)
 	else:
 		_req_item.rpc_id(1, item)
 
 
-func request_item_cancel() -> void:
+func request_item_cancel(who: int = 0) -> void:
 	if Net.is_host():
-		_host_cancel_item(Net.my_id())
+		_host_cancel_item(who if who != 0 else Net.my_id())
 	else:
 		_req_item_cancel.rpc_id(1)
 
@@ -169,7 +169,7 @@ func _host_use_item(id: int, item: String) -> void:
 	elif id == Net.my_id():
 		print("Items: denied (%s)" % reason)
 		item_denied.emit(reason)
-	else:
+	elif not Net.is_bot(id):
 		_item_denied.rpc_id(id, reason)
 
 
@@ -211,7 +211,7 @@ func fire_local(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, m
 
 @rpc("any_peer", "unreliable_ordered", "call_remote")
 func _remote_fire(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, mk: int) -> void:
-	if multiplayer.get_remote_sender_id() != shooter:
+	if multiplayer.get_remote_sender_id() != Net.sim_peer(shooter):
 		return
 	var rewind := 0.0
 	if Net.is_host():
@@ -373,7 +373,7 @@ func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool,
 	if attacker != 0 and attacker != victim:
 		if attacker == Net.my_id():
 			hit_confirmed.emit(headshot, res.killed)
-		else:
+		elif not Net.is_bot(attacker):
 			_hit_confirm.rpc_id(attacker, headshot, res.killed)
 	if res.killed:
 		MatchManager.report_kill(attacker, victim)
@@ -390,9 +390,10 @@ func damage_env(victim: int, amount: int, ignores_armor: bool) -> void:
 
 
 ## Anyone: ask the host to apply environmental damage to me (e.g. I bailed out of my car).
-func request_self_damage(amount: int, ignores_armor: bool) -> void:
+## who: a player simulated here (the AI on the host); 0 = me.
+func request_self_damage(amount: int, ignores_armor: bool, who: int = 0) -> void:
 	if Net.is_host():
-		damage_env(Net.my_id(), amount, ignores_armor)
+		damage_env(who if who != 0 else Net.my_id(), amount, ignores_armor)
 	else:
 		_req_self_damage.rpc_id(1, amount, ignores_armor)
 

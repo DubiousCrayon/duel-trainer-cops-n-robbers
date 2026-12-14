@@ -48,7 +48,7 @@ func throw_local(thrower: int, kind: String, origin: Vector3, vel: Vector3) -> v
 
 @rpc("any_peer", "reliable", "call_remote")
 func _remote_throw(gid: int, thrower: int, kind: String, origin: Vector3, vel: Vector3) -> void:
-	if multiplayer.get_remote_sender_id() != thrower or not Data.tables.grenades.grenades.has(kind):
+	if multiplayer.get_remote_sender_id() != Net.sim_peer(thrower) or not Data.tables.grenades.grenades.has(kind):
 		return
 	_spawn(gid, thrower, kind, origin, vel)
 

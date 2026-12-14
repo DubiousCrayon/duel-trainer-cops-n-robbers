@@ -12,6 +12,8 @@ signal players_changed
 
 const DEFAULT_PORT := 24565
 const PROTOCOL_VERSION := 1
+## The AI opponent's id in `players` (never a real network peer: the host runs it).
+const BOT_ID := 900000001
 
 ## peer_id -> {"name": String, "ready": bool, "loadout": Dictionary}
 var players: Dictionary = {}
@@ -45,6 +47,48 @@ func opponent_id() -> int:
 		if id != my_id():
 			return id
 	return 0
+
+
+func is_bot(id: int) -> bool:
+	return id == BOT_ID
+
+
+func has_bot() -> bool:
+	return players.has(BOT_ID)
+
+
+## The peer that simulates a player or car: the bot runs on the host.
+func sim_peer(id: int) -> int:
+	return 1 if is_bot(id) else id
+
+
+## Host, in the lobby: add (or change) the AI opponent. difficulty "" removes it.
+func set_bot(difficulty: String) -> void:
+	if not is_host():
+		return
+	if difficulty == "":
+		players.erase(BOT_ID)
+	else:
+		var bots: Dictionary = Data.tables.get("bots", {})
+		var p := _new_player(str(bots.get("names", {}).get(difficulty, "Bot")))
+		p.ready = true
+		p.bot = difficulty
+		p.loadout = Loadout.sanitize(bot_loadout(), Data, MatchManager.settings)
+		players[BOT_ID] = p
+	_broadcast_players()
+
+
+func bot_difficulty() -> String:
+	return str(players.get(BOT_ID, {}).get("bot", ""))
+
+
+## The bot carries a random main gun each time it's added.
+func bot_loadout() -> Dictionary:
+	var l := Loadout.default_loadout(Data)
+	var prim: Array = Data.weapon_ids("primary")
+	if not prim.is_empty():
+		l.primary = prim[randi() % prim.size()]
+	return l
 
 
 func player_name(id: int) -> String:
@@ -175,6 +219,10 @@ func _hello(name: String, protocol: int, game_version: String) -> void:
 	var my_version := str(ProjectSettings.get_setting("application/config/version"))
 	if protocol != PROTOCOL_VERSION or game_version != my_version:
 		_rejected.rpc_id(id, "Version mismatch: host has %s, you have %s. Update both copies." % [my_version, game_version])
+		get_tree().create_timer(0.5).timeout.connect(func(): multiplayer.multiplayer_peer.disconnect_peer(id))
+		return
+	if has_bot():
+		_rejected.rpc_id(id, "The host is playing against the AI. Ask them to remove it.")
 		get_tree().create_timer(0.5).timeout.connect(func(): multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	if MatchManager.state != MatchManager.State.LOBBY:

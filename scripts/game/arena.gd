@@ -18,7 +18,8 @@ var players: Dictionary = {}     # peer_id -> Player
 var sound_cues: SoundCues        # where noises are, for the HUD's sound indicators
 var cars: Dictionary = {}        # owner peer_id -> Car
 var _car_holder: Node3D
-var local_player: Player
+var local_player: Player          # you (the AI is never this)
+var nav: BotNav                  # walkable map for the AI (only when there is one)
 var _hud: Control
 var _pause: Control
 
@@ -48,17 +49,32 @@ func _ready() -> void:
 	var holder := Node3D.new()
 	holder.name = "Players"
 	add_child(holder)
+	if (Net.has_bot() and Net.is_host()) or _dev_arg("dev-self-bot") != "":
+		nav = BotNav.new()
+		nav.name = "BotNav"
+		add_child(nav)
+		nav.bake(world)
 	for i in ids.size():
 		var id: int = ids[i]
 		var p := Player.new()
 		holder.add_child(p)
-		p.setup(id, id == Net.my_id(), Net.player_name(id), COLORS[i % COLORS.size()])
+		var brain: BotBrain = null
+		var self_bot := _dev_arg("dev-self-bot")    # test: an AI plays your own character too
+		if (Net.is_bot(id) and Net.is_host()) or (id == Net.my_id() and self_bot != ""):
+			brain = BotBrain.new()
+			brain.difficulty = Net.bot_difficulty() if Net.is_bot(id) else self_bot
+			brain.arena = self
+		p.setup(id, id == Net.my_id() or brain != null, Net.player_name(id), COLORS[i % COLORS.size()], brain)
+
 		p.combat = combat
 		p.grenades = grenades
 		p.arena = self
 		players[id] = p
-		if p.is_local:
+		if id == Net.my_id():
 			local_player = p
+	# Your camera is the one on screen (the AI's own camera is only for its aim).
+	if local_player and local_player.cam:
+		local_player.cam.camera.make_current()
 
 	_car_holder = Node3D.new()
 	_car_holder.name = "Cars"
@@ -94,6 +110,13 @@ func _process(_delta: float) -> void:
 			p.set_nameplate_hidden(grenades.blocks_view(eye, head) or world.hides_nameplate(eye, head))
 
 
+static func _dev_arg(key: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % key):
+			return a.split("=", true, 1)[1]
+	return ""
+
+
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -104,8 +127,9 @@ func _on_state(s: int) -> void:
 		world.reset_round()
 		_sync_cars()
 		_place_all()
-		if local_player:
-			local_player.reset_loadout()
+		for p in players.values():
+			if (p as Player).is_local:
+				(p as Player).reset_loadout()
 		for id in players:
 			combat.reset_health(id)
 	for p in players.values():
@@ -164,9 +188,9 @@ func _sync_cars() -> void:
 
 # ---------------------------------------------------------------- getting in / out (host decides)
 
-func request_enter(c: Car) -> void:
+func request_enter(c: Car, who: int = 0) -> void:
 	if Net.is_host():
-		_req_enter_host(Net.my_id(), c.owner_id)
+		_req_enter_host(who if who != 0 else Net.my_id(), c.owner_id)
 	else:
 		_req_enter.rpc_id(1, c.owner_id)
 
@@ -190,8 +214,9 @@ func _enter(car_owner: int, peer: int) -> void:
 	if c == null:
 		return
 	c.set_driver(peer)
-	if peer == Net.my_id() and local_player:
-		local_player.enter_car(c)
+	var p: Player = players.get(peer)
+	if p and p.is_local:
+		p.enter_car(c)
 
 
 func request_exit(c: Car) -> void:
@@ -220,16 +245,24 @@ func _exit(car_owner: int) -> void:
 ## Host: Kills mode, someone's respawn timer finished.
 func _on_respawn_due(id: int) -> void:
 	combat.reset_health(id)
-	if id == Net.my_id():
-		_respawn()
+	var p: Player = players.get(id)
+	if p and p.is_local:
+		_respawn_player(p)
 	else:
 		_respawn.rpc_id(id)
 
 
 @rpc("authority", "reliable")
 func _respawn() -> void:
-	# Pick the spawn farthest from the opponent.
-	var opp: Player = players.get(Net.opponent_id())
+	_respawn_player(local_player)
+
+
+## Back in at the spawn farthest from the other player.
+func _respawn_player(me: Player) -> void:
+	var opp: Player = null
+	for q in players.values():
+		if q != me:
+			opp = q
 	var best: Transform3D = world.spawns[0]
 	var best_d := -1.0
 	for sp in world.spawns:
@@ -237,8 +270,8 @@ func _respawn() -> void:
 		if d > best_d:
 			best_d = d
 			best = sp
-	local_player.place(best)
-	local_player.reset_loadout()
+	me.place(best)
+	me.reset_loadout()
 
 
 # ---------------------------------------------------------------- pause menu
