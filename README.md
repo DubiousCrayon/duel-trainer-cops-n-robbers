@@ -87,7 +87,9 @@ hosting and nobody has joined. Difficulties:
 - **Normal:** a decent player. It strafes, keeps the range its gun likes, retreats to heal
   and pushes you when you're weak.
 - **Hard:** fast reactions, tight tracking, good recoil control, more headshots.
-- **Expert:** Hard, and it also drives: chases and rams you with its car, then gets out to fight.
+- **Expert:** Hard, and it also drives: chases and rams you with its car, then slows below
+  25 km/h and gets out (so it takes no bail-out damage) to fight on foot. Against a car it
+  stops at gun range and gets out. If you get far away it walks back to its car.
 
 The AI plays by your rules. It uses the same guns, recoil, spread, movement, items and
 damage, and it only sees you with a clear line (walls, car bodies, bushes and smoke block it).

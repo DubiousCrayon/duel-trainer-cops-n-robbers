@@ -1,0 +1,251 @@
+class_name BotDriver
+extends RefCounted
+## The expert AI's driving. It presses the same keys you do in a car: W/S (throttle),
+## A/D (steer), space (handbrake) and holds E to get out.
+##
+## - Chase: follows the navmesh path toward you (or where it last saw or heard you),
+##   looking a few metres ahead so it cuts corners like a driver, not a walker.
+## - Ram: with a clear run at you on foot, it drives straight at where you'll be
+##   (leading you by your speed) at full throttle, handbraking into tight turns.
+## - Bail out: after a hit, when you're close, after a few missed passes, or when
+##   stuck, it brakes below the speed where getting out hurts (25 km/h, from
+##   tuning.vehicle.exit_damage) and holds E, so it lands unhurt and fights on foot.
+##   A car after you: it stops at gun range and gets out rather than trading bumps.
+##   Also when it's got no closer for 8 s with you in range.
+## - Unsticks itself by reversing with the wheel turned the other way.
+## - Back on foot, if you get far away it walks back to its car and chases again.
+
+const LOOKAHEAD_M := 7.0
+const RAM_RANGE_M := 32.0
+const BAIL_KMH_MARGIN := 10.0     # get out this far under the no-damage speed
+const PASSES_BEFORE_BAIL := 3
+const MAX_DRIVE_S := 40.0
+const STAND_OFF_M := 22.0         # their car: stop this far away and get out
+const REENTER_DIST_M := 55.0      # on foot: they're this far, so take the car again
+const CAR_NEAR_M := 22.0          # ...if our car is this close
+
+var brain: BotBrain
+var _path := PackedVector3Array()
+var _path_i := 0
+var _repath_t := 0.0
+var _bail := false
+var _passes := 0
+var _closing := false
+var _drive_t := 0.0
+var _stuck_t := 0.0
+var _reverse_t := 0.0
+var _reverse_steer := 0.0
+var _hit_seen := false
+var _heal_cd := 0.0
+var _unsticks := 0
+var _extend_t := 0.0
+var _best_dist := INF
+var _no_progress_t := 0.0
+var state := ""                    # for debug prints
+
+
+func _init(b: BotBrain) -> void:
+	brain = b
+
+
+## A new time behind the wheel.
+func reset() -> void:
+	_bail = false
+	_passes = 0
+	_closing = false
+	_drive_t = 0.0
+	_stuck_t = 0.0
+	_reverse_t = 0.0
+	_unsticks = 0
+	_extend_t = 0.0
+	_best_dist = INF
+	_no_progress_t = 0.0
+	_path = PackedVector3Array()
+	_hit_seen = false
+
+
+func drive(delta: float, opp: Player) -> void:
+	var p := brain.player
+	var c := p.car
+	_drive_t += delta
+	var pos := c.global_position
+	var fwd := -c.global_transform.basis.z
+	var vel := Vector3(c.linear_velocity.x, 0, c.linear_velocity.z)
+	var kmh := c.speed_kmh()
+	var dist := pos.distance_to(opp.global_position)
+	var known := brain.knows_where()
+	# Heal on the move if hurt (allowed in cars).
+	_heal_cd -= delta
+	if brain.wants_heal() and not p.items_busy() and _heal_cd <= 0.0:
+		_heal_cd = 1.0
+		brain.tap("slot_heal")
+
+	# Getting no closer (blocked in, or they keep dodging)?
+	if dist < _best_dist - 2.0:
+		_best_dist = dist
+		_no_progress_t = 0.0
+	else:
+		_no_progress_t += delta
+	# Decide whether it's time to get out.
+	if opp.knocked and dist < 30.0:
+		_hit_seen = true
+	if not _bail:
+		if _hit_seen:
+			_bail = true; state = "bail: rammed"
+		elif opp.in_vehicle and dist < STAND_OFF_M:
+			_bail = true; state = "bail: their car"
+		elif _passes >= PASSES_BEFORE_BAIL and dist < 35.0:
+			_bail = true; state = "bail: missed"
+		elif _no_progress_t > 8.0 and dist < 40.0:
+			_bail = true; state = "bail: no progress"
+		elif _drive_t > MAX_DRIVE_S:
+			_bail = true; state = "bail: too long"
+		elif not opp.in_vehicle and dist < 6.0 and kmh < 15.0:
+			_bail = true; state = "bail: close"
+	if _bail:
+		_brake_and_exit(c, fwd, vel, kmh)
+		return
+
+	# Unstick: pressing on but not moving.
+	if _reverse_t > 0.0:
+		_reverse_t -= delta
+		brain.move = Vector2(_reverse_steer, 1.0)
+		return
+	if kmh < 4.0 and _drive_t > 1.0:
+		_stuck_t += delta
+		if _stuck_t > 0.8:
+			# Back off with the wheel turned away from where we want to go, so the nose
+			# swings toward it; longer each time we get stuck again soon after.
+			_stuck_t = 0.0
+			_unsticks += 1
+			_reverse_t = minf(2.4, 1.0 + 0.5 * _unsticks)
+			var want := _steer_to(c, _path_point(0.0, pos, brain.goal_guess()))
+			_reverse_steer = -signf(want) if absf(want) > 0.1 else (1.0 if _unsticks % 2 == 0 else -1.0)
+			_path = PackedVector3Array()
+			return
+	else:
+		_stuck_t = 0.0
+		if kmh > 15.0:
+			_unsticks = 0
+
+	# Where to go: straight at them when the run is clear, else along the path.
+	var target: Vector3
+	var ramming := false
+	if known and not opp.in_vehicle and not opp.dead and dist < RAM_RANGE_M and _clear_run(pos, opp.global_position):
+		var lead := clampf(dist / maxf(8.0, vel.length()), 0.0, 1.2)
+		var ov := Vector3(opp.velocity.x, 0, opp.velocity.z)
+		target = opp.global_position + ov * lead
+		ramming = true
+		state = "ram"
+	else:
+		var goal := brain.goal_guess()
+		target = _path_point(delta, pos, goal)
+		state = "chase"
+	# Count passes: we were closing in, now they're behind us and close.
+	var to_t := opp.global_position - pos
+	to_t.y = 0.0
+	var ahead := to_t.dot(fwd) > 0.0
+	if ramming and ahead and dist < 15.0:
+		_closing = true
+	elif _closing and not ahead:
+		_closing = false
+		_passes += 1
+
+	# Their car: stop at gun range.
+	var throttle := 1.0
+	if opp.in_vehicle and dist < STAND_OFF_M + 12.0:
+		throttle = 0.4
+	var steer := _steer_to(c, target)
+	var ang := absf(steer)
+	# Missed and they're beside or behind us, inside our turning circle: drive on
+	# straight to open up room, then come round for another run.
+	if _extend_t > 0.0:
+		_extend_t -= delta
+		brain.move = Vector2(0.0, -1.0)
+		return
+	if ramming and ang > 1.3 and dist < 12.0 and kmh > 12.0:
+		_extend_t = 1.1
+		brain.move = Vector2(0.0, -1.0)
+		return
+	# Ram target right behind and close while slow: reverse into it.
+	var local := c.global_transform.affine_inverse() * target
+	if ramming and local.z > 0.0 and absf(local.x) < local.z * 0.5 and dist < 8.0 and kmh < 20.0:
+		brain.move = Vector2(-signf(local.x) * 0.5, 1.0)
+		return
+	if ang > 0.9 and kmh > 45.0:
+		throttle = 0.3
+	brain.move = Vector2(clampf(steer * 2.2, -1.0, 1.0), -throttle)
+	if ang > 0.75 and kmh > 30.0:
+		brain.hold("jump")      # handbrake into the turn
+
+
+## Steering angle (radians, + = right) to point at a world target.
+func _steer_to(c: Car, target: Vector3) -> float:
+	var local := c.global_transform.affine_inverse() * target
+	return atan2(local.x, -local.z)
+
+
+func _brake_and_exit(c: Car, fwd: Vector3, vel: Vector3, kmh: float) -> void:
+	state = state.get_slice(" (", 0) + " (%d km/h)" % int(kmh)
+	var safe := float(Data.tables.tuning.vehicle.exit_damage.get("min_speed_kmh", 25.0)) - BAIL_KMH_MARGIN
+	if kmh > safe * 0.5:
+		var forward_moving := vel.dot(fwd) > 0.0
+		brain.move = Vector2(0, 1.0 if forward_moving else -1.0)
+		if kmh > 40.0:
+			brain.hold("jump")
+	# Start holding E early enough that the ring fills as the car gets slow; the
+	# player code drops us out after the hold, so only hold while we're slow.
+	if kmh < safe:
+		brain.hold("interact")
+
+
+## Nothing solid between the car and them, along both sides of the car (low rays).
+func _clear_run(a: Vector3, b: Vector3) -> bool:
+	var space := brain.player.get_world_3d().direct_space_state
+	var side := (b - a).cross(Vector3.UP).normalized() * (CarShape.WIDTH * 0.5)
+	for off: Vector3 in [side, -side]:
+		var q := PhysicsRayQueryParameters3D.create(a + off + Vector3(0, 0.6, 0), b + off + Vector3(0, 0.6, 0), 1)
+		if not space.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
+func _path_point(delta: float, pos: Vector3, goal: Vector3) -> Vector3:
+	var nav: BotNav = brain.arena.nav
+	if nav == null:
+		return goal
+	_repath_t -= delta
+	if _path.is_empty() or _repath_t <= 0.0:
+		_path = nav.car_path(pos, goal)
+		_path_i = 0
+		_repath_t = 0.6
+	# First path point at least LOOKAHEAD_M away.
+	while _path_i < _path.size() - 1:
+		var q := _path[_path_i]
+		if Vector2(q.x - pos.x, q.z - pos.z).length() > LOOKAHEAD_M:
+			break
+		_path_i += 1
+	if _path.is_empty():
+		return goal
+	return _path[mini(_path_i, _path.size() - 1)]
+
+
+## On foot: should we go back to the car? Returns the car to walk to, or null.
+static func car_to_take(b: BotBrain, opp: Player) -> Car:
+	var p := b.player
+	if opp.dead or opp.knocked or b.wants_heal():
+		return null
+	var d := p.global_position.distance_to(opp.global_position)
+	if d < REENTER_DIST_M and not (opp.in_vehicle and d > 30.0):
+		return null
+	var best: Car = null
+	var best_d := CAR_NEAR_M
+	for cc in b.arena.cars.values():
+		var c: Car = cc
+		if c.driver != 0 or c.global_transform.basis.y.y < 0.7:
+			continue
+		var cd := p.global_position.distance_to(c.door_position())
+		if cd < best_d:
+			best = c
+			best_d = cd
+	return best

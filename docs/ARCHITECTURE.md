@@ -45,7 +45,9 @@ scripts/
                      Volumes and ranges live in data/sounds.json "audio".
     bot_brain.gd     The AI opponent's brain (host only): sees/hears you, presses its Player's
                      buttons and turns its view: fight, take cover, heal, push, search.
-    bot_nav.gd       Walkable map for the AI, baked from the map's static colliders + floor.
+    bot_driver.gd    The expert AI's driving: chase on the car navmesh, ram, unstick, brake and bail.
+    bot_nav.gd       Walkable map for the AI, baked from the map's static colliders + floor;
+                     a wider one on its own map for driving.
     bush_mesh.gd     The one bush shape, built per size.
     surfaces.gd      Textured map materials (asphalt, concrete, stucco...), world-space mapped.
     world_kit.gd     Base for maps: sky, sun, ground, boxes, hooks for glass and bushes.

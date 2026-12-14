@@ -16,6 +16,9 @@ extends Node
 ## - You're weak, reloading or knocked down: it pushes you.
 ## - Lost you: goes to where it last saw or heard you, then searches the map.
 ## - A car coming at it: it dives out of the way.
+## - Expert only ("drives"): chases you in its car, rams you, gets out slow enough to
+##   take no damage and fights on foot; walks back to the car if you get far away
+##   (BotDriver).
 
 var player: Player
 var arena: Node
@@ -62,6 +65,8 @@ var _cover_t := 0.0
 var _dodge_t := 0.0
 var _dodge_dir := Vector3.ZERO
 var _heal_wait := 0.0
+var _driver: BotDriver
+var _was_in_car := false
 
 
 var _debug := "--bot-debug" in OS.get_cmdline_user_args()
@@ -70,6 +75,7 @@ var _debug_t := 0.0
 
 func _ready() -> void:
 	_rng.randomize()
+	_driver = BotDriver.new(self)
 	# Decide before the player reads its buttons this physics frame.
 	process_physics_priority = -10
 
@@ -120,21 +126,85 @@ func _physics_process(delta: float) -> void:
 		_cover = Vector3.INF
 		return
 	if player.car:
-		_in_car(delta, opp)
+		if bool(_cfg.get("drives", false)):
+			if not _was_in_car:
+				_was_in_car = true
+				_driver.reset()
+			_perceive(delta, opp)
+			_driver.drive(delta, opp)
+			_debug_print(delta, "drive " + _driver.state)
+		else:
+			_in_car(delta, opp)
 		return
+	if _was_in_car:
+		_was_in_car = false
+		_path = PackedVector3Array()
+		_state = "fight" if _sees else "seek"
 	if player.knocked:
 		return
 	_perceive(delta, opp)
 	_decide(delta, opp)
+	if bool(_cfg.get("drives", false)) and _go_to_car(delta, opp):
+		_debug_print(delta, "to car")
+		return
 	_act(delta, opp)
-	if _debug:
-		_debug_t -= delta
-		if _debug_t <= 0.0:
-			_debug_t = 1.0
-			var w := player.current_weapon()
-			print("BOT %s pos %s sees %s known %s state %s path %d/%d mag %s move %s" % [difficulty,
-				player.global_position.snappedf(0.1), _sees, _known, _state, _path_i, _path.size(),
-				w.mag if w else -1, move.snappedf(0.01)])
+	_debug_print(delta, _state)
+
+
+func _debug_print(delta: float, what: String) -> void:
+	if not _debug:
+		return
+	_debug_t -= delta
+	if _debug_t <= 0.0:
+		_debug_t = 1.0
+		var w := player.current_weapon()
+		var hs: HealthState = arena.combat.health.get(player.peer_id)
+		print("BOT %s pos %s sees %s known %s state %s path %d/%d mag %s move %s hp %s" % [difficulty,
+			player.global_position.snappedf(0.1), _sees, _known, what, _path_i, _path.size(),
+			w.mag if w else -1, move.snappedf(0.01), hs.hp if hs else -1])
+
+
+## Expert: you're far away and our car is near, so walk to it and get in.
+func _go_to_car(delta: float, opp: Player) -> bool:
+	if _sees or _state == "cover" or _state == "heal" or player.items_busy():
+		return false
+	var c := BotDriver.car_to_take(self, opp)
+	if c == null:
+		return false
+	if player.nearest_enterable_car() == c:
+		_press("interact")
+		return true
+	_walk_to(delta, c.door_position(), true)
+	return true
+
+
+# ---------------------------------------------------------------- for BotDriver
+
+func hold(action: String) -> void:
+	_hold(action)
+
+
+func tap(action: String) -> void:
+	_press(action)
+
+
+func knows_where() -> bool:
+	return _known
+
+
+## Where to drive: where it last saw or heard you, else a spot to search.
+func goal_guess() -> Vector3:
+	if _known:
+		return _last_known
+	if _wander == Vector3.INF or player.global_position.distance_to(_wander) < 8.0:
+		_wander = arena.nav.random_point() if arena.nav else player.global_position
+	return _wander
+
+
+## Hurt enough to heal while driving.
+func wants_heal() -> bool:
+	var hs: HealthState = arena.combat.health.get(player.peer_id)
+	return hs != null and _health_frac(player.peer_id) < 0.7 and hs.hp < hs.max_hp and not player.heal_ids().is_empty()
 
 
 # ---------------------------------------------------------------- senses
@@ -172,7 +242,7 @@ func _perceive(delta: float, opp: Player) -> void:
 	var view := player.cam.forward_flat()
 	var flat := Vector3(to.x, 0, to.z).normalized()
 	# Eyes: about a 200 degree view, and anything within 3 m is felt.
-	var in_view := dist < 3.0 or view.dot(flat) > -0.17
+	var in_view := dist < 3.0 or player.in_vehicle or view.dot(flat) > -0.17
 	var seen := false
 	if in_view and not opp.dead:
 		seen = clear_line(eye, _body_point(opp, false), opp) or clear_line(eye, _body_point(opp, true), opp)
@@ -602,8 +672,8 @@ func _find_cover(threat: Vector3, opp: Player) -> Vector3:
 
 # ---------------------------------------------------------------- cars
 
-## Normal bots don't drive: if a round starts in the car, they get out (stopped, so
-## no bail-out damage). The expert driver lives in BotDriver.
+## Bots that don't drive: if a round starts in the car, they get out (stopped, so
+## no bail-out damage). The expert's driving lives in BotDriver.
 func _in_car(delta: float, opp: Player) -> void:
 	var c := player.car
 	if c.speed_kmh() > 3.0:
