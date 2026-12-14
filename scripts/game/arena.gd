@@ -8,6 +8,8 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Combat := preload("res://scripts/game/combat.gd")
 const Grenades := preload("res://scripts/game/grenades.gd")
 const COLORS := [Color(0.25, 0.45, 0.9), Color(0.85, 0.3, 0.25)]
+## First player (the host) dresses as the cop, the second as the robber.
+const OUTFITS := ["cop", "robber"]
 
 var world: WorldKit
 var combat: Node
@@ -64,7 +66,8 @@ func _ready() -> void:
 			brain = BotBrain.new()
 			brain.difficulty = Net.bot_difficulty() if Net.is_bot(id) else self_bot
 			brain.arena = self
-		p.setup(id, id == Net.my_id() or brain != null, Net.player_name(id), COLORS[i % COLORS.size()], brain)
+		p.setup(id, id == Net.my_id() or brain != null, Net.player_name(id), COLORS[i % COLORS.size()], brain,
+				OUTFITS[i % OUTFITS.size()])
 
 		p.combat = combat
 		p.grenades = grenades

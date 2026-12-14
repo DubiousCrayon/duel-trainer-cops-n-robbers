@@ -32,8 +32,10 @@ scripts/
     combat.gd        Bullets, hits, health, healing items (host decides).
     grenades.gd      Smoke and gas grenades.
     sound_cues.gd    Sound visualisation: noise sources -> HUD direction icons (data/sounds.json).
-    character_rig.gd The animated person: CC0 body, painted-on clothes in the player's colour,
-                     AnimationTree from the CC0 animation library, arm IK for long guns.
+    character_rig.gd The animated person: CC0 body, painted-on clothes, AnimationTree from the
+                     CC0 animation library, arm IK for long guns.
+    outfit_gear.gd   Cop (first player) and robber (second) looks: clothes colours plus vest,
+                     cap, headset / beanie, mask, backpack pinned to bones.
     gun_model.gd     A weapon's 3D model sized to real length; grip, foregrip, stock and muzzle points.
     effects.gd       Bullet impacts (dust, sparks, blood, holes), muzzle flash, tyre smoke, skid marks.
     game_audio.gd    Positional sound pool: gunshots (near/far by distance), impacts, footsteps, reloads,

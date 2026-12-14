@@ -82,7 +82,7 @@ var _snapshots: Array = []
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(id: int, local: bool, name_text: String, color: Color, bot_brain: Node = null) -> void:
+func setup(id: int, local: bool, name_text: String, color: Color, bot_brain: Node = null, outfit := "robber") -> void:
 	peer_id = id
 	is_local = local
 	is_bot = bot_brain != null
@@ -91,7 +91,7 @@ func setup(id: int, local: bool, name_text: String, color: Color, bot_brain: Nod
 	set_multiplayer_authority(Net.sim_peer(id))
 	_p = Data.tables.tuning.player
 	add_to_group(SoundCues.GROUP)
-	_build_body(color)
+	_build_body(color, outfit)
 	_rng.randomize()
 	if is_local:
 		cam = PlayerCamera.new()
@@ -219,7 +219,7 @@ func head_height() -> float:
 
 # ---------------------------------------------------------------- body
 
-func _build_body(color: Color) -> void:
+func _build_body(color: Color, outfit: String) -> void:
 	collision_layer = 2
 	collision_mask = 1 | 2 | 4     # world, players, cars
 	_capsule = CapsuleShape3D.new()
@@ -233,7 +233,7 @@ func _build_body(color: Color) -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	if CharacterRig.available():
-		rig = CharacterRig.new(color)
+		rig = CharacterRig.new(color, outfit)
 		_visual.add_child(rig)
 	else:
 		var mat := StandardMaterial3D.new()

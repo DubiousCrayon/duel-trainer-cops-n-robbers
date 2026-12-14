@@ -1,7 +1,7 @@
 class_name CharacterRig
 extends Node3D
-## The animated person: a CC0 Quaternius base body wearing painted-on clothes in the
-## player's colour, driven by the CC0 Universal Animation Library.
+## The animated person: a CC0 Quaternius base body wearing painted-on clothes and a
+## cop or robber outfit (OutfitGear), driven by the CC0 Universal Animation Library.
 ##
 ## Player calls update() every frame with what the character is doing (speed, crouch,
 ## in the air, aiming, pitch, driving, dead, knocked down), from its own state or from
@@ -67,21 +67,25 @@ var _state := ""            # forces the first transition request
 var _air := 0.0
 var _aim := 0.0
 var _hold := 0.0
+var _outfit := "robber"
 
 
 static func available() -> bool:
 	return ResourceLoader.exists(BODY) and ResourceLoader.exists(LIBS[0])
 
 
-func _init(color: Color) -> void:
+func _init(color: Color, outfit := "robber") -> void:
 	name = "Rig"
+	_outfit = outfit
 	_model = (load(BODY) as PackedScene).instantiate()
 	_model.rotation.y = PI          # the model faces +Z; our characters face -Z
 	add_child(_model)
 	skeleton = _model.get_node(SKEL)
 	_dress(color)
-	_add_hair()
+	if not OutfitGear.covers_hair(outfit):
+		_add_hair()
 	_dye_brows()
+	OutfitGear.dress(skeleton, outfit, color)
 	hand_r = BoneAttachment3D.new()
 	hand_r.bone_name = "hand_r"
 	skeleton.add_child(hand_r)
@@ -125,7 +129,8 @@ static func library() -> AnimationLibrary:
 
 
 ## Clothes: the body's own skin texture plus a mask that says where the top, pants and
-## shoes go. Top is the player's colour, darker pants, light trainers.
+## shoes go. Colours come from the outfit (OutfitGear), which also adds the hats,
+## vest, mask and backpack.
 func _dress(color: Color) -> void:
 	var body: MeshInstance3D = null
 	for c in skeleton.get_children():
@@ -148,10 +153,10 @@ func _dress(color: Color) -> void:
 func set_colors(color: Color) -> void:
 	if _mat == null:
 		return
-	var top := color.darkened(0.25)
-	_mat.set_shader_parameter("top_color", top)
-	_mat.set_shader_parameter("pants_color", Color(0.09, 0.09, 0.1))
-	_mat.set_shader_parameter("shoe_color", Color(0.82, 0.82, 0.8))
+	var c := OutfitGear.clothes(_outfit, color)
+	_mat.set_shader_parameter("top_color", c.top)
+	_mat.set_shader_parameter("pants_color", c.pants)
+	_mat.set_shader_parameter("shoe_color", c.shoes)
 
 
 ## Two-bone IK that puts the left hand on the gun. The clips are pistol poses, so for
