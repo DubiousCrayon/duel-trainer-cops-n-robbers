@@ -5,6 +5,7 @@ extends RefCounted
 
 signal use_started(item_id: String, duration: float)
 signal use_finished(item_id: String)
+signal item_consumed(item_id: String)   # once per item used up (plates in a chain each count)
 signal use_cancelled(item_id: String, reason: String)
 
 var health: HealthState
@@ -151,6 +152,7 @@ func _finish() -> void:
 		"plate":
 			health.restore_plate(int(it.segments))
 	counts[id] = int(counts.get(id, 0)) - 1
+	item_consumed.emit(id)
 	cooldowns[id] = float(it.get("cooldown", 0.0))
 	if str(it.kind) == "plate" and bool(it.get("auto_chain", false)) and _can_chain(id):
 		chain_id = id

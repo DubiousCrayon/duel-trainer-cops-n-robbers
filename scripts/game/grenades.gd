@@ -54,6 +54,8 @@ func _remote_throw(gid: int, thrower: int, kind: String, origin: Vector3, vel: V
 
 
 func _spawn(gid: int, thrower: int, kind: String, origin: Vector3, vel: Vector3) -> void:
+	if Net.is_host():
+		MatchManager.stats.grenade(thrower)
 	var who = arena.players.get(thrower) if arena else null
 	if who:
 		who.on_throw()

@@ -97,6 +97,13 @@ round and the next match.
 - The kits and presets live in `data/kits.json` if you want to change them.
 - The match setting *Change loadout between rounds* off means you only choose before round 1.
 
+## After the match
+When someone wins, the VICTORY / DEFEAT banner shows for a few seconds, then both of you get a
+**match summary**: the final score, a side-by-side table (kills, deaths, damage dealt and
+taken, accuracy, headshots, longest kill, shots, healing, plates, grenades; the better number
+is lime) and what happened each round (who won, with what gun, headshot or not, how far, how
+long it took). The host clicks *Back to lobby* to go again.
+
 ## Time to kill
 The match setting **Fire rate %** slows every gun down: it's 50% by default, so each gun fires
 half as many bullets per second as its listed rpm (an AP Scalar does 500 rpm instead of 1000)

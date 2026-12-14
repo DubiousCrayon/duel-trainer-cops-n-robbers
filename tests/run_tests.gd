@@ -26,6 +26,7 @@ func _init() -> void:
 	_test_audio_files()
 	_test_bots()
 	_test_kits()
+	_test_match_stats()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -434,3 +435,38 @@ func _test_kits() -> void:
 				for id in want:
 					same = same and int(got.get(id, -1)) == int(want[id])
 				check(same, "kit %s %s within limits" % [k.id, bucket])
+
+
+func _test_match_stats() -> void:
+	var st := MatchStats.new()
+	st.begin({1: {"name": "A", "side": "cop"}, 2: {"name": "B", "side": "robber"}}, 100.0)
+	st.round_started(105.0)
+	st.shot(1, 1)
+	st.shot(1, 8)                       # a shotgun shot: 8 pellets
+	st.hit(1, true)
+	st.hit(1, false)
+	st.damage(1, 2, 30, "RC 5.56", true, 24.6)
+	st.damage(1, 2, 0, "RC 5.56", false, 24.6)   # nothing lost: not counted
+	st.item_used(2, "heal")
+	st.item_used(2, "plate")
+	st.item_used(2, "plate")
+	st.grenade(2)
+	st.kill(1, 2, 1, 117.0)
+	st.round_over(1, 1, 117.5)
+	var a: Dictionary = st.players[1]
+	var b: Dictionary = st.players[2]
+	check(a.shots == 9 and a.hits == 2 and a.headshots == 1, "stats: shots / hits / headshots")
+	check(a.damage_dealt == 30 and b.damage_taken == 30, "stats: damage both ways")
+	check(a.kills == 1 and b.deaths == 1 and a.rounds_won == 1, "stats: kill, death, round")
+	check(is_equal_approx(float(a.longest_kill_m), 24.6), "stats: longest kill from the killing hit")
+	check(b.heals_used == 1 and b.plates_used == 2 and b.grenades == 1, "stats: items and grenades")
+	var e: Dictionary = st.events[0]
+	check(e.weapon == "RC 5.56" and e.headshot and is_equal_approx(float(e.t), 12.0), "stats: kill event details")
+	var r: Dictionary = st.rounds[0]
+	check(r.winner == 1 and is_equal_approx(float(r.duration_s), 12.5) and r.how.victim == 2, "stats: round entry")
+	# Self-kill: a death, no kill, no longest-kill.
+	st.round_started(120.0)
+	st.kill(2, 2, 2, 121.0)
+	check(b.deaths == 2 and b.kills == 0 and st.events[1].weapon == "Self / world", "stats: self-kill")
+	var d := st.to_dict(130.0)
+	check(is_equal_approx(float(d.duration_s), 30.0) and is_equal_approx(float(d.fight_s), 12.5), "stats: match and fight time")

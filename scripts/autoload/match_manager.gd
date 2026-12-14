@@ -20,6 +20,7 @@ var round_number := 0
 var scores: Dictionary = {}      # copy of rules.scores, synced to both players
 var last_event: Dictionary = {}
 var rules := MatchRules.new()
+var stats := MatchStats.new()     # host: what happened, for the post-match summary
 var _respawns: Dictionary = {}   # host only: peer_id -> seconds until respawn
 ## Host: players whose game is still loading the map. The first countdown waits for
 ## them (up to LOAD_WAIT_MAX_S) so they get the full time to pick their kit.
@@ -65,6 +66,8 @@ func _clamp_setting(key: String, value):
 			"float":
 				return clampf(float(value), float(entry.get("min", 0.0)), float(entry.get("max", 999999.0)))
 			"bool":
+				if value is String:   # from --set=key:true on the command line
+					return ["true", "1", "yes", "on"].has((value as String).to_lower())
 				return bool(value)
 			"enum":
 				return value if entry.options.has(value) else entry.options[0]
@@ -87,6 +90,10 @@ func start_match() -> void:
 	if not can_start():
 		return
 	rules.setup(settings, Net.players.keys())
+	var who := {}
+	for id in Net.players:
+		who[id] = {"name": Net.player_name(id), "side": Net.side_of(id)}
+	stats.begin(who, now_s())
 	round_number = 0
 	_respawns.clear()
 	print("Match: starting (%s)" % settings.mode)
@@ -124,10 +131,16 @@ func return_to_lobby(event: Dictionary = {}) -> void:
 	_set_state(State.LOBBY, -1.0, event)
 
 
+## Seconds on this game's clock (for the match stats).
+func now_s() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
 ## Host only. killer may be 0 or == victim for self-kills.
 func report_kill(killer: int, victim: int) -> void:
 	if not Net.is_host() or state != State.ACTIVE:
 		return
+	stats.kill(killer, victim, round_number, now_s())
 	var res := rules.on_kill(killer, victim)
 	_handle_result(res)
 
@@ -162,7 +175,13 @@ func _fight_time_limit() -> float:
 
 
 func _handle_result(res: Dictionary) -> void:
+	var rounds_mode := str(settings.get("mode", "rounds")) == "rounds"
+	if res.round_over and rounds_mode:
+		stats.round_over(round_number, int(res.get("winner", 0)), now_s())
 	if res.match_over:
+		stats.match_over(now_s(), rounds_mode)
+		res = res.duplicate()
+		res.summary = stats.to_dict(now_s())
 		_set_state(State.MATCH_END, -1.0, res)
 	elif res.round_over:
 		_set_state(State.ROUND_END, float(settings.round_end_delay_s), res)
@@ -189,6 +208,7 @@ func _process(delta: float) -> void:
 	match state:
 		State.COUNTDOWN:
 			if time_left <= 0.0:
+				stats.round_started(now_s())
 				_set_state(State.ACTIVE, _fight_time_limit())
 		State.ACTIVE:
 			if time_left == 0.0:

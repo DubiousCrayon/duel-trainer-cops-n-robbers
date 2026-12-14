@@ -6,6 +6,7 @@ const MainMenu := preload("res://scripts/ui/main_menu.gd")
 const SettingsMenu := preload("res://scripts/ui/settings_menu.gd")
 const Lobby := preload("res://scripts/ui/lobby.gd")
 const Arena := preload("res://scripts/game/arena.gd")
+const SUMMARY_DELAY_S := 3.5        # VICTORY / DEFEAT banner, then the post-match summary
 
 var _current: Node
 var _current_kind := ""
@@ -40,6 +41,8 @@ func _go(kind: String, message := "") -> void:
 			_current = Lobby.new()
 		"arena":
 			_current = Arena.new()
+		"summary":
+			_current = PostMatch.new()
 	# Fixed names so node paths (used by RPCs) match on both players' games.
 	_current.name = kind.capitalize()
 	add_child(_current)
@@ -51,6 +54,11 @@ func _on_match_state(s: int) -> void:
 	if s == MatchManager.State.LOBBY:
 		if _current_kind != "lobby":
 			_go("lobby")
+	elif s == MatchManager.State.MATCH_END:
+		# Let the VICTORY / DEFEAT banner show, then the post-match summary.
+		get_tree().create_timer(SUMMARY_DELAY_S).timeout.connect(func():
+			if MatchManager.state == MatchManager.State.MATCH_END and _current_kind == "arena":
+				_go("summary"))
 	elif _current_kind != "arena":
 		_go("arena")
 
@@ -79,6 +87,8 @@ func _parse_dev_args() -> void:
 	if _dev.is_empty():
 		return
 	if _dev.has("dev-open"):            # screenshots: open the settings screen directly
+		if str(_dev["dev-open"]) == "summary":
+			_fake_summary()
 		_go(str(_dev["dev-open"]))
 	var port := int(_dev.get("port", Net.DEFAULT_PORT))
 	var name := str(_dev.get("name", Settings.player_name))
@@ -159,6 +169,7 @@ func _parse_dev_args() -> void:
 		MatchManager.state_changed.connect(func(s):
 			if s == MatchManager.State.MATCH_END:
 				print("DEV: match over, scores %s" % JSON.stringify(MatchManager.scores))
+				print("DEV: summary %s" % JSON.stringify(MatchManager.last_event.get("summary", {})))
 				get_tree().create_timer(1.0).timeout.connect(func(): get_tree().quit()))
 	Net.session_ended.connect(func(reason): print("DEV: session ended: %s" % reason))
 	if _dev.has("screenshot"):
@@ -168,11 +179,40 @@ func _parse_dev_args() -> void:
 				get_tree().quit())
 		if _dev.has("screenshot-state"):     # count the delay from entering this match state (1 = countdown)
 			var want := int(_dev["screenshot-state"])
+			var done := [false]
 			MatchManager.state_changed.connect(func(st):
-				if st == want:
-					shoot.call(), CONNECT_ONE_SHOT)
+				if st == want and not done[0]:
+					done[0] = true
+					shoot.call())
 		else:
 			shoot.call()
+
+
+## --dev-open=summary: a made-up 3-1 match, to look at the post-match screen.
+func _fake_summary() -> void:
+	var st := MatchStats.new()
+	var me := Net.my_id()
+	st.begin({me: {"name": "You", "side": "cop"}, 2: {"name": "Brother", "side": "robber"}}, 0.0)
+	var t := 10.0
+	for r in [[me, 2, "AP Scalar", true, 18.0], [2, me, "KL-545", false, 31.0], [me, 2, "AP Scalar", false, 9.0], [me, 2, "DP-9", true, 6.5]]:
+		st.round_started(t)
+		for i in 30:
+			st.shot(r[0], 1)
+			st.shot(r[1], 1)
+		for i in 14:
+			st.hit(r[0], i < 2)
+		for i in 6:
+			st.hit(r[1], false)
+		st.damage(r[1], r[0], 70, "", false, 0.0)
+		st.damage(r[0], r[1], 180, r[2], r[3], r[4])
+		st.item_used(r[1], "plate")
+		st.grenade(r[0])
+		t += 40.0 + r[4]
+		st.kill(r[0], r[1], st.rounds.size() + 1, t)
+		st.round_over(st.rounds.size() + 1, r[0], t)
+		t += 15.0
+	MatchManager.scores = {me: {"rounds": 3, "kills": 3, "deaths": 1}, 2: {"rounds": 1, "kills": 1, "deaths": 3}}
+	MatchManager.last_event = {"type": "kill", "winner": me, "summary": st.to_dict(t)}
 
 
 func _dev_script(s: int) -> void:

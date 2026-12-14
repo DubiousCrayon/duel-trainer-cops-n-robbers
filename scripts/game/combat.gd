@@ -70,6 +70,8 @@ func reset_health(id: int) -> void:
 		item_users[id] = iu
 		iu.use_started.connect(func(_i, _d): _broadcast_items.call_deferred(id))
 		iu.use_finished.connect(func(_i): _broadcast_items.call_deferred(id))
+		iu.item_consumed.connect(func(i):
+			MatchManager.stats.item_used(id, str(Data.tables.consumables.items.get(i, {}).get("kind", "heal"))))
 		iu.use_cancelled.connect(func(_i, _r): _broadcast_items.call_deferred(id))
 	iu.setup(hs, Data.tables.consumables.items, lo.get("items", {}))
 	_broadcast_items(id)
@@ -226,6 +228,8 @@ func _remote_fire(shooter: int, origin: Vector3, dirs: Array, weapon_id: String,
 
 func _spawn_bullets(shooter: int, origin: Vector3, dirs: Array, weapon_id: String, mk: int, rewind: float) -> void:
 	var w: Dictionary = Data.weapon(weapon_id, mk)
+	if Net.is_host():
+		MatchManager.stats.shot(shooter, dirs.size())
 	var p: Player = arena.players.get(shooter)
 	var vis_off := Vector3.ZERO
 	if p and arena.audio:
@@ -358,17 +362,21 @@ func _impact(b: Dictionary, hit: Dictionary) -> void:
 	var min_dmg := int(Data.tables.tuning.ballistics.min_damage_per_hit)
 	var dmg := Ballistics.damage_at(w, dist, bool(hit.head), hs_mult, min_dmg)
 	var bypass := bool(hit.head) and bool(Data.tables.armor.get("headshots_bypass_armor", false))
-	_apply_damage(int(b.shooter), victim, dmg, bypass, bool(hit.head))
+	MatchManager.stats.hit(int(b.shooter), bool(hit.head))
+	_apply_damage(int(b.shooter), victim, dmg, bypass, bool(hit.head), str(w.get("name", "")), dist)
 
 
 ## Host only.
-func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool, headshot := false) -> void:
+## weapon / distance: the gun and range for a bullet hit (for the match stats).
+func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool, headshot := false,
+		weapon := "", distance := 0.0) -> void:
 	if not MatchManager.is_fighting():
 		return
 	var hs: HealthState = health[victim]
 	if hs.is_dead():
 		return
 	var res := hs.apply_damage(amount, ignores_armor)
+	MatchManager.stats.damage(attacker, victim, int(res.hp_lost) + int(res.armor_lost), weapon, headshot, distance)
 	print("Combat: %s -> %s  %d dmg%s  (hp %d, armor %d)" % [Net.player_name(attacker) if attacker else "world", Net.player_name(victim), amount, " HEAD" if headshot else "", hs.hp, hs.armor])
 	_broadcast_health(victim)
 	if attacker != 0 and attacker != victim:
@@ -382,7 +390,7 @@ func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool,
 
 ## Host only: damage credited to a player but not from a bullet (gas).
 func damage_from(attacker: int, victim: int, amount: int, ignores_armor: bool) -> void:
-	_apply_damage(attacker, victim, amount, ignores_armor)
+	_apply_damage(attacker, victim, amount, ignores_armor, false, "Gas")
 
 
 ## Host only: damage not from a bullet (bail-out, gas...).
