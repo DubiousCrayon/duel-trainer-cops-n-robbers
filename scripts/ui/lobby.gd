@@ -11,6 +11,7 @@ var _bot_row: HBoxContainer
 var _bot_pick: OptionButton
 var _info: Label
 var _loadout: Dictionary = {}
+var _my_side := ""
 
 
 func _ready() -> void:
@@ -69,8 +70,8 @@ func _ready() -> void:
 	# Right: how picking a loadout works.
 	var right := UI.vbox(12)
 	right.add_child(_how("Before every round", "You get %s seconds to choose your gear, then the fight starts."))
-	right.add_child(_how("Cop (host)", "Picks one of five police kits: Patrol Officer up to Captain. Click a card or press 1-5."))
-	right.add_child(_how("Robber (joiner)", "Builds their own loadout: gun and tier, sidearm, vest, getaway car, healing, plates and grenades, or one-click presets."))
+	right.add_child(_how("Cop", "Picks one of five police kits: Patrol Officer up to Captain. Click a card or press 1-5."))
+	right.add_child(_how("Robber", "Builds their own loadout: gun and tier, sidearm, vest, getaway car, healing, plates and grenades, or one-click presets."))
 	right.add_child(_how("Between rounds", "Your last pick or build is kept, so you can just wait for the timer."))
 	var right_panel := UI.titled_panel("Loadouts", right)
 	right_panel.custom_minimum_size = Vector2(340, 0)
@@ -94,12 +95,58 @@ func _ready() -> void:
 	Net.players_changed.connect(_refresh_players)
 	MatchManager.settings_changed.connect(_on_settings_changed)
 
-	# Until the first round's pick: the cop's last police kit, or the robber's saved build.
+	_my_side = Net.side_of(Net.my_id())
+	_send_start_loadout()
+	_build_settings()
+	_refresh_players()
+
+
+func _my_ready() -> bool:
+	return bool(Net.players.get(Net.my_id(), {}).get("ready", false))
+
+
+# ---------------------------------------------------------------- players
+
+func _refresh_players() -> void:
+	# Changed seats: start with that side's gear until the first round's pick.
+	var side := Net.side_of(Net.my_id())
+	if side != _my_side and Net.players.has(Net.my_id()):
+		_my_side = side
+		if Net.is_host() and side != "":
+			Settings.last_side = side
+			Settings.save()
+		_send_start_loadout()
+	UI.clear(_players_box)
+	for s in Net.SIDES:
+		_players_box.add_child(_seat(s, Net.seat_holder(s)))
+	var unseated: Array = Net.players.keys().filter(func(id): return Net.side_of(id) == "")
+	for id in unseated:
+		var who := "You haven't" if id == Net.my_id() else "%s hasn't" % Net.player_name(id)
+		_players_box.add_child(UI.label("%s picked a side yet: click an open seat." % who, 15, UI.WARN))
+
+	var seated := side != ""
+	_ready_btn.disabled = not seated
+	_ready_btn.text = "PICK A SIDE" if not seated else ("NOT READY" if _my_ready() else "READY")
+	_ready_btn.theme_type_variation = "" if _my_ready() or not seated else "LimeButton"
+	_start_btn.visible = Net.is_host()
+	# The AI can be added while nobody else has joined (it takes the open seat).
+	_bot_row.visible = Net.is_host() and (Net.players.size() < 2 or Net.has_bot())
+	for i in _bot_pick.item_count:
+		if str(_bot_pick.get_item_metadata(i)) == Net.bot_difficulty():
+			_bot_pick.select(i)
+	_start_btn.disabled = not MatchManager.can_start()
+	_start_btn.text = "START MATCH" if Net.players.size() >= 2 else "START SOLO (TEST)"
+	_info.text = "%s  ·  data %s%s  ·  pick a side, get ready, then the host starts" % [
+		"You are hosting" if Net.is_host() else "Connected to the host",
+		Data.fingerprint(), " (host's numbers)" if Data.using_host_tables else ""]
+
+
+## Until the first round's pick: the cop's last police kit, or the robber's saved build.
+func _send_start_loadout() -> void:
 	var mine: Dictionary = Settings.custom_kit
 	if Net.side_of(Net.my_id()) == "cop":
 		mine = {}
-		var kits := Data.kits("cop")
-		for k: Dictionary in kits:
+		for k: Dictionary in Data.kits("cop"):
 			if str(k.id) == str(Settings.last_kit.get("cop", "")) or mine.is_empty():
 				mine = Data.kit_loadout(k)
 	_loadout = mine.duplicate(true) if not mine.is_empty() else Loadout.default_loadout(Data)
@@ -115,40 +162,9 @@ func _ready() -> void:
 			if g.size() > 1:
 				_loadout.secondary = g[1]
 	Net.set_loadout.call_deferred(_loadout)
-	_build_settings()
-	_refresh_players()
 
 
-func _my_ready() -> bool:
-	return bool(Net.players.get(Net.my_id(), {}).get("ready", false))
-
-
-# ---------------------------------------------------------------- players
-
-func _refresh_players() -> void:
-	UI.clear(_players_box)
-	var ids: Array = Net.players.keys()
-	ids.sort()
-	for i in 2:
-		var side := "cop" if i == 0 else "robber"
-		_players_box.add_child(_seat(side, ids[i] if i < ids.size() else 0))
-
-	_ready_btn.text = "NOT READY" if _my_ready() else "READY"
-	_ready_btn.theme_type_variation = "" if _my_ready() else "LimeButton"
-	_start_btn.visible = Net.is_host()
-	# The AI can be added while nobody else has joined (it takes the second seat).
-	_bot_row.visible = Net.is_host() and (Net.players.size() < 2 or Net.has_bot())
-	for i in _bot_pick.item_count:
-		if str(_bot_pick.get_item_metadata(i)) == Net.bot_difficulty():
-			_bot_pick.select(i)
-	_start_btn.disabled = not MatchManager.can_start()
-	_start_btn.text = "START MATCH" if Net.players.size() >= 2 else "START SOLO (TEST)"
-	_info.text = "%s  ·  data %s%s  ·  everyone must be ready, then the host starts" % [
-		"You are hosting" if Net.is_host() else "Connected to the host",
-		Data.fingerprint(), " (host's numbers)" if Data.using_host_tables else ""]
-
-
-## One seat: role badge, name, ready state and the kit they'll start with.
+## One seat: role badge, then who's in it (name, ready, kit) or an open seat to click.
 func _seat(side: String, id: int) -> Control:
 	var col := UI.vbox(4)
 	var top := UI.hbox(10)
@@ -160,33 +176,46 @@ func _seat(side: String, id: int) -> Control:
 	bs.content_margin_right = 6
 	badge.add_theme_stylebox_override("normal", bs)
 	top.add_child(badge)
-	if id == 0:
-		top.add_child(UI.label("Empty seat", 22, UI.DIM))
-		col.add_child(top)
-		col.add_child(UI.label("Waiting for your opponent to join... or add the AI below.", 14, UI.DIM))
-		return UI.panel(col, 12)
-	var p: Dictionary = Net.players[id]
-	var name_l := UI.heading(str(p.name), 26)
-	top.add_child(name_l)
-	var tags := []
-	if id == 1:
-		tags.append("host")
-	if id == Net.my_id():
-		tags.append("you")
-	if Net.is_bot(id):
-		tags.append("AI")
-	if not tags.is_empty():
-		top.add_child(UI.label("(" + ", ".join(tags) + ")", 15, UI.DIM))
 	var fill := Control.new()
 	fill.size_flags_horizontal = SIZE_EXPAND_FILL
-	top.add_child(fill)
-	top.add_child(UI.label("READY" if p.ready else "NOT READY", 16, UI.LIME if p.ready else UI.WARN))
-	col.add_child(top)
-	var sum := UI.label(Loadout.summary(p.get("loadout", {}), Data), 13, UI.DIM)
-	sum.autowrap_mode = TextServer.AUTOWRAP_WORD
-	col.add_child(sum)
+	var mine := Net.side_of(Net.my_id()) == side
+	var can_click := not mine and (id == 0 or Net.is_bot(id))
+	if id == 0:
+		top.add_child(UI.label("Open seat", 22, UI.DIM))
+		top.add_child(fill)
+		top.add_child(UI.lime_button("Play as %s" % side, func(): Net.request_side(side)))
+		col.add_child(top)
+		var hint := "Click to take it." if Net.side_of(Net.my_id()) == "" else "Click to switch to this side."
+		if Net.players.size() < 2:
+			hint += " Your opponent joins and takes the other seat, or add the AI below."
+		col.add_child(UI.label(hint, 14, UI.DIM))
+	else:
+		var p: Dictionary = Net.players[id]
+		top.add_child(UI.heading(str(p.name), 26))
+		var tags := []
+		if id == 1:
+			tags.append("host")
+		if id == Net.my_id():
+			tags.append("you")
+		if Net.is_bot(id):
+			tags.append("AI")
+		if not tags.is_empty():
+			top.add_child(UI.label("(" + ", ".join(tags) + ")", 15, UI.DIM))
+		top.add_child(fill)
+		if can_click:
+			top.add_child(UI.button("Swap sides", func(): Net.request_side(side)))
+		top.add_child(UI.label("READY" if p.ready else "NOT READY", 16, UI.LIME if p.ready else UI.WARN))
+		col.add_child(top)
+		var sum := UI.label(Loadout.summary(p.get("loadout", {}), Data), 13, UI.DIM)
+		sum.autowrap_mode = TextServer.AUTOWRAP_WORD
+		col.add_child(sum)
 	var pan := UI.panel(col, 12)
-	if id == Net.my_id():
+	if can_click:
+		pan.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		pan.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				Net.request_side(side))
+	if id != 0 and id == Net.my_id():
 		var sb := (pan.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
 		sb.border_color = Color(UI.LIME, 0.6)
 		sb.border_width_left = 3

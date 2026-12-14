@@ -56,8 +56,7 @@ func _ready() -> void:
 	sound_cues = SoundCues.new()
 	sound_cues.name = "SoundCues"
 	add_child(sound_cues)
-	var ids: Array = Net.players.keys()
-	ids.sort()
+	var ids: Array = Net.seat_order()   # cop first
 	var holder := Node3D.new()
 	holder.name = "Players"
 	add_child(holder)
@@ -76,8 +75,8 @@ func _ready() -> void:
 			brain = BotBrain.new()
 			brain.difficulty = Net.bot_difficulty() if Net.is_bot(id) else self_bot
 			brain.arena = self
-		p.setup(id, id == Net.my_id() or brain != null, Net.player_name(id), COLORS[i % COLORS.size()], brain,
-				OUTFITS[i % OUTFITS.size()])
+		var side: String = Net.side_of(id) if Net.side_of(id) != "" else OUTFITS[i % OUTFITS.size()]
+		p.setup(id, id == Net.my_id() or brain != null, Net.player_name(id), COLORS[OUTFITS.find(side)], brain, side)
 
 		p.combat = combat
 		p.grenades = grenades
@@ -205,8 +204,7 @@ func _on_players_changed() -> void:
 
 
 func _place_all() -> void:
-	var ids: Array = players.keys()
-	ids.sort()
+	var ids: Array = Net.seat_order().filter(func(id): return players.has(id))
 	var spawns: Array = world.spawns
 	if "--dev-close" in OS.get_cmdline_user_args() and world is Yard:
 		# Test: 20 m apart in the open, facing each other; the cars line up head-on.
@@ -239,8 +237,7 @@ func _place_all() -> void:
 ## only_parked: leave cars someone is driving alone. Replaced owners go in _replaced_cars.
 func _sync_cars(only_parked := false) -> void:
 	_replaced_cars.clear()
-	var ids: Array = players.keys()
-	ids.sort()
+	var ids: Array = Net.seat_order().filter(func(id): return players.has(id))
 	for i in ids.size():
 		var id: int = ids[i]
 		var vid := str(Net.players.get(id, {}).get("loadout", {}).get("vehicle", "fukurou_spark"))
@@ -252,8 +249,8 @@ func _sync_cars(only_parked := false) -> void:
 			_car_holder.remove_child(c)
 			c.queue_free()
 		c = Car.new()
-		c.setup(id, vid, COLORS[i % COLORS.size()].lerp(Color(0.85, 0.85, 0.85), 0.35),
-			OUTFITS[i % OUTFITS.size()] == "cop")
+		var side: String = Net.side_of(id) if Net.side_of(id) != "" else OUTFITS[i % OUTFITS.size()]
+		c.setup(id, vid, COLORS[OUTFITS.find(side)].lerp(Color(0.85, 0.85, 0.85), 0.35), side == "cop")
 		c.arena = self
 		_car_holder.add_child(c)
 		cars[id] = c

@@ -78,6 +78,7 @@ func set_bot(difficulty: String) -> void:
 		p.ready = true
 		p.bot = difficulty
 		p.loadout = Loadout.sanitize(bot_loadout(), Data, MatchManager.settings)
+		p.side = side_of(BOT_ID) if has_bot() else other_side(side_of(1))
 		players[BOT_ID] = p
 	_broadcast_players()
 
@@ -95,11 +96,77 @@ func bot_loadout() -> Dictionary:
 	return l
 
 
-## "cop" for the first player (the host), "robber" for the second.
+# ---------------------------------------------------------------- seats (cop / robber)
+## players[id].side is "cop", "robber" or "" (a joiner who hasn't clicked a seat yet).
+## The host starts in the seat they used last; the AI always takes the free seat.
+
+const SIDES := ["cop", "robber"]
+
+
 func side_of(id: int) -> String:
-	var ids: Array = players.keys()
-	ids.sort()
-	return "cop" if ids.find(id) % 2 == 0 else "robber"
+	return str(players.get(id, {}).get("side", ""))
+
+
+static func other_side(side: String) -> String:
+	return "robber" if side == "cop" else "cop"
+
+
+## Who sits in that seat (0 = open).
+func seat_holder(side: String) -> int:
+	for id in players:
+		if side_of(id) == side:
+			return id
+	return 0
+
+
+## Seated players, cop first: the order for spawns, colours and the scoreboard.
+func seat_order() -> Array:
+	var out := []
+	for s in SIDES:
+		var id := seat_holder(s)
+		if id != 0:
+			out.append(id)
+	var rest: Array = players.keys().filter(func(id): return not out.has(id))
+	rest.sort()
+	return out + rest
+
+
+## Ask to sit in a seat. An open seat is yours; the AI's seat swaps you with the AI;
+## another person's seat can't be taken.
+func request_side(side: String) -> void:
+	if is_host():
+		_apply_side(1, side)
+	elif is_online():
+		_req_side.rpc_id(1, side)
+
+
+@rpc("any_peer", "reliable")
+func _req_side(side: String) -> void:
+	if multiplayer.is_server():
+		_apply_side(multiplayer.get_remote_sender_id(), side)
+
+
+func _apply_side(id: int, side: String) -> void:
+	if not players.has(id) or not SIDES.has(side) or MatchManager.state != MatchManager.State.LOBBY:
+		return
+	var holder := seat_holder(side)
+	if holder == id:
+		return
+	var was := side_of(id)
+	if holder != 0:
+		if not is_bot(holder):
+			return
+		players[holder].side = was if was != "" else other_side(side)
+	players[id].side = side
+	players[id].ready = is_bot(id)
+	_broadcast_players()
+
+
+func _side_arg() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--side="):    # test: the host's seat
+			return a.trim_prefix("--side=")
+	return ""
 
 
 func player_name(id: int) -> String:
@@ -119,6 +186,8 @@ func host(port: int, name: String) -> Error:
 	MatchManager.reset_to_lobby_local()
 	players = {1: _new_player(name)}
 	players[1].loadout = Loadout.default_loadout(Data)
+	var side := _side_arg() if _side_arg() != "" else Settings.last_side
+	players[1].side = side if SIDES.has(side) else "cop"
 	players_changed.emit()
 	session_started.emit()
 	print("Net: hosting on port %d" % port)
@@ -157,7 +226,7 @@ func _close_peer() -> void:
 
 static func _new_player(name: String) -> Dictionary:
 	return {"name": name.strip_edges().substr(0, 20) if name.strip_edges() != "" else "Player",
-		"ready": false, "loadout": {}}
+		"ready": false, "loadout": {}, "side": ""}
 
 
 # ---------------------------------------------------------------- lobby actions
@@ -193,7 +262,7 @@ func all_ready() -> bool:
 	if players.is_empty():
 		return false
 	for id in players:
-		if not players[id].ready:
+		if not players[id].ready or side_of(id) == "":
 			return false
 	return true
 
@@ -303,7 +372,7 @@ func _sync_players(p: Dictionary) -> void:
 
 func _apply_ready(id: int, value: bool) -> void:
 	if players.has(id):
-		players[id].ready = value
+		players[id].ready = value and side_of(id) != ""   # pick a seat first
 		_broadcast_players()
 
 

@@ -164,8 +164,7 @@ func _draw_compass(vp: Vector2, k: float) -> void:
 ## Scoreboard: [COP  name  score] [timer] [score  name  ROBBER].
 func _draw_score(vp: Vector2, k: float) -> void:
 	var mode: String = MatchManager.settings.get("mode", "rounds")
-	var ids: Array = MatchManager.scores.keys()
-	ids.sort()
+	var ids: Array = Net.seat_order().filter(func(id): return MatchManager.scores.has(id))   # cop on the left
 	var cx := vp.x * 0.5
 	var y := vp.y * 0.085
 	var h := 34.0 * k

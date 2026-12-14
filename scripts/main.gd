@@ -70,6 +70,7 @@ func _on_match_state(s: int) -> void:
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 #         --bot=easy|normal|hard|expert  (host: add the AI opponent)
+#         --side=cop|robber  (host: your seat; a joiner with --auto-ready takes the open one)
 
 func _parse_dev_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -215,6 +216,11 @@ func _dev_script(s: int) -> void:
 
 func _dev_ready_again() -> void:
 	if MatchManager.state == MatchManager.State.LOBBY and Net.players.has(Net.my_id()) and not Net.players[Net.my_id()].ready:
+		if Net.side_of(Net.my_id()) == "":          # take the open seat first
+			for s in Net.SIDES:
+				if Net.seat_holder(s) == 0:
+					Net.request_side(s)
+					return
 		Net.set_ready(true)
 
 

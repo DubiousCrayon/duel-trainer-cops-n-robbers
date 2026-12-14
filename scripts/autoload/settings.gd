@@ -48,6 +48,7 @@ var show_fps := false
 var binds: Dictionary = {}         # action -> binding string
 var custom_kit: Dictionary = {}    # the kit you build in the lobby ("Custom" card)
 var last_kit: Dictionary = {}      # side ("cop"/"robber") -> kit id you picked last
+var last_side := "cop"             # the seat you take when you host
 
 
 func _ready() -> void:
@@ -90,6 +91,7 @@ func save() -> void:
 		cf.set_value("binds", action, binds[action])
 	cf.set_value("kits", "custom", custom_kit)
 	cf.set_value("kits", "last", last_kit)
+	cf.set_value("kits", "side", last_side)
 	cf.save(PATH)
 	_apply_audio()
 	changed.emit()
@@ -102,6 +104,7 @@ func _load() -> void:
 	player_name = cf.get_value("player", "name", player_name)
 	custom_kit = cf.get_value("kits", "custom", {})
 	last_kit = cf.get_value("kits", "last", {})
+	last_side = str(cf.get_value("kits", "side", "cop"))
 	last_address = cf.get_value("net", "address", last_address)
 	last_port = cf.get_value("net", "port", last_port)
 	mouse_sensitivity = cf.get_value("input", "mouse_sensitivity", mouse_sensitivity)

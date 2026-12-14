@@ -76,7 +76,11 @@ Then add your brother to your tailnet, or share your machine with him. This give
 - **Host:** click *Host a duel*.
 - **Joiner:** type the host's Tailscale IP (Tailscale app → your PC's address) and click *Join*.
 - Both click *Ready*. The host sets the match rules and clicks *Start match*.
-- The host is always the **cop**, the one who joins is the **robber**.
+- **Pick a side** in the lobby: click the open **Cop** or **Robber** seat. The host starts in
+  the seat they used last time; whoever joins clicks the other one. Nobody can ready up without
+  a seat.
+- Against the AI, the AI takes whichever seat you leave open. Click its seat (*Swap sides*) to
+  trade places.
 
 ## Picking your equipment
 Before every round both of you get the countdown (10 seconds by default) to gear up. When
@@ -147,7 +151,7 @@ godot --path . -- --join=127.0.0.1 --name=B --auto-ready --die-every=2
 Against the AI (`--bot=easy|normal|hard|expert`); `--dev-self-bot=normal` lets an AI play your
 side too, to watch AI-vs-AI fights; `--bot-debug` prints what the AI is doing each second:
 ```bash
-godot --path . -- --host --name=A --auto-ready --auto-start --bot=normal
+godot --path . -- --host --name=A --auto-ready --auto-start --bot=normal --side=robber
 ```
 
 Lag test for the kit picker: the joiner picks Kingpin at the last moment and the pick
