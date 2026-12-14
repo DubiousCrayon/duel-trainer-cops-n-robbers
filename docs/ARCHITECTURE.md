@@ -29,6 +29,8 @@ scripts/
     player.gd        On-foot character, driving input, item/grenade keys, knockdowns.
     player_camera.gd Over-the-shoulder camera, plus the orbit camera while driving.
     car.gd           A car (physics body), its network sync, pushing and ramming.
+    car_look.gd      How a car looks: rounded lofted body, rimmed wheels that roll and steer,
+                     mirrors, lights; rental or police paint (light bar) for the cop.
     combat.gd        Bullets, hits, health, healing items (host decides).
     grenades.gd      Smoke and gas grenades.
     sound_cues.gd    Sound visualisation: noise sources -> HUD direction icons (data/sounds.json).

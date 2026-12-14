@@ -183,7 +183,8 @@ func _sync_cars() -> void:
 			_car_holder.remove_child(c)
 			c.queue_free()
 		c = Car.new()
-		c.setup(id, vid, COLORS[i % COLORS.size()].lerp(Color(0.85, 0.85, 0.85), 0.35))
+		c.setup(id, vid, COLORS[i % COLORS.size()].lerp(Color(0.85, 0.85, 0.85), 0.35),
+			OUTFITS[i % OUTFITS.size()] == "cop")
 		c.arena = self
 		_car_holder.add_child(c)
 		cars[id] = c

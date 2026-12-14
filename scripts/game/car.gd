@@ -1,6 +1,7 @@
 class_name Car
 extends RigidBody3D
-## A drivable car: a small hatchback like the rental, built from boxes (CarShape).
+## A drivable car: a small hatchback like the rental. It looks rounded (CarLook) but
+## physics and bullets use the boxes in CarShape.
 ## Bullets pass through the windows (which never break) and under the car; the body,
 ## roof, pillars and wheels stop them. You can stand on it to shoot over things.
 ##
@@ -21,9 +22,8 @@ var vehicle_id := "fukurou_spark"
 var driver := 0                     # peer id in the driver seat, 0 = empty
 var throttle := 0.0                 # set by the driver's Player each frame
 var steer := 0.0
-var _steering: Node3D                # steering wheel mesh, turned with steer
-var _steering_tilt := Basis.IDENTITY
-var _steering_turn := 0.0
+var police := false                 # the cop's car: police paint and light bar
+var _look: CarLook                  # the body you see (CarLook); physics uses boxes
 var handbrake := false
 var arena: Node
 
@@ -45,7 +45,8 @@ const CRASH_DV := 3.5
 const REAR_WHEELS := [Vector3(-CarShape.WIDTH * 0.5 + 0.13, 0.05, 1.3), Vector3(CarShape.WIDTH * 0.5 - 0.13, 0.05, 1.3)]
 
 
-func setup(owner_peer: int, vid: String, color: Color) -> void:
+func setup(owner_peer: int, vid: String, color: Color, is_police := false) -> void:
+	police = is_police
 	owner_id = owner_peer
 	vehicle_id = vid if Data.tables.vehicles.vehicles.has(vid) else Data.vehicle_ids()[0]
 	name = "Car%d" % owner_peer
@@ -160,106 +161,7 @@ func _build(color: Color) -> void:
 			ws.position = Vector3(x, 0.3, z)
 			add_child(ws)
 
-	# Looks: the rental's white body with an orange and green livery, tinted glass, and a
-	# thin strip along the roof in the owner's colour so you can tell whose car it is.
-	var paint := _mat(Color(0.93, 0.92, 0.88))
-	var orange := _mat(Color(0.95, 0.5, 0.12))
-	var green := _mat(Color(0.3, 0.68, 0.25))
-	var owner := _mat(color)
-	var trim := _mat(Color(0.35, 0.36, 0.38))
-	var dark := _mat(Color(0.08, 0.08, 0.09))
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.25, 0.32, 0.36, 0.38)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	glass.metallic = 0.5
-	glass.roughness = 0.1
-	for part in CarShape.solids():
-		var box: AABB = part[0]
-		if part[1] == "wheel":
-			continue
-		_mesh(box.size, box.get_center(), paint)
-	var hw := SIZE.x * 0.5
-	var hl := SIZE.z * 0.5
-	# bumpers; orange side stripe, green lower-rear band and hood stripe
-	_mesh(Vector3(SIZE.x + 0.04, 0.2, 0.12), Vector3(0, 0.42, -hl - 0.02), trim)
-	_mesh(Vector3(SIZE.x + 0.04, 0.2, 0.12), Vector3(0, 0.42, hl + 0.02), trim)
-	for sx in [-1.0, 1.0]:
-		_mesh(Vector3(0.02, 0.12, SIZE.z * 0.8), Vector3(sx * (hw + 0.005), 0.66, 0.0), orange)
-		_mesh(Vector3(0.02, 0.26, 1.1), Vector3(sx * (hw + 0.005), 0.5, hl - 0.6), green)
-		_mesh(Vector3(0.08, 0.02, CarShape.ROOF_BACK_Z - CarShape.ROOF_FRONT_Z),
-			Vector3(sx * (hw - 0.1), CarShape.HEIGHT + 0.005, (CarShape.ROOF_BACK_Z + CarShape.ROOF_FRONT_Z) * 0.5), owner)
-	_mesh(Vector3(0.3, 0.02, 1.2), Vector3(-0.3, CarShape.BELT + 0.005, -hl + 0.6), green)
-	for w in CarShape.windows():
-		var m := _mesh(w[1], w[0], glass)
-		m.rotation.x = -float(w[2]) if absf(float(w[2])) > 0.0 else 0.0
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for x in [-hw + 0.13, hw - 0.13]:
-		for z in [-1.3, 1.3]:
-			var wm := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.3
-			cm.bottom_radius = 0.3
-			cm.height = 0.22
-			wm.mesh = cm
-			wm.material_override = dark
-			wm.rotation.z = PI * 0.5
-			wm.position = Vector3(x, 0.3, z)
-			add_child(wm)
-	# Dashboard under the windscreen and the steering wheel in front of the driver.
-	_mesh(Vector3(SIZE.x - 0.24, 0.1, 0.34), Vector3(0, CarShape.BELT + 0.02, CarShape.WINDSHIELD_BASE_Z + 0.2), trim)
-	var sw := CarShape.STEERING_WHEEL
-	var tilt := Basis(Vector3.RIGHT, PI * 0.5 - CarShape.STEERING_TILT)    # torus axis +Y -> toward the driver
-	var col := _mesh(Vector3(0.05, 0.05, 0.34), Vector3.ZERO, dark)
-	col.basis = tilt * Basis(Vector3.RIGHT, -PI * 0.5)
-	col.position = sw + tilt * Vector3(0, -0.17, 0)
-	_steering = Node3D.new()
-	_steering.basis = tilt
-	_steering_tilt = tilt
-	_steering.position = sw
-	add_child(_steering)
-	var rim := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = CarShape.STEERING_RADIUS - 0.022
-	tm.outer_radius = CarShape.STEERING_RADIUS + 0.022
-	tm.rings = 24
-	tm.ring_segments = 8
-	rim.mesh = tm
-	rim.material_override = dark
-	_steering.add_child(rim)
-	var spoke := MeshInstance3D.new()
-	var sb := BoxMesh.new()
-	sb.size = Vector3(CarShape.STEERING_RADIUS * 2.0, 0.02, 0.035)
-	spoke.mesh = sb
-	spoke.material_override = dark
-	_steering.add_child(spoke)
-
-	# headlights / tail lights so you can tell front from back
-	var head := _mat(Color(1, 1, 0.85))
-	head.emission_enabled = true
-	head.emission = Color(1, 1, 0.8)
-	var tail := _mat(Color(0.8, 0.05, 0.05))
-	for x in [-0.6, 0.6]:
-		_mesh(Vector3(0.32, 0.12, 0.04), Vector3(x, 0.72, -hl - 0.01), head)
-		_mesh(Vector3(0.28, 0.2, 0.04), Vector3(x, 0.74, hl + 0.01), tail)
-
-
-func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.5
-	return m
-
-
-func _mesh(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	m.material_override = mat
-	m.position = pos
-	add_child(m)
-	return m
+	_look = CarLook.build(self, color, police)
 
 
 ## Does a bullet path hit the car's solid parts? Windows and the gap underneath are open.
@@ -354,9 +256,9 @@ func _send(pos: Vector3, yaw_v: float, vel: Vector3, drv: int) -> void:
 ## Engine pitch follows speed; the engine and its indicator carry the same distance.
 ## Tyres squeal while sliding.
 func _process(_delta: float) -> void:
-	# Steering wheel follows the driver's steer (the driving game's own input; copies stay straight).
-	_steering_turn = move_toward(_steering_turn, -steer * 1.6 if driver != 0 else 0.0, _delta * 8.0)
-	_steering.basis = _steering_tilt * Basis(Vector3.UP, _steering_turn)
+	# Steering wheel and front wheels follow the driver's steer (the driving game's own
+	# input; copies stay straight); the wheels roll with the car's speed.
+	_look.update(_delta, steer, driver != 0, -linear_velocity.dot(global_basis.z))
 	var cfg: Dictionary = Data.tables.get("sounds", {}).get("audio", {}).get("car", {})
 	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
 	var running := driver != 0
