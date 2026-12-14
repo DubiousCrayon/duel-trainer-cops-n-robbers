@@ -91,6 +91,13 @@ func bot_loadout() -> Dictionary:
 	return l
 
 
+## "cop" for the first player (the host), "robber" for the second.
+func side_of(id: int) -> String:
+	var ids: Array = players.keys()
+	ids.sort()
+	return "cop" if ids.find(id) % 2 == 0 else "robber"
+
+
 func player_name(id: int) -> String:
 	return str(players.get(id, {}).get("name", "?"))
 

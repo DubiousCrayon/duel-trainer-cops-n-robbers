@@ -17,6 +17,7 @@ Data="*res://scripts/autoload/data.gd"
 Settings="*res://scripts/autoload/settings.gd"
 Net="*res://scripts/autoload/net.gd"
 MatchManager="*res://scripts/autoload/match_manager.gd"
+Icons="*res://scripts/ui/icons.gd"
 
 [display]
 

@@ -1,0 +1,43 @@
+{
+  "_notes": [
+    "Kits offered in the 5-second equipment pick before each round (the cop's and the robber's own sets).",
+    "Each kit is an ordinary loadout (see Loadout); the host still trims it to the match limits.",
+    "rarity: common (green), rare (purple), legendary (gold) - only the colour of the card.",
+    "There is no currency: every kit is free in the trainer. A last 'Custom' card is the kit you built in the lobby."
+  ],
+  "pick_seconds_note": "The pick runs during the pre-round countdown (match setting pre_round_countdown_s, default 5).",
+  "cop": [
+    {"id": "patrol_officer", "name": "Patrol Officer", "rarity": "common",
+     "primary": "ap_scalar", "primary_mk": 1, "secondary": "dp9", "vest": "light", "vehicle": "royal_e",
+     "items": {"plate": 2, "afak": 1}, "grenades": {}},
+    {"id": "sergeant_1", "name": "Sergeant I", "rarity": "common",
+     "primary": "harris500", "primary_mk": 1, "secondary": "dp9", "vest": "medium", "vehicle": "royal_e",
+     "items": {"plate": 3, "painkillers": 3}, "grenades": {}},
+    {"id": "sergeant_2", "name": "Sergeant II", "rarity": "common",
+     "primary": "jp7", "primary_mk": 3, "secondary": "dp9", "vest": "medium", "vehicle": "royal_e",
+     "items": {"plate": 3, "painkillers": 3}, "grenades": {}},
+    {"id": "lieutenant_1", "name": "Lieutenant I", "rarity": "rare",
+     "primary": "rc556", "primary_mk": 2, "secondary": "lbr44", "vest": "assault", "vehicle": "royal_j",
+     "items": {"plate": 5, "injector_epic": 2, "painkillers": 2}, "grenades": {"smoke": 2}},
+    {"id": "captain", "name": "Captain", "rarity": "legendary",
+     "primary": "cb45", "primary_mk": 3, "secondary": "vulture50", "vest": "heavy", "vehicle": "royal_j",
+     "items": {"plate_legendary": 5, "injector_legendary": 2, "afak": 1}, "grenades": {"smoke": 2}}
+  ],
+  "robber": [
+    {"id": "street_thief", "name": "Street Thief", "rarity": "common",
+     "primary": "mc10", "primary_mk": 1, "secondary": "dp9", "vest": "light", "vehicle": "fukurou_spark",
+     "items": {"plate": 2, "painkillers": 2}, "grenades": {}},
+    {"id": "burglar", "name": "Burglar", "rarity": "common",
+     "primary": "tag12k", "primary_mk": 1, "secondary": "dp9", "vest": "medium", "vehicle": "fukurou_tensa",
+     "items": {"plate": 3, "painkillers": 3}, "grenades": {}},
+    {"id": "hustler", "name": "Hustler", "rarity": "common",
+     "primary": "pdw90", "primary_mk": 2, "secondary": "dp9", "vest": "medium", "vehicle": "fukurou_tensa",
+     "items": {"plate": 3, "afak": 1, "painkillers": 2}, "grenades": {"smoke": 1}},
+    {"id": "enforcer", "name": "Enforcer", "rarity": "rare",
+     "primary": "kl545", "primary_mk": 2, "secondary": "lbr44", "vest": "assault", "vehicle": "longhorn_wild",
+     "items": {"plate": 5, "painkillers_epic": 3, "injector_epic": 1}, "grenades": {"smoke": 1, "gas": 1}},
+    {"id": "kingpin", "name": "Kingpin", "rarity": "legendary",
+     "primary": "star_h", "primary_mk": 3, "secondary": "vulture50", "vest": "heavy", "vehicle": "buletti_soltempra",
+     "items": {"plate_legendary": 5, "injector_legendary": 2, "afak": 1}, "grenades": {"smoke": 1, "gas": 1}}
+  ]
+}

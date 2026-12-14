@@ -25,6 +25,7 @@ func _init() -> void:
 	_test_gun_models()
 	_test_audio_files()
 	_test_bots()
+	_test_kits()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -408,3 +409,28 @@ func _test_bots() -> void:
 	check(bool(bots.difficulties.expert.drives) and not bool(h.drives), "only the expert drives")
 	for cls in ["rifle", "lmg", "smg", "shotgun", "pistol", "sniper"]:
 		check(bots.get("preferred_range_m", {}).has(cls), "bot knows its range with a %s" % cls)
+
+
+## Every pre-round kit uses real guns, vests, cars and items and fits the default limits
+## (so the host never has to trim it).
+func _test_kits() -> void:
+	var limits: Dictionary = data.match_settings_defaults()
+	for side in ["cop", "robber"]:
+		var kits: Array = data.kits(side)
+		check(kits.size() == 5, "%s has 5 kits" % side)
+		for k: Dictionary in kits:
+			check(["common", "rare", "legendary"].has(str(k.get("rarity", ""))), "kit %s rarity" % k.id)
+			var lo: Dictionary = data.kit_loadout(k)
+			check(data.weapon_ids("primary").has(lo.primary), "kit %s primary exists" % k.id)
+			check(data.weapon_tiers(lo.primary).has(int(lo.primary_mk)), "kit %s primary Mk exists" % k.id)
+			check(data.weapon_ids("secondary").has(lo.secondary), "kit %s secondary exists" % k.id)
+			check(data.vest_ids().has(lo.vest), "kit %s vest exists" % k.id)
+			check(data.vehicle_ids().has(lo.vehicle), "kit %s car exists" % k.id)
+			var clean := Loadout.sanitize(lo, data, limits)
+			for bucket in ["items", "grenades"]:
+				var want: Dictionary = lo[bucket]
+				var got: Dictionary = clean[bucket]
+				var same := want.size() == got.size()
+				for id in want:
+					same = same and int(got.get(id, -1)) == int(want[id])
+				check(same, "kit %s %s within limits" % [k.id, bucket])

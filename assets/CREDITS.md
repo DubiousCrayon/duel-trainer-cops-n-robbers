@@ -22,5 +22,9 @@ project (the mask is baked by `tools/bake_clothing_mask.py`).
 for this project by `tools/synth_fx_sounds.py`. Gunshots were trimmed to one shot and
 normalised with `tools/cut_gun_sound.py`.
 
+`assets/fonts/Oswald.ttf` is Oswald by Vernon Adams, Kalapi Gajjar and Cyreal, under the
+SIL Open Font License 1.1 (`assets/fonts/OFL.txt`), from the google/fonts repository.
+Free to bundle with the game.
+
 CC0 means public domain: no attribution required. It's listed here anyway so we know
 where each file came from.

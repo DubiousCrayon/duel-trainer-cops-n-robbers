@@ -75,7 +75,20 @@ Then add your brother to your tailnet, or share your machine with him. This give
 
 - **Host:** click *Host a duel*.
 - **Joiner:** type the host's Tailscale IP (Tailscale app → your PC's address) and click *Join*.
-- Both pick loadouts and click *Ready*. The host sets the match rules and clicks *Start match*.
+- Both click *Ready*. The host sets the match rules and clicks *Start match*.
+- The host is always the **cop**, the one who joins is the **robber**.
+
+## Picking your equipment
+Before every round you get the countdown (5 seconds by default) on a **Select equipment**
+screen. Click a card, or press 1-6, to take that kit; when the timer runs out you fight
+with the highlighted one. Your pick is remembered for the next round and the next match.
+
+- Cops choose Patrol Officer, Sergeant I, Sergeant II, Lieutenant I or Captain; robbers choose
+  Street Thief, Burglar, Hustler, Enforcer or Kingpin. Card colour is the tier: green, purple, gold.
+  Everything is free.
+- The last card, **Custom**, is the kit you build in the lobby's *Custom kit* panel.
+- The kits live in `data/kits.json` if you want to change them.
+- The match setting *Change loadout between rounds* off means you only pick before round 1.
 
 Both of you play by the **host's** numbers. The lobby shows a "Data" code to confirm it.
 

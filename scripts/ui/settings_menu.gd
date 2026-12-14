@@ -12,20 +12,22 @@ var _bind_buttons: Dictionary = {}
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = UI.theme()
-	var root := UI.vbox(12)
-	root.custom_minimum_size = Vector2(900, 0)
-	root.add_child(UI.label("Settings", 32))
+	add_child(UI.backdrop("Settings"))
+	var root := UI.vbox(16)
+	root.add_child(UI.heading("Settings", 56))
+	var cols := UI.hbox(16)
+	cols.size_flags_vertical = SIZE_EXPAND_FILL
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
 	_add_slider(grid, "Mouse sensitivity (degrees per mouse dot)", 0.001, 1.0, 0.0001, Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v, true)
-	grid.add_child(UI.label("Your mouse DPI (for the readout only)", 14, Color(0.7, 0.7, 0.7)))
+	grid.add_child(UI.label("Your mouse DPI (for the readout only)", 16, UI.DIM))
 	var dpi_row := UI.hbox()
 	_dpi = UI.spin(100, 32000, Settings.mouse_dpi, 50)
 	_dpi.value_changed.connect(func(v): Settings.mouse_dpi = int(v); _refresh_cm360())
 	dpi_row.add_child(_dpi)
-	_cm360 = UI.label("", 14, Color(0.7, 0.9, 0.7))
+	_cm360 = UI.label("", 14, UI.LIME)
 	dpi_row.add_child(_cm360)
 	grid.add_child(dpi_row)
 	_add_slider(grid, "Aim (ADS) sensitivity multiplier", 0.1, 2.0, 0.05, Settings.ads_sensitivity_mult, func(v): Settings.ads_sensitivity_mult = v)
@@ -43,16 +45,17 @@ func _ready() -> void:
 	ch.item_selected.connect(func(i): Settings.crouch_hold = i == 1)
 	grid.add_child(UI.label("Crouch"))
 	grid.add_child(ch)
-	root.add_child(grid)
+	grid.add_theme_constant_override("v_separation", 10)
+	var left_panel := UI.titled_panel("Mouse, view & sound", grid)
+	left_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	cols.add_child(left_panel)
 	_refresh_cm360()
 
-	root.add_child(HSeparator.new())
-	var head := UI.hbox()
-	head.add_child(UI.label("Keybinds  (click, then press a key or mouse button; Esc cancels)", 18))
-	root.add_child(head)
-
+	var keys_col := UI.vbox(8)
+	keys_col.add_child(UI.label("Click a key, then press the new key or mouse button. Esc cancels.", 14, UI.DIM))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 360)
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var binds := GridContainer.new()
 	binds.columns = 2
 	binds.add_theme_constant_override("h_separation", 24)
@@ -62,19 +65,30 @@ func _ready() -> void:
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
 		binds.add_child(l)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(200, 34)
+		b.custom_minimum_size = Vector2(180, 34)
 		b.pressed.connect(_start_rebind.bind(action))
 		_bind_buttons[action] = b
 		binds.add_child(b)
 	scroll.add_child(binds)
-	root.add_child(scroll)
+	keys_col.add_child(scroll)
+	var right_panel := UI.titled_panel("Keybinds", keys_col)
+	right_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	cols.add_child(right_panel)
+	root.add_child(cols)
 	_refresh_binds()
 
-	var bottom := UI.hbox()
-	bottom.add_child(UI.button("Reset keybinds", func(): Settings.reset_binds(); _refresh_binds()))
-	bottom.add_child(UI.button("Save & back", _close))
+	var bottom := UI.hbox(12)
+	var fill := Control.new()
+	fill.size_flags_horizontal = SIZE_EXPAND_FILL
+	bottom.add_child(fill)
+	var reset := UI.button("Reset keybinds", func(): Settings.reset_binds(); _refresh_binds())
+	reset.custom_minimum_size = Vector2(220, 50)
+	bottom.add_child(reset)
+	var back := UI.lime_button("Save & back", _close)
+	back.custom_minimum_size = Vector2(240, 50)
+	bottom.add_child(back)
 	root.add_child(bottom)
-	add_child(UI.centered(UI.panel(root, 24)))
+	add_child(UI.margins(root, 32))
 
 
 func _add_slider(grid: GridContainer, text: String, lo: float, hi: float, step: float, value: float, setter: Callable, logarithmic := false) -> void:

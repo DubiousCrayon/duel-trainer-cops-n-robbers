@@ -75,6 +75,8 @@ func _parse_dev_args() -> void:
 		_dev[kv[0]] = kv[1] if kv.size() > 1 else "true"
 	if _dev.is_empty():
 		return
+	if _dev.has("dev-open"):            # screenshots: open the settings screen directly
+		_go(str(_dev["dev-open"]))
 	var port := int(_dev.get("port", Net.DEFAULT_PORT))
 	var name := str(_dev.get("name", Settings.player_name))
 	if _dev.has("host"):

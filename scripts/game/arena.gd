@@ -24,6 +24,9 @@ var local_player: Player          # you (the AI is never this)
 var nav: BotNav                  # walkable map for the AI (only when there is one)
 var _hud: Control
 var _pause: Control
+var _picker: LoadoutPicker
+var _ui: CanvasLayer
+var _last_state := -1
 
 
 func _ready() -> void:
@@ -85,6 +88,7 @@ func _ready() -> void:
 	_sync_cars()
 
 	var ui := CanvasLayer.new()
+	_ui = ui
 	add_child(ui)
 	_hud = Hud.new()
 	_hud.player = local_player
@@ -97,7 +101,8 @@ func _ready() -> void:
 	MatchManager.state_changed.connect(_on_state)
 	MatchManager.respawn_due.connect(_on_respawn_due)
 	_on_state(MatchManager.state)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _picker == null:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## Nameplates hide when smoke or a bush is between you and the other player.
@@ -125,7 +130,20 @@ func _exit_tree() -> void:
 
 
 func _on_state(s: int) -> void:
+	var prev := _last_state
+	_last_state = s
+	_close_picker()
+	if s == MatchManager.State.ACTIVE and prev == MatchManager.State.COUNTDOWN:
+		# The kits picked during the countdown: weapons and items here, health and the
+		# vest on the host.
+		for p in players.values():
+			if (p as Player).is_local:
+				(p as Player).reset_loadout()
+		for id in players:
+			combat.reset_health(id)
 	if s == MatchManager.State.COUNTDOWN:
+		_open_picker()
+		_bot_picks_kit()
 		grenades.clear_all()
 		world.reset_round()
 		_sync_cars()
@@ -278,6 +296,41 @@ func _respawn_player(me: Player) -> void:
 	me.reset_loadout()
 
 
+# ---------------------------------------------------------------- equipment pick
+
+## Before each round (if the match allows changing kit): the "Select equipment" cards.
+func _open_picker() -> void:
+	if local_player == null or MatchManager.time_left <= 0.0:
+		return
+	if MatchManager.round_number > 1 and not bool(MatchManager.settings.get("loadout_change_between_rounds", true)):
+		return
+	_picker = LoadoutPicker.new()
+	_picker.side = Net.side_of(Net.my_id())
+	_ui.add_child(_picker)
+	_ui.move_child(_picker, _pause.get_index())
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _close_picker() -> void:
+	if _picker == null:
+		return
+	_picker.queue_free()
+	_picker = null
+	if not _pause.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Host: the AI takes a random kit from its side's list each round.
+func _bot_picks_kit() -> void:
+	if not Net.is_host():
+		return
+	for id in players:
+		if Net.is_bot(id):
+			var kits := Data.kits(Net.side_of(id))
+			if not kits.is_empty():
+				Net._apply_loadout(id, Data.kit_loadout(kits[randi() % kits.size()]))
+
+
 # ---------------------------------------------------------------- pause menu
 
 func _build_pause() -> Control:
@@ -285,14 +338,14 @@ func _build_pause() -> Control:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.theme = UI.theme()
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.5)
+	dim.color = Color(0.03, 0.03, 0.04, 0.72)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	var col := UI.vbox(10)
-	col.custom_minimum_size = Vector2(320, 0)
-	col.add_child(UI.label("Paused", 28))
-	col.add_child(UI.label("The match keeps running.", 14, Color(0.7, 0.7, 0.7)))
-	col.add_child(UI.button("Resume", _toggle_pause))
+	col.custom_minimum_size = Vector2(380, 0)
+	col.add_child(UI.heading("Paused", 48))
+	col.add_child(UI.label("The match keeps running.", 15, UI.DIM))
+	col.add_child(UI.lime_button("Resume", _toggle_pause))
 	col.add_child(UI.button("Settings & keybinds", _open_settings))
 	var fps := CheckBox.new()
 	fps.text = "Show FPS + speed"
@@ -319,7 +372,7 @@ func _open_settings() -> void:
 
 func _toggle_pause() -> void:
 	_pause.visible = not _pause.visible
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _pause.visible else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _pause.visible or _picker else Input.MOUSE_MODE_CAPTURED
 	if local_player:
 		local_player.input_blocked = _pause.visible
 
@@ -331,5 +384,5 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F5:
 		if MatchManager.is_fighting():
 			MatchManager.report_my_death(Net.opponent_id())
-	elif event is InputEventMouseButton and event.pressed and not _pause.visible:
+	elif event is InputEventMouseButton and event.pressed and not _pause.visible and _picker == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

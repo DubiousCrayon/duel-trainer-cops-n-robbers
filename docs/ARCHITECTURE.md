@@ -23,7 +23,14 @@ scripts/
     hit_test.gd      Bullet vs player hit volumes (head sphere + body cylinder).
     loadout.gd       Loadout format + host-side validation against match limits.
   match/match_rules.gd  Scoring for Rounds and Kills modes.
-  ui/            Menus (main menu, settings/keybinds, lobby).
+  ui/            Screens and the look:
+    ui.gd            Theme (Oswald font, dark panels, lime accents, rarity tiles) + builders.
+    icons.gd         Autoload "Icons": renders guns, vests, cars and items into tile pictures.
+    main_menu.gd     Title screen over menu_stage.gd (cop, robber and cars in a little 3D scene).
+    lobby.gd         Seats (cop / robber), match settings, custom kit, ready / start.
+    loadout_picker.gd "Select equipment" cards shown in the countdown before each round.
+    settings_menu.gd Mouse, view, sound and keybinds.
+    hud.gd           In-match HUD: compass, scoreboard, health/armour, slots with pictures.
   game/          In-match nodes, built in code:
     arena.gd         The match: world, players, cars, HUD, pause menu; car entry/exit.
     player.gd        On-foot character, driving input, item/grenade keys, knockdowns.

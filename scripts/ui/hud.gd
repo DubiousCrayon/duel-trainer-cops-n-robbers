@@ -14,7 +14,7 @@ var sounds: SoundCues
 const LIME := Color(0.78, 0.94, 0.24)
 const ARMOR_BLUE := Color(0.23, 0.62, 0.91)
 const SLOT_BG := Color(0.1, 0.1, 0.1, 0.55)
-const MK_COLORS := {1: Color(0.25, 0.45, 0.25, 0.75), 2: Color(0.2, 0.35, 0.6, 0.75), 3: Color(0.45, 0.22, 0.55, 0.75)}
+const MK_RARITY := {1: "common", 2: "rare", 3: "legendary"}
 
 var _gap_deg := 2.6
 var _cfg: Dictionary
@@ -34,9 +34,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	theme = UI.theme()
-	_font = ThemeDB.fallback_font
+	_font = UI.font(600)
 	_cfg = Data.tables.tuning.camera.get("reticle", {})
-	_center = UI.label("", 40)
+	_center = UI.heading("", 64)
 	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_center.set_anchors_and_offsets_preset(PRESET_CENTER)
 	_center.position.y -= 150
@@ -97,14 +97,19 @@ func _update_center_text() -> void:
 	match MatchManager.state:
 		MatchManager.State.COUNTDOWN:
 			txt = "Get ready  %d" % int(ceil(MatchManager.time_left))
+			_center.add_theme_color_override("font_color", UI.TEXT)
 		MatchManager.State.ACTIVE:
 			if player and player.dead:
 				txt = "You died" + ("  -  respawning" if MatchManager.settings.get("mode") == "kills" else "")
 		MatchManager.State.ROUND_END:
-			txt = ("%s wins the round" % Net.player_name(int(ev.winner))) if int(ev.get("winner", 0)) != 0 else "Round draw"
+			var w := int(ev.get("winner", 0))
+			txt = "Round draw" if w == 0 else ("Round won" if player and w == player.peer_id else "Round lost")
+			_center.add_theme_color_override("font_color", UI.TEXT if w == 0 else (UI.LIME if player and w == player.peer_id else Color(1, 0.35, 0.3)))
 		MatchManager.State.MATCH_END:
-			txt = ("%s WINS" % Net.player_name(int(ev.winner))) if int(ev.get("winner", 0)) != 0 else "Draw"
-	_center.text = txt
+			var w2 := int(ev.get("winner", 0))
+			txt = "Draw" if w2 == 0 else ("Victory" if player and w2 == player.peer_id else "%s wins" % Net.player_name(w2))
+			_center.add_theme_color_override("font_color", UI.TEXT if w2 == 0 else (UI.LIME if player and w2 == player.peer_id else Color(1, 0.35, 0.3)))
+	_center.text = txt.to_upper()
 
 
 # ---------------------------------------------------------------- drawing
@@ -156,18 +161,42 @@ func _draw_compass(vp: Vector2, k: float) -> void:
 		_text(Vector2(x - 40 * k, y + 5 * k), s, size, Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, 80 * k)
 
 
+## Scoreboard: [COP  name  score] [timer] [score  name  ROBBER].
 func _draw_score(vp: Vector2, k: float) -> void:
 	var mode: String = MatchManager.settings.get("mode", "rounds")
-	var parts := []
-	for id in MatchManager.scores:
-		var s: Dictionary = MatchManager.scores[id]
-		parts.append("%s  %d" % [Net.player_name(id), int(s.rounds if mode == "rounds" else s.kills)])
-	var t := ""
+	var ids: Array = MatchManager.scores.keys()
+	ids.sort()
+	var cx := vp.x * 0.5
+	var y := vp.y * 0.085
+	var h := 34.0 * k
+	var side_w := 170.0 * k
+	var mid_w := 86.0 * k
+	var f2 := UI.font(700, true)
+	# Timer in the middle.
+	draw_rect(Rect2(cx - mid_w * 0.5, y, mid_w, h), Color(0.05, 0.05, 0.06, 0.8))
 	if MatchManager.time_left >= 0.0:
 		var secs := int(ceil(MatchManager.time_left))
-		t = "   %d:%02d" % [secs / 60, secs % 60]
-	var line := "   |   ".join(parts) + t
-	_text(Vector2(vp.x * 0.5 - 300 * k, vp.y * 0.105), line, int(17 * k), Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 600 * k)
+		draw_string(_font, Vector2(cx - mid_w * 0.5, y + h * 0.72), "%d:%02d" % [secs / 60, secs % 60], HORIZONTAL_ALIGNMENT_CENTER, mid_w, int(19 * k), Color.WHITE)
+	for i in mini(2, ids.size()):
+		var id: int = ids[i]
+		var sc: Dictionary = MatchManager.scores[id]
+		var n := int(sc.rounds if mode == "rounds" else sc.kills)
+		var left := i == 0
+		var x0 := cx - mid_w * 0.5 - side_w if left else cx + mid_w * 0.5
+		var tint := Color(0.2, 0.36, 0.75, 0.85) if Net.side_of(id) == "cop" else Color(0.72, 0.22, 0.18, 0.85)
+		draw_rect(Rect2(x0, y, side_w, h), Color(0.05, 0.05, 0.06, 0.65))
+		var score_w := 44.0 * k
+		var sx := x0 + side_w - score_w if left else x0
+		draw_rect(Rect2(sx, y, score_w, h), tint)
+		draw_string(f2, Vector2(sx, y + h * 0.76), str(n), HORIZONTAL_ALIGNMENT_CENTER, score_w, int(23 * k), Color.WHITE)
+		var name_x := x0 + 10 * k if left else x0 + score_w + 10 * k
+		var nm := Net.player_name(id).to_upper()
+		var me := player != null and id == player.peer_id
+		draw_string(_font, Vector2(name_x, y + h * 0.7), nm, HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT,
+			side_w - score_w - 20 * k, int(16 * k), UI.LIME if me else Color(1, 1, 1, 0.9))
+	if mode == "rounds":
+		var goal := int(MatchManager.settings.get("rounds_to_win", 3))
+		_text(Vector2(cx - 200 * k, y + h + 18 * k), "FIRST TO %d" % goal, int(13 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 400 * k)
 
 
 func _draw_health(vp: Vector2, k: float) -> void:
@@ -219,12 +248,11 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 		var r := Rect2(x, y0, sw, sh)
 		var slot := "primary" if i == 0 else ("secondary" if i == 1 else "")
 		var wpn: WeaponState = player.weapons.get(slot) if big else null
-		var bg := SLOT_BG
 		if wpn:
-			bg = MK_COLORS.get(int(wpn.stats.mk), SLOT_BG) if slot == "primary" else MK_COLORS[1]
-		draw_rect(r, bg)
-		if wpn:
-			_text(Vector2(x + 6 * k, y0 + 16 * k), str(wpn.stats.name), int(12 * k), Color(1, 1, 1, 0.85))
+			var rarity: String = MK_RARITY.get(int(wpn.stats.mk), "common") if slot == "primary" else "common"
+			draw_texture_rect(UI.tile_texture(rarity), r, false)
+			_icon(Icons.gun(str(wpn.stats.id), int(wpn.stats.mk)), Rect2(r.position + Vector2(sw * 0.08, sh * 0.12), Vector2(sw * 0.62, sh * 0.76)))
+			_text(Vector2(x + 6 * k, y0 + 14 * k), str(wpn.stats.name), int(11 * k), Color(1, 1, 1, 0.8))
 			var ammo := "%d|%s" % [wpn.mag, "∞" if wpn.infinite_reserve else str(wpn.reserve)]
 			_text(Vector2(x, y0 + sh - 6 * k), ammo, int(15 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, sw - 4 * k)
 			if wpn.is_reloading():
@@ -232,8 +260,13 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 				draw_rect(Rect2(x, y0 + sh * (1.0 - f), sw, sh * f), Color(LIME, 0.45))
 			elif player.equipped == slot and player.holding == "weapon":
 				draw_rect(r, LIME, false, 2.0 * k)
-		elif not big:
+		else:
+			draw_rect(r, SLOT_BG)
+		if not big:
 			var it: Array = item_slots[i - 2]
+			if not it.is_empty() and it.size() > 4:
+				draw_texture_rect(UI.tile_texture("none"), r, false)
+				_icon(Icons.item(str(it[4])), Rect2(r.position + Vector2(sw * 0.12, sh * 0.1), Vector2(sw * 0.76, sh * 0.62)))
 			if it.size() > 2 and bool(it[2]):
 				var f := _item_progress()
 				draw_rect(Rect2(x, y0 + sh * (1.0 - f), sw, sh * f), Color(LIME, 0.45))
@@ -244,7 +277,6 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 				draw_line(r.position + Vector2(sw * 0.3, sh * 0.3), r.position + Vector2(sw * 0.7, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
 				draw_line(r.position + Vector2(sw * 0.7, sh * 0.3), r.position + Vector2(sw * 0.3, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
 			else:
-				_text(Vector2(x + 3 * k, y0 + 15 * k), str(it[0]), int(10 * k), Color(1, 1, 1, 0.8))
 				_text(Vector2(x, y0 + sh - 5 * k), str(it[1]), int(13 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, sw - 4 * k)
 		_text(Vector2(x, vp.y * 0.977), str(i + 1), int(13 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, sw)
 		x += sw + vp.x * 0.0035
@@ -259,16 +291,28 @@ func _item_slots(lo: Dictionary) -> Array:
 		using = str(st.get("chain", ""))
 	var heal := []
 	if player.selected_heal != "":
-		heal = [_short_item(player.selected_heal), int(counts.get(player.selected_heal, 0)), using == player.selected_heal]
+		heal = [_short_item(player.selected_heal), int(counts.get(player.selected_heal, 0)), using == player.selected_heal, false, player.selected_heal]
 	var plate := []
 	var plates := int(counts.get("plate", 0)) + int(counts.get("plate_legendary", 0))
 	if plates > 0 or using.begins_with("plate"):
-		plate = ["Plate", plates, using.begins_with("plate")]
+		plate = ["Plate", plates, using.begins_with("plate"), false, "plate_legendary" if int(counts.get("plate_legendary", 0)) > 0 else "plate"]
 	var nade := []
 	if player.selected_grenade != "":
 		nade = [Data.display_name("grenades", player.selected_grenade).split(" ")[0],
-			int(player.grenade_counts.get(player.selected_grenade, 0)), false, player.grenade_ready]
+			int(player.grenade_counts.get(player.selected_grenade, 0)), false, player.grenade_ready, player.selected_grenade]
 	return [heal, plate, nade, []]
+
+
+## A picture fitted inside a rect, keeping its shape.
+func _icon(tex: Texture2D, r: Rect2) -> void:
+	if tex == null:
+		return
+	var ts := tex.get_size()
+	if ts.x <= 0 or ts.y <= 0:
+		return
+	var s := minf(r.size.x / ts.x, r.size.y / ts.y)
+	var ds := ts * s
+	draw_texture_rect(tex, Rect2(r.position + (r.size - ds) * 0.5, ds), false)
 
 
 func _short_item(id: String) -> String:

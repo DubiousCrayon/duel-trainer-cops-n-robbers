@@ -12,7 +12,7 @@ extends Node
 
 signal tables_changed
 
-const FILES: Array[String] = ["weapons", "armor", "consumables", "grenades", "vehicles", "tuning", "match_defaults", "sounds", "bots"]
+const FILES: Array[String] = ["weapons", "armor", "consumables", "grenades", "vehicles", "tuning", "match_defaults", "sounds", "bots", "kits"]
 
 var tables: Dictionary = {}
 var using_host_tables := false
@@ -199,3 +199,17 @@ func vehicle_physics(id: String) -> Dictionary:
 
 static func _rating(map: Dictionary, rating: float) -> float:
 	return lerpf(float(map.at_0), float(map.at_100), clampf(rating / 100.0, 0.0, 1.0))
+
+
+## The kits offered before each round for a side ("cop" or "robber").
+func kits(side: String) -> Array:
+	return tables.get("kits", {}).get(side, [])
+
+
+## A kit as a plain loadout dictionary (what Net.set_loadout takes).
+func kit_loadout(kit: Dictionary) -> Dictionary:
+	var l := {}
+	for k in ["primary", "primary_mk", "secondary", "vest", "vehicle", "items", "grenades"]:
+		if kit.has(k):
+			l[k] = kit[k].duplicate(true) if kit[k] is Dictionary else kit[k]
+	return l

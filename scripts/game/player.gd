@@ -592,6 +592,9 @@ func _equip(slot: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_local:
+		# The heal slot follows what you carry (it changes when a new kit arrives).
+		if not heal_ids().has(selected_heal) and not items_busy():
+			_pick_heal(0)
 		_local_move(delta)
 		_local_shoot(delta)
 		_update_arc()
