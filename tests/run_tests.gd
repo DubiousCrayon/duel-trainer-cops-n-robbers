@@ -365,7 +365,7 @@ func _test_gun_models() -> void:
 		var st: Dictionary = data.weapon(id, 1)
 		check(GunModel.available(st), "%s has a model file" % id)
 		var g := GunModel.new(st)
-		var target := float(st.get("model_len_m", GunModel.CLASS_LEN[st["class"]]))
+		var target := GunModel.drawn_length(st)
 		check(absf((g.butt.position.z - g.muzzle.position.z) - target) < 0.02, "%s is %.2f m long" % [id, target])
 		check(g.muzzle.position.z < -0.03, "%s muzzle is in front of the grip" % id)
 		check(g.butt.position.z > 0.0, "%s stock end is behind the grip" % id)

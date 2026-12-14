@@ -5,6 +5,9 @@ extends Node3D
 
 ## Real lengths (metres) per class; a gun can override with "model_len_m".
 const CLASS_LEN := {"rifle": 0.9, "lmg": 1.0, "smg": 0.6, "shotgun": 1.0, "pistol": 0.21}
+## The low-poly models are chunky, so at real length they look oversized in hand:
+## every gun is drawn at this fraction of its real length.
+const DRAW_SCALE := 0.8
 
 ## Where the hand grips, as a share of the length from the back end.
 const CLASS_GRIP := {"rifle": 0.36, "lmg": 0.4, "smg": 0.4, "shotgun": 0.36, "pistol": 0.22}
@@ -29,10 +32,14 @@ static func path_for(stats: Dictionary) -> String:
 	return "res://assets/guns/%s.fbx" % str(stats.get("model", ""))
 
 
+static func drawn_length(stats: Dictionary) -> float:
+	return DRAW_SCALE * float(stats.get("model_len_m", CLASS_LEN.get(str(stats.get("class", "rifle")), 0.8)))
+
+
 func _init(stats: Dictionary = {}) -> void:
 	name = "Gun"
 	add_child(muzzle)
-	var length := float(stats.get("model_len_m", CLASS_LEN.get(str(stats.get("class", "rifle")), 0.8)))
+	var length := drawn_length(stats)
 	var path := path_for(stats)
 	if not ResourceLoader.exists(path):
 		_fallback(length)

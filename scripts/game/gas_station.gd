@@ -14,7 +14,7 @@ extends WorldKit
 ## Hedges (long, boxy, in planters and on medians) are solid: they block you, bullets and
 ## cars; climb on a car to shoot over them. Bushes (round, spiky mounds, three sizes) are
 ## the only plants you can walk into: they hide you and your nameplate, bullets pass
-## through, and on your own screen the bush you're in fades away so you can see out.
+## through, and on your own screen the bush you're in turns almost see-through so you can see out.
 
 const ASPHALT := "lot"          # textured surfaces (see Surfaces)
 const ROAD := "road"
@@ -30,7 +30,8 @@ const HEDGE := Color(0.17, 0.33, 0.14)
 ## out and stand in it unseen. The rest are evenly spaced in between.
 const BUSH_SIZES := [[1.0, 1.35], [1.52, 1.62], [2.04, 1.89], [2.56, 2.16], [3.08, 2.43], [3.6, 2.7]]
 const BUSH_FADE_S := 0.12
-const BUSH_RESTORE_M := 2.75      # it comes back once you're this far outside it
+const BUSH_INSIDE_ALPHA := 0.1   # the bush you're in stays faintly visible
+const BUSH_EDGE := 0.9            # inside = within this fraction of the radius (the mound's visible edge)
 
 var _bushes: Array[AABB] = []
 var _glass: Array = []               # id -> StaticBody3D (null once broken)
@@ -38,8 +39,9 @@ var _glass_defs: Array = []          # id -> [corner a, corner b], to rebuild ea
 var _glass_mat: StandardMaterial3D
 var _bush_meshes: Array[MeshInstance3D] = []
 var _bush_round: Array = []          # [centre, radius, height] per bush
-var _bush_fade: Array[float] = []    # 1 = drawn, 0 = faded out (local screen only)
+var _bush_fade: Array[float] = []    # opacity: 1 = drawn, BUSH_INSIDE_ALPHA = you're in it (local screen only)
 var _bush_hidden: Array[bool] = []
+var _bush_faded: Array = []          # per bush: its see-through material, made when first needed
 
 
 func _ready() -> void:
@@ -64,8 +66,8 @@ func hides_nameplate(eye: Vector3, target: Vector3) -> bool:
 	return bushes_hide(_bushes, eye, target)
 
 
-## Local player inside a bush: that bush fades out on this screen only (its shadow
-## stays), so the over-the-shoulder camera can see out. Everyone else still sees it.
+## Local player inside a bush: that bush turns almost see-through on this screen only,
+## so the over-the-shoulder camera can see out. Everyone else still sees it solid.
 func update_local_view(head: Vector3) -> void:
 	var dt := get_process_delta_time()
 	for i in _bush_round.size():
@@ -73,21 +75,21 @@ func update_local_view(head: Vector3) -> void:
 		var r: float = _bush_round[i][1]
 		var h: float = _bush_round[i][2]
 		var flat := Vector2(head.x - c.x, head.z - c.z).length()
-		if flat < r * 0.75 and head.y < c.y + h * 0.85:
-			_bush_hidden[i] = true
-		elif flat > r + BUSH_RESTORE_M or head.y > c.y + h + BUSH_RESTORE_M:
-			_bush_hidden[i] = false
-		var goal := 0.0 if _bush_hidden[i] else 1.0
+		# One edge both ways: see-through while you're in it, solid the moment you leave.
+		_bush_hidden[i] = flat < r * BUSH_EDGE and head.y < c.y + h
+		var goal := BUSH_INSIDE_ALPHA if _bush_hidden[i] else 1.0
 		if _bush_fade[i] == goal:
 			continue
-		_bush_fade[i] = move_toward(_bush_fade[i], goal, dt / BUSH_FADE_S)
+		_bush_fade[i] = move_toward(_bush_fade[i], goal, dt / BUSH_FADE_S * (1.0 - BUSH_INSIDE_ALPHA))
 		var m := _bush_meshes[i]
-		if _bush_fade[i] <= 0.0:
-			m.transparency = 0.0
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if _bush_fade[i] >= 1.0:
+			m.material_override = BushMesh.material()
 		else:
-			m.transparency = 1.0 - _bush_fade[i]
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if _bush_faded[i] == null:
+				_bush_faded[i] = BushMesh.faded_material()
+			var fm: StandardMaterial3D = _bush_faded[i]
+			fm.albedo_color.a = _bush_fade[i]
+			m.material_override = fm
 
 
 func on_glass_hit(collider: Object) -> bool:
@@ -204,6 +206,7 @@ func _bush(center: Vector3, size: int, turn := 0.0) -> void:
 	_bush_round.append([center, r, h])
 	_bush_fade.append(1.0)
 	_bush_hidden.append(false)
+	_bush_faded.append(null)
 	# For hiding nameplates: the dense part of the mound, as a box.
 	var k := r * 0.75
 	_bushes.append(AABB(center - Vector3(k, 0, k), Vector3(k * 2.0, h * 0.85, k * 2.0)))

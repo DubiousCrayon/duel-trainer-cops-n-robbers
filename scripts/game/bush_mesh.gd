@@ -9,6 +9,7 @@ const TIP := Color(0.58, 0.78, 0.26)
 
 static var _cache := {}
 static var _mat: StandardMaterial3D
+static var _faded: StandardMaterial3D
 
 
 static func material() -> StandardMaterial3D:
@@ -17,9 +18,17 @@ static func material() -> StandardMaterial3D:
 		_mat.vertex_color_use_as_albedo = true
 		_mat.roughness = 1.0
 		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		# Alpha so this bush can fade out on your own screen when you're inside it.
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	return _mat
+
+
+## The bush you're standing in, on your own screen: a copy of the material with plain
+## alpha blending, faded through its colour's alpha (works in every renderer; a depth
+## pre-pass would draw the leaves solid at any fade).
+static func faded_material() -> StandardMaterial3D:
+	var m := material().duplicate() as StandardMaterial3D
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	return m
 
 
 static func get_mesh(r: float, h: float) -> ArrayMesh:
