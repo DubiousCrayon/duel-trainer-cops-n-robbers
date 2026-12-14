@@ -143,6 +143,12 @@ side too, to watch AI-vs-AI fights; `--bot-debug` prints what the AI is doing ea
 godot --path . -- --host --name=A --auto-ready --auto-start --bot=normal
 ```
 
+Lag test for the kit picker: the joiner picks Kingpin at the last moment and the pick
+reaches the host 1.5 s late (the round still starts with it):
+```bash
+godot --path . -- --join=127.0.0.1 --name=B --auto-ready --dev-kit=kingpin --dev-pick-lag=1.5
+```
+
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's put together.
 
 ## Art

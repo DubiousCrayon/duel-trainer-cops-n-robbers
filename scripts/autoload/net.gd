@@ -18,6 +18,10 @@ const BOT_ID := 900000001
 ## peer_id -> {"name": String, "ready": bool, "loadout": Dictionary}
 var players: Dictionary = {}
 var _pending_name := ""
+## Client: our latest pick, kept over the host's copies until the host has it, so our
+## own guns never wait for a round trip (pick_seq in players[id] says what the host has).
+var _my_pick: Dictionary = {}
+var _my_pick_seq := 0
 
 
 func _ready() -> void:
@@ -137,6 +141,7 @@ func leave(reason := "You left the session") -> void:
 	var was_connected := multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	_close_peer()
 	players.clear()
+	_my_pick = {}
 	Data.restore_local()
 	MatchManager.reset_to_lobby_local()
 	players_changed.emit()
@@ -168,7 +173,20 @@ func set_loadout(l: Dictionary) -> void:
 	if is_host():
 		_apply_loadout(1, l)
 	elif is_online():
-		_req_loadout.rpc_id(1, l)
+		_my_pick_seq += 1
+		_my_pick = Loadout.sanitize(l, Data, MatchManager.settings)
+		if players.has(my_id()):
+			players[my_id()].loadout = _my_pick.duplicate(true)
+			players_changed.emit()
+		var lag := 0.0
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--dev-pick-lag="):   # test: the pick reaches the host late
+				lag = float(arg.trim_prefix("--dev-pick-lag="))
+		if lag > 0.0:
+			var seq := _my_pick_seq
+			get_tree().create_timer(lag).timeout.connect(func(): _req_loadout.rpc_id(1, l, seq))
+		else:
+			_req_loadout.rpc_id(1, l, _my_pick_seq)
 
 
 func all_ready() -> bool:
@@ -263,14 +281,23 @@ func _req_ready(value: bool) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _req_loadout(l: Dictionary) -> void:
+func _req_loadout(l: Dictionary, seq: int) -> void:
 	if multiplayer.is_server():
-		_apply_loadout(multiplayer.get_remote_sender_id(), l)
+		var id := multiplayer.get_remote_sender_id()
+		if players.has(id):
+			players[id].pick_seq = seq
+		_apply_loadout(id, l)
 
 
 @rpc("authority", "call_local", "reliable")
 func _sync_players(p: Dictionary) -> void:
 	players = p
+	var me := my_id()
+	if not _my_pick.is_empty() and players.has(me):
+		if int(players[me].get("pick_seq", 0)) >= _my_pick_seq:
+			_my_pick = {}
+		else:
+			players[me].loadout = _my_pick.duplicate(true)
 	players_changed.emit()
 
 

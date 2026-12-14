@@ -15,6 +15,7 @@ var _cards: Array[Dictionary] = []    # {id, name, rarity, loadout}
 var _card_nodes: Array[Control] = []
 var _buttons: Array[Button] = []
 var _selected := ""
+var _dev_kit := ""        # --dev-kit=<id>: picked at the last moment (lag test)
 var _timer_label: Label
 var _bar: ColorRect
 var _total := 5.0
@@ -89,6 +90,9 @@ func _build_cards() -> void:
 ## set guns on the command line, keep the lobby's kit.
 func _choose_initial() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dev-kit="):
+			_dev_kit = a.trim_prefix("--dev-kit=")
+	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev-guns=") or a.begins_with("--dev-nades="):
 			_highlight("custom")
 			return
@@ -105,6 +109,9 @@ func _process(_delta: float) -> void:
 	_timer_label.text = str(int(ceil(t)))
 	_bar.size.x = (_bar.get_parent() as Control).size.x * clampf(t / _total, 0.0, 1.0)
 	var locked := t <= LOCK_BEFORE_END_S
+	if _dev_kit != "" and t <= LOCK_BEFORE_END_S + 0.1:   # test: pick just before the lock
+		_pick(_dev_kit, false)
+		_dev_kit = ""
 	for b in _buttons:
 		b.disabled = locked
 

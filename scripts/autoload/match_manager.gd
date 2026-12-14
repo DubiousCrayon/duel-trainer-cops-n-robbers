@@ -21,6 +21,12 @@ var scores: Dictionary = {}      # copy of rules.scores, synced to both players
 var last_event: Dictionary = {}
 var rules := MatchRules.new()
 var _respawns: Dictionary = {}   # host only: peer_id -> seconds until respawn
+## Host: players whose game is still loading the map. The first countdown waits for
+## them (up to LOAD_WAIT_MAX_S) so they get the full time to pick their kit.
+var _loading: Dictionary = {}
+var _load_wait := 0.0
+const LOAD_WAIT_MAX_S := 15.0
+const MAX_TIMER_STEP_S := 0.25   # host: a long frame (loading) doesn't eat the countdown
 
 
 func _ready() -> void:
@@ -84,7 +90,31 @@ func start_match() -> void:
 	round_number = 0
 	_respawns.clear()
 	print("Match: starting (%s)" % settings.mode)
+	_loading.clear()
+	_load_wait = 0.0
+	for id in multiplayer.get_peers():
+		_loading[id] = true
 	_next_round()
+
+
+## The arena has loaded on this game (the countdown waits for the other player's).
+func arena_loaded() -> void:
+	if not Net.is_host() and Net.is_online():
+		_report_loaded.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _report_loaded() -> void:
+	if multiplayer.is_server() and _loading.has(multiplayer.get_remote_sender_id()):
+		_loading.erase(multiplayer.get_remote_sender_id())
+		if _loading.is_empty():
+			_restart_countdown()
+
+
+func _restart_countdown() -> void:
+	_loading.clear()
+	if state == State.COUNTDOWN:
+		_set_state(State.COUNTDOWN, float(settings.pre_round_countdown_s))
 
 
 func return_to_lobby(event: Dictionary = {}) -> void:
@@ -142,8 +172,13 @@ func _handle_result(res: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
-	if time_left > 0.0:
-		time_left = maxf(0.0, time_left - delta)
+	var waiting := Net.is_host() and state == State.COUNTDOWN and not _loading.is_empty()
+	if waiting:
+		_load_wait += delta
+		if _load_wait > LOAD_WAIT_MAX_S:
+			_restart_countdown()
+	elif time_left > 0.0:
+		time_left = maxf(0.0, time_left - (minf(delta, MAX_TIMER_STEP_S) if Net.is_host() else delta))
 	if not Net.is_host():
 		return
 	for id in _respawns.keys():
@@ -188,6 +223,7 @@ func reset_to_lobby_local() -> void:
 	var changed := state != State.LOBBY
 	state = State.LOBBY
 	time_left = -1.0
+	_loading.clear()
 	round_number = 0
 	scores.clear()
 	last_event = {}

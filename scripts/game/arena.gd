@@ -27,6 +27,13 @@ var _pause: Control
 var _picker: LoadoutPicker
 var _ui: CanvasLayer
 var _last_state := -1
+## A pick can reach the host a moment after the round starts (lag). Until then, and
+## while that player is unhurt and their car is parked, the late kit still applies.
+const LATE_PICK_GRACE_S := 5.0
+var _active_at_ms := -1
+var _kit_at_start: Dictionary = {}   # peer_id -> loadout their vest/items were set from
+var _car_spots: Dictionary = {}      # peer_id -> where their car parks this round
+var _replaced_cars: Array = []       # filled by _sync_cars
 
 
 func _ready() -> void:
@@ -100,9 +107,18 @@ func _ready() -> void:
 
 	MatchManager.state_changed.connect(_on_state)
 	MatchManager.respawn_due.connect(_on_respawn_due)
+	Net.players_changed.connect(_on_players_changed)
 	_on_state(MatchManager.state)
 	if _picker == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_tell_host_loaded.call_deferred()
+
+
+## After the first frames (shaders and kit icons) the host may start the countdown.
+func _tell_host_loaded() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	MatchManager.arena_loaded()
 
 
 ## Nameplates hide when smoke or a bush is between you and the other player.
@@ -141,6 +157,10 @@ func _on_state(s: int) -> void:
 				(p as Player).reset_loadout()
 		for id in players:
 			combat.reset_health(id)
+		_active_at_ms = Time.get_ticks_msec()
+		_kit_at_start.clear()
+		for id in players:
+			_kit_at_start[id] = Net.players.get(id, {}).get("loadout", {}).duplicate(true)
 	if s == MatchManager.State.COUNTDOWN:
 		_open_picker()
 		_bot_picks_kit()
@@ -155,6 +175,33 @@ func _on_state(s: int) -> void:
 			combat.reset_health(id)
 	for p in players.values():
 		p.frozen = s == MatchManager.State.COUNTDOWN
+
+
+## A kit was picked (or arrived late from the other game): swap the car now, and on the
+## host give that player the new vest and items if the round has only just started.
+func _on_players_changed() -> void:
+	var st := MatchManager.state
+	var late := st == MatchManager.State.ACTIVE and _active_at_ms >= 0 \
+		and Time.get_ticks_msec() - _active_at_ms < LATE_PICK_GRACE_S * 1000.0
+	if st != MatchManager.State.COUNTDOWN and not late:
+		return
+	_sync_cars(late)
+	for id in _replaced_cars:
+		if _car_spots.has(id):
+			(cars[id] as Car).park(_car_spots[id])
+			if st == MatchManager.State.COUNTDOWN and bool(MatchManager.settings.get("start_in_vehicle", false)):
+				_enter(id, id)
+	if not late or not Net.is_host():
+		return
+	for id in players:
+		var lo: Dictionary = Net.players.get(id, {}).get("loadout", {})
+		if lo == _kit_at_start.get(id, {}):
+			continue
+		var hs: HealthState = combat.health.get(id)
+		if hs and hs.hp == hs.max_hp and hs.armor == hs.armor_max:
+			combat.reset_health(id)
+			_kit_at_start[id] = lo.duplicate(true)
+			print("Arena: late kit for %d applied" % id)
 
 
 func _place_all() -> void:
@@ -177,9 +224,10 @@ func _place_all() -> void:
 		if p.is_local:
 			p.place(sp)
 		# Each player's car waits 3.2 m to their right (door ~1.8 m away), same heading (both games do this).
+		_car_spots[ids[i]] = Transform3D(sp.basis, sp.origin + sp.basis.x * 3.2 + Vector3(0, 0.05, 0))
 		var c: Car = cars.get(ids[i])
 		if c:
-			c.park(Transform3D(sp.basis, sp.origin + sp.basis.x * 3.2 + Vector3(0, 0.05, 0)))
+			c.park(_car_spots[ids[i]])
 	# Both games seat everyone themselves (no message needed, same settings on both).
 	if bool(MatchManager.settings.get("start_in_vehicle", false)):
 		for id in ids:
@@ -188,15 +236,18 @@ func _place_all() -> void:
 
 
 ## Make sure each player has their chosen car (it can change between rounds).
-func _sync_cars() -> void:
+## only_parked: leave cars someone is driving alone. Replaced owners go in _replaced_cars.
+func _sync_cars(only_parked := false) -> void:
+	_replaced_cars.clear()
 	var ids: Array = players.keys()
 	ids.sort()
 	for i in ids.size():
 		var id: int = ids[i]
 		var vid := str(Net.players.get(id, {}).get("loadout", {}).get("vehicle", "fukurou_spark"))
 		var c: Car = cars.get(id)
-		if c and c.vehicle_id == vid:
+		if c and (c.vehicle_id == vid or (only_parked and c.driver != 0)):
 			continue
+		_replaced_cars.append(id)
 		if c:
 			_car_holder.remove_child(c)
 			c.queue_free()
