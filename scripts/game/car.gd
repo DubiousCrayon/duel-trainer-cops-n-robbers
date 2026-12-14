@@ -370,7 +370,7 @@ func _process(_delta: float) -> void:
 			var top := float(_p.get("vmax", 30.0)) * CarModel.KMH
 			var f := clampf(kmh / maxf(1.0, top), 0.0, 1.0)
 			_engine.pitch_scale = lerpf(float(cfg.get("idle_pitch", 0.75)), float(cfg.get("top_pitch", 1.9)), f)
-			_engine.volume_db = float(cfg.get("engine_db", -6.0)) + f * 4.0
+			_engine.volume_db = float(cfg.get("engine_db", -13.0)) + f * 4.0
 			_engine.max_distance = minf(float(src.get("max_m", 70.0)), float(src.get("idle_m", 25.0)) + float(src.get("per_kmh_m", 0.3)) * kmh)
 	if _squeal and _squeal.stream:
 		if _slide > 0.0 and not _squeal.playing:
