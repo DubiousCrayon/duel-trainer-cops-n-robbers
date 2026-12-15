@@ -266,7 +266,7 @@ func _test_weapon_state() -> void:
 		t += dt
 	check(shots >= 14 and shots <= 15, "857 rpm = 14-15 shots in 1 s at 60 fps (got %d)" % shots)
 	var k1 := w.recoil_kick()
-	check(k1.y > 0.3 and k1.y < 0.7, "SMG kick ~0.4-0.6 deg")
+	check(k1.y > 0.9 and k1.y < 1.2, "SMG kick ~1 deg (2x the clip measurement, raised in play-testing)")
 	var total := 0.0
 	var no_side := true
 	var w2 := WeaponState.new()
@@ -276,7 +276,7 @@ func _test_weapon_state() -> void:
 			var k := w2.recoil_kick()
 			total += k.y
 			no_side = no_side and absf(k.x) < 0.0001
-	check(total > 18.0 and total < 24.0, "SMG climbs ~21 deg over the mag (got %.1f)" % total)
+	check(total > 38.0 and total < 48.0, "SMG climbs ~43 deg over the mag (got %.1f)" % total)
 	check(no_side, "no horizontal recoil")
 	while w.mag > 0:
 		w.tick(dt, true)

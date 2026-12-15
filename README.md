@@ -237,7 +237,8 @@ Defaults; rebind any of them in Settings.
 - **Pistols (sidearms):** DP-9, LBR-44, Vulture 50.
 - **Mk tiers:** Mk3 has a bigger magazine and a few extra metres of full damage.
 - **Damage falloff:** damage drops in steps past each gun's full-damage range.
-- **Recoil and aiming:** recoil climbs smoothly and recovers once you stop. Aiming down
+- **Recoil and aiming:** recoil kicks mostly straight up (an SMG climbs about 43° over a
+  full magazine if you don't pull down), climbs smoothly and recovers once you stop. Aiming down
   sights is very accurate; hip fire spreads.
 - Exact numbers are in `data/weapons.json`.
 
