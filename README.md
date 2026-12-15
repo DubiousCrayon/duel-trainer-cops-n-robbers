@@ -134,8 +134,8 @@ grenades, and it only knows what its eyes and ears tell it:
 - When it loses you, it guesses where you went, except within its aggro radius (35–80 m by
   difficulty), where it knows roughly where you are even through walls and comes for you.
 
-Its reactions stay in the human range, and its aim swings onto you and then settles; it
-doesn't snap. A sharp strafe change makes it miss for a moment, like a person.
+Its reactions are fast (0.40 s on Easy down to 0.15 s on Expert), but it never snaps:
+it flicks onto you and then settles. A sharp strafe change still makes it miss for a moment.
 
 How it works and every tuning number: [docs/AI.md](docs/AI.md) and `data/bots.json`.
 

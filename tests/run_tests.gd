@@ -405,7 +405,7 @@ func _test_bots() -> void:
 		check(not c.is_empty(), "bot difficulty %s exists" % d)
 		for k in keys:
 			check(c.has(k), "bot %s has %s" % [d, k])
-		check(float(c.get("reaction_s", 0)) >= 0.2, "bot %s reacts no faster than a person (>= 0.2 s)" % d)
+		check(float(c.get("reaction_s", 0)) >= 0.12, "bot %s still takes a moment to react (>= 0.12 s)" % d)
 	for i in range(1, order.size()):
 		var lo: Dictionary = bots.difficulties[order[i - 1]]
 		var hi: Dictionary = bots.difficulties[order[i]]

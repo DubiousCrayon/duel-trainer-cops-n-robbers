@@ -18,8 +18,9 @@ in `data/bots.json`.
   5 m, each × `hearing` (2.0 Easy up to 3.5 Expert).
 - Outside its aggro radius it never reads your real position while you're hidden. When it
   loses you, it guesses (see Searching).
-- Its reaction times stay in the human range (≥ 0.2 s; skilled players measure about
-  0.22 s in studies).
+- Its reaction times are fast on purpose: 0.40 s on Easy down to 0.15 s on Expert. That's
+  quicker than most people (skilled players measure about 0.22 s in studies). It still
+  never snaps on instantly: it flicks onto you.
 
 ## Seeing and reacting
 - **Noticing you takes its reaction time** (`reaction_s`):
@@ -125,7 +126,7 @@ CS bot profiles.
 
 | | Easy | Normal | Hard | Expert |
 |---|---|---|---|---|
-| reaction | 0.55 s | 0.32 s | 0.27 s | 0.23 s |
+| reaction | 0.40 s | 0.24 s | 0.18 s | 0.15 s |
 | aim drift (start → steady) | 6° → 2.2° | 3.2° → 0.9° | 2.6° → 0.6° | 2.0° → 0.45° |
 | recoil pulled down | 30 % | 70 % | 85 % | 90 % |
 | tactics | run and gun | cover, peeks, search map, sneaks | + chases | + drives |
