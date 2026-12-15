@@ -8,9 +8,11 @@ in `data/bots.json`.
   turns its own camera. Guns, recoil, spread, movement, items, grenade arcs and car
   physics are the same code as yours.
 - It only sees you with a clear line from its eyes: walls, car bodies, bushes and smoke
-  all block it. Its view is about 200 degrees wide, and it feels anything within 3 m.
-- It hears what you'd hear: gunshots (far), and footsteps by how you move (sprint 24 m,
-  walk 14 m, crouch 5 m).
+  all block it. Its view cone is `view_deg` wide (240° Easy up to 340° Expert), with no
+  distance limit, and it senses you within `feel_m` (6–12 m) in any direction if there's a
+  clear line.
+- It hears gunshots (far) and footsteps by how you move: sprint 24 m, walk 14 m and crouch
+  5 m, each × `hearing` (0.9 Easy up to 1.8 Expert).
 - It never reads your real position while you're hidden. When it loses you, it guesses
   (see Searching).
 - Its reaction times stay in the human range (≥ 0.2 s; skilled players measure about
@@ -18,7 +20,7 @@ in `data/bots.json`.
 
 ## Seeing and reacting
 - **Noticing you takes its reaction time** (`reaction_s`):
-  - up to ×1.5 longer at the edge of its view;
+  - up to ×1.3 longer far out at the side of its view (beyond 45°);
   - ×0.75 where it was already aiming for you (pre-aimed);
   - ×0.6 if it lost you less than 0.8 s ago.
 - **Perception delay.** It keeps a 1.5 s memory of what it saw. It judges where you are and
@@ -61,8 +63,8 @@ there are short commitments, so it doesn't dither.
 
 | Option | Scored by |
 |---|---|
-| fight | who wins the trade: (your time to kill it) / (its time to kill you), from health + armour, gun damage × fire rate × range falloff × a hit-chance guess (`skill` for itself, 0.5 for you). Passed through a logistic curve; `aggression` moves the curve's centre. Also used to hold the angle for 1–3.5 s after losing you. |
-| push | you're reloading, healing, plating or knocked down (as it saw it), or nearly dead while it has the edge. At `tactics` ≥ 2 it also chases when it's well ahead. |
+| fight | who wins the trade: (your time to kill it) / (its time to kill you), from health + armour, gun damage × fire rate × range falloff × a hit-chance guess (`skill` for itself, 0.5 for you). Passed through a logistic curve; `aggression` moves the curve's centre. Also used to hold the angle for 0.5–1.5 s after losing you. |
+| push | you're reloading, healing, plating or knocked down (as it saw it), or nearly dead while it has the edge. Also the chase: after you break line of sight it goes straight after you for `chase_s` (5–12 s) before searching. |
 | retreat | losing the trade *and* already hurt, or below `heal_below` with healing to use, or empty with spare ammo. At full health it never runs; it closes to its gun's range instead. |
 | heal | needs it and has been out of sight long enough (or reached cover). Not interrupted unless you show up within 18 m or it gets shot. |
 | search | lost you. |

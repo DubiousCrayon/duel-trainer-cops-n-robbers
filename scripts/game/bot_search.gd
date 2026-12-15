@@ -168,7 +168,7 @@ func tick(delta: float, eye: Vector3, fwd: Vector3) -> void:
 		if dist > 70.0:
 			continue
 		var flat := Vector3(to.x, 0, to.z).normalized()
-		if dist > 3.0 and fwd.dot(flat) < -0.17:
+		if dist > brain.cfg_f("feel_m", 8.0) and fwd.dot(flat) < cos(deg_to_rad(brain.cfg_f("view_deg", 280.0) * 0.5)):
 			continue
 		checked += 1
 		if brain.clear_view(eye, target, space):

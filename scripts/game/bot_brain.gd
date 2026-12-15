@@ -381,7 +381,9 @@ func _perceive(delta: float, opp: Player) -> void:
 	var dist := to.length()
 	var view := player.cam.forward_flat()
 	var flat := Vector3(to.x, 0, to.z).normalized()
-	var in_view := dist < 3.0 or player.in_vehicle or view.dot(flat) > -0.17
+	# Its view cone (view_deg wide) and how close it simply feels you (feel_m).
+	var in_view := dist < cfg_f("feel_m", 8.0) or player.in_vehicle \
+		or view.dot(flat) > cos(deg_to_rad(cfg_f("view_deg", 280.0) * 0.5))
 	var raw := false
 	if in_view and not opp.dead:
 		raw = clear_line(eye, _body_point(opp, false), opp) or clear_line(eye, _body_point(opp, true), opp)
@@ -444,9 +446,9 @@ func _perceive(delta: float, opp: Player) -> void:
 
 func _notice_time(opp: Player, view: Vector3, flat: Vector3) -> float:
 	var t := cfg_f("reaction_s", 0.3)
-	# At the edge of its view it takes longer to notice you.
+	# Far out at the side of its view it takes a little longer to notice you.
 	var ang := rad_to_deg(acos(clampf(view.dot(flat), -1.0, 1.0)))
-	t *= 1.0 + clampf((ang - 20.0) / 60.0, 0.0, 1.0) * 0.5
+	t *= 1.0 + clampf((ang - 45.0) / 90.0, 0.0, 1.0) * 0.3
 	# Where it was already looking for you: quicker.
 	if _expect != Vector3.INF and opp.global_position.distance_to(_expect) < 4.0 and ang < 25.0:
 		t *= 0.75
@@ -589,7 +591,7 @@ func _decide(delta: float, opp: Player) -> void:
 	var level := int(_cfg.get("tactics", 1))
 	var mine := _health_frac(player.peer_id)
 	var dist := player.global_position.distance_to(_last_known)
-	var hold_s := 1.0 + 2.5 * (1.0 - aggr)
+	var hold_s := 0.5 + 1.0 * (1.0 - aggr)
 	var adv := _advantage(opp) if _known else 1.0
 	var s := {}
 	# Fight: when it's seen you, or only just lost you (hold the angle).
@@ -603,8 +605,9 @@ func _decide(delta: float, opp: Player) -> void:
 		var weak := _their_ehp < 0.35 and adv > 0.9
 		if (open or weak) and dist < 40.0:
 			s.push = 0.75 + 0.25 * aggr
-		elif not _sees and _unseen_t >= hold_s and adv > 1.2 and level >= 2:
-			s.push = 0.45 * aggr       # chase: you ducked away hurt
+	# Chase: lost you a moment ago, so it goes straight after you before searching.
+	if _known and not _sees and _unseen_t >= hold_s and _unseen_t < cfg_f("chase_s", 8.0) and not s.has("push"):
+		s.push = 0.55 + 0.2 * clampf(adv - 1.0, 0.0, 1.0)
 	# Retreat: losing the trade, or hurt with healing to use.
 	if _sees or _unseen_t < 1.5:
 		var behind := 1.0 - _logistic(adv, lerpf(1.0, 0.6, aggr), 6.0)
