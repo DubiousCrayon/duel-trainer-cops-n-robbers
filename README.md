@@ -116,18 +116,27 @@ guns' full speed.
 Click **Practice vs AI** on the main menu, or pick *AI opponent* in the lobby while you're
 hosting and nobody has joined. Difficulties:
 
-- **Easy:** slow to react, loose aim, barely fights recoil, no headshots.
-- **Normal:** a decent player. It strafes, keeps the range its gun likes, retreats to heal
-  and pushes you when you're weak.
-- **Hard:** fast reactions, tight tracking, good recoil control, more headshots.
-- **Expert:** Hard, and it also drives: chases and rams you with its car, then slows below
-  25 km/h and gets out (so it takes no bail-out damage) to fight on foot. Against a car it
-  stops at gun range and gets out. If you get far away it walks back to its car.
+- **Easy:** slow to react, loose aim, hip-fires up close, runs and guns. No headshots,
+  no grenades.
+- **Normal:** a decent player (about as strong as the old Hard). Fights from cover with
+  peeks, searches smartly, sneaks up with sights raised, retreats to heal, punishes your
+  reloads and heals, smokes its retreat.
+- **Hard:** quick reactions and flicks, tight tracking, strong recoil control, headshots
+  once its aim settles. It chases you when you run hurt and gasses you out of hiding.
+- **Expert:** the sharpest aim, and it drives. It chases you in its car and rams you when
+  you're not looking its way. If you spot it, get rammed, or shoot it up behind the wheel,
+  it slows below 25 km/h and gets out (no bail-out damage) to fight on foot.
 
 The AI plays by your rules. It uses the same guns, recoil, spread, movement, items and
-damage, and it only sees you with a clear line (walls, car bodies, bushes and smoke block it).
-It hears footsteps and gunshots. It gets a random main gun each time it's added. Its numbers
-(reaction time, aim wander, recoil control...) are in `data/bots.json`.
+grenades, and it only knows what its eyes and ears tell it:
+- It sees you only with a clear line; walls, car bodies, bushes and smoke block it.
+- It hears gunshots and footsteps (sprint, walk and crouch carry different distances).
+- When it loses you, it guesses where you went. It never reads your real position.
+
+Its reactions stay in the human range, and its aim swings onto you and then settles; it
+doesn't snap. A sharp strafe change makes it miss for a moment, like a person.
+
+How it works and every tuning number: [docs/AI.md](docs/AI.md) and `data/bots.json`.
 
 ## Tuning numbers
 Every gameplay number lives in `data/*.json`: guns, armor, healing, cars, grenades,

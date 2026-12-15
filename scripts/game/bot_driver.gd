@@ -5,9 +5,11 @@ extends RefCounted
 ##
 ## - Chase: follows the navmesh path toward you (or where it last saw or heard you),
 ##   looking a few metres ahead so it cuts corners like a driver, not a walker.
-## - Ram: with a clear run at you on foot, it drives straight at where you'll be
+## - Ram: only when you're not looking its way (or it's already on top of you): with a
+##   clear run at you on foot, it drives straight at where you'll be
 ##   (leading you by your speed) at full throttle, handbraking into tight turns.
-## - Bail out: after a hit, when you're close, after a few missed passes, or when
+## - Bail out: after a hit, when you're close, after 2 missed passes, when it's been
+##   shot up behind the wheel (30 health+armour), or when
 ##   stuck, it brakes below the speed where getting out hurts (25 km/h, from
 ##   tuning.vehicle.exit_damage) and holds E, so it lands unhurt and fights on foot.
 ##   A car after you: it stops at gun range and gets out rather than trading bumps.
@@ -18,7 +20,9 @@ extends RefCounted
 const LOOKAHEAD_M := 7.0
 const RAM_RANGE_M := 32.0
 const BAIL_KMH_MARGIN := 10.0     # get out this far under the no-damage speed
-const PASSES_BEFORE_BAIL := 3
+const PASSES_BEFORE_BAIL := 2
+const SPOTTED_M := 40.0          # you're facing the car this close: stop and fight on foot
+const HURT_BAIL := 30.0          # health+armour lost behind the wheel: get out and fight
 const MAX_DRIVE_S := 40.0
 const STAND_OFF_M := 22.0         # their car: stop this far away and get out
 const REENTER_DIST_M := 55.0      # on foot: they're this far, so take the car again
@@ -41,6 +45,7 @@ var _unsticks := 0
 var _extend_t := 0.0
 var _best_dist := INF
 var _no_progress_t := 0.0
+var _ehp_start := -1.0
 var state := ""                    # for debug prints
 
 
@@ -62,6 +67,7 @@ func reset() -> void:
 	_no_progress_t = 0.0
 	_path = PackedVector3Array()
 	_hit_seen = false
+	_ehp_start = brain.my_ehp()
 
 
 func drive(delta: float, opp: Player) -> void:
@@ -92,6 +98,10 @@ func drive(delta: float, opp: Player) -> void:
 	if not _bail:
 		if _hit_seen:
 			_bail = true; state = "bail: rammed"
+		elif brain._sees and _watching_us(opp, pos) and dist < SPOTTED_M and dist > 12.0 and _drive_t > 1.5:
+			_bail = true; state = "bail: spotted"
+		elif _ehp_start - brain.my_ehp() > HURT_BAIL and dist < 35.0:
+			_bail = true; state = "bail: under fire"
 		elif opp.in_vehicle and dist < STAND_OFF_M:
 			_bail = true; state = "bail: their car"
 		elif _passes >= PASSES_BEFORE_BAIL and dist < 35.0:
@@ -131,7 +141,8 @@ func drive(delta: float, opp: Player) -> void:
 	# Where to go: straight at them when the run is clear, else along the path.
 	var target: Vector3
 	var ramming := false
-	if known and not opp.in_vehicle and not opp.dead and dist < RAM_RANGE_M and _clear_run(pos, opp.global_position):
+	if known and not opp.in_vehicle and not opp.dead and dist < RAM_RANGE_M and _clear_run(pos, opp.global_position) \
+			and (not _watching_us(opp, pos) or dist < 12.0 or opp.knocked):
 		var lead := clampf(dist / maxf(8.0, vel.length()), 0.0, 1.2)
 		var ov := Vector3(opp.velocity.x, 0, opp.velocity.z)
 		target = opp.global_position + ov * lead
@@ -200,6 +211,14 @@ func _brake_and_exit(c: Car, fwd: Vector3, vel: Vector3, kmh: float) -> void:
 
 
 ## Nothing solid between the car and them, along both sides of the car (low rays).
+## Are you looking roughly toward the car (where you're aiming)?
+func _watching_us(opp: Player, pos: Vector3) -> bool:
+	var look := Vector3(-sin(opp.aim_yaw), 0, -cos(opp.aim_yaw))
+	var to := pos - opp.global_position
+	to.y = 0.0
+	return look.dot(to.normalized()) > 0.6
+
+
 func _clear_run(a: Vector3, b: Vector3) -> bool:
 	var space := brain.player.get_world_3d().direct_space_state
 	var side := (b - a).cross(Vector3.UP).normalized() * (CarShape.WIDTH * 0.5)

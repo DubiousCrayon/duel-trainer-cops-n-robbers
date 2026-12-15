@@ -396,20 +396,50 @@ func _test_audio_files() -> void:
 
 func _test_bots() -> void:
 	var bots: Dictionary = data.tables.get("bots", {})
-	var keys := ["reaction_s", "aim_error_deg", "aim_error_settled_deg", "settle_s", "turn_deg_s",
-		"recoil_control", "head_chance", "burst_s", "burst_pause_s", "strafe", "heal_below", "hearing"]
-	for d in ["easy", "normal", "hard", "expert"]:
+	var keys := ["reaction_s", "track_delay_s", "fitts_a", "fitts_b", "flick_noise", "turn_deg_s",
+		"spread0_deg", "spread_min_deg", "focus_decay", "track_rate", "recoil_comp", "head_ratio",
+		"lead", "skill", "aggression", "tactics", "grenades", "strafe", "heal_below", "hearing"]
+	var order := ["easy", "normal", "hard", "expert"]
+	for d in order:
 		var c: Dictionary = bots.get("difficulties", {}).get(d, {})
 		check(not c.is_empty(), "bot difficulty %s exists" % d)
 		for k in keys:
 			check(c.has(k), "bot %s has %s" % [d, k])
-	var e: Dictionary = bots.difficulties.easy
-	var h: Dictionary = bots.difficulties.hard
-	check(float(e.reaction_s) > float(h.reaction_s), "easy bot reacts slower than hard")
-	check(float(e.aim_error_deg) > float(h.aim_error_deg), "easy bot aims worse than hard")
-	check(bool(bots.difficulties.expert.drives) and not bool(h.drives), "only the expert drives")
+		check(float(c.get("reaction_s", 0)) >= 0.2, "bot %s reacts no faster than a person (>= 0.2 s)" % d)
+	for i in range(1, order.size()):
+		var lo: Dictionary = bots.difficulties[order[i - 1]]
+		var hi: Dictionary = bots.difficulties[order[i]]
+		check(float(lo.reaction_s) > float(hi.reaction_s), "%s reacts slower than %s" % [order[i - 1], order[i]])
+		check(float(lo.spread_min_deg) > float(hi.spread_min_deg), "%s aims looser than %s" % [order[i - 1], order[i]])
+		check(float(lo.fitts_b) > float(hi.fitts_b), "%s flicks slower than %s" % [order[i - 1], order[i]])
+	check(bool(bots.difficulties.expert.drives) and not bool(bots.difficulties.hard.drives), "only the expert drives")
 	for cls in ["rifle", "lmg", "smg", "shotgun", "pistol", "sniper"]:
 		check(bots.get("preferred_range_m", {}).has(cls), "bot knows its range with a %s" % cls)
+	_test_bot_aim(bots.difficulties.hard)
+
+
+## The AI's flick: takes time (not a snap), lands near the target, then settles on it.
+func _test_bot_aim(cfg: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var view := Vector2.ZERO
+	var aim := BotAim.new(cfg, rng)
+	var want := Vector2(deg_to_rad(60.0), 0.0)     # target 60 degrees to the right
+	var width := atan(0.5 / 20.0)                  # a body at 20 m
+	var dt := 1.0 / 60.0
+	var t := 0.0
+	var first_close := -1.0
+	while t < 2.0:
+		view = aim.update(dt, view, Vector2.ZERO, want, width, {})
+		t += dt
+		var err := rad_to_deg((view - want).length())
+		if first_close < 0.0 and err < 3.0:
+			first_close = t
+	var final_err := rad_to_deg((view - want).length())
+	check(first_close > 0.1, "bot flick takes time, not a snap (%.2f s)" % first_close)
+	check(first_close > 0.0 and first_close < 0.8, "bot flick lands near the target quickly (%.2f s)" % first_close)
+	check(final_err < float(cfg.spread0_deg) * 2.0, "bot aim settles on the target (%.2f deg)" % final_err)
+	check(aim.mode == "track", "bot aim ends up tracking")
 
 
 ## Every pre-round kit uses real guns, vests, cars and items and fits the default limits
