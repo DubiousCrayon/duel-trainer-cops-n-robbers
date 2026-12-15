@@ -1,207 +1,505 @@
 # Duel Trainer
 
-A private 1v1 vehicle-combat practice arena: same cars, same kit, a tiny city
-block with a gas station in the middle, and fights to sharpen car positioning
-and third-person gunfights. It's an original game, built only for two players' practice.
+A private cops-and-robbers practice arena for sharpening car positioning and
+third-person gunfights. You play one city block with a gas station in the middle,
+using cars, guns, armor, healing items and grenades. Play **1v1 online** against a
+friend, or alone against **1 to 5 AI bots**.
 
-**Status:** groundwork done (data, combat rules, match flow, online lobby, menus).
-Values are now calibrated from gameplay clips (see [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)).
-Playable now: on-foot movement, the over-the-shoulder camera, and guns with damage,
-armor, recoil, reloads, rounds and respawns, healing items, steel plates, smoke/gas grenades and cars (driving, drifting,
-bail-out damage, ramming knockdowns, pushing, shooting drivers through windows),
-on the gas-station city block (or the grey-box training yard; pick the map in the lobby).
+It's an original game built for two players' practice. It copies mechanics and
+numbers only: no code, art, sound or branding from ROB RUN. All assets are free CC0
+(see [Art](#art)).
 
-## The map
-One city block with a gas station in the middle, a two-lane road around it with
-concrete medians, and a stadium wall as the boundary.
-- **Shop:** shoot out the front windows and jump through over the low sill. Cars smash
-  the glass but the sill stops them, and bollards block the door. Behind the shop
-  floor are a storage room, an office, restrooms and a back door. Windows come back
-  every round.
-- **Pumps, palms, light poles, guard rails, medians:** solid. Cars can't move them.
-- **Hedges** (the long boxy ones in the planters, by the canopy, behind the shop and on
-  the medians): solid. They stop you, cars and bullets. Jump onto a car (hood ~0.9 m,
-  roof ~1.4 m; jumping at it gives you a climb boost) to shoot over them.
-- **Bushes** (round spiky mounds in 6 sizes, from one that hides you crouched up to one
-  that swallows a whole rental with you standing next to it): the only plants you can
-  walk into. Bullets pass through. Inside one you're hidden and so is your nameplate;
-  on your own screen the bush fades away so you can see out (its shadow stays), and
-  it comes back once you're ~3 m clear.
-- **Cars:** the rental hatchback. Only the windshield, side windows and rear window
-  can be shot through (they don't break). The body, the roof, the pillars and the
-  wheels stop bullets, so a car is real cover.
+**Contents**
+- [What's in it](#whats-in-it)
+- [Getting started](#getting-started)
+- [The lobby](#the-lobby)
+- [Picking your equipment](#picking-your-equipment)
+- [Controls](#controls)
+- [Fighting](#fighting)
+- [Cars](#cars)
+- [The map](#the-map)
+- [The HUD](#the-hud)
+- [Practising alone: the AI](#practising-alone-the-ai)
+- [After the match](#after-the-match)
+- [Settings](#settings)
+- [Tuning numbers](#tuning-numbers)
+- [Tests and dev flags](#tests-and-dev-flags)
+- [More docs](#more-docs)
+- [Art](#art)
 
-## Sound indicators
-Noises near you show as an icon on a ring around the crosshair, pointing where they come
-from: top = ahead, bottom = behind. They are more solid the closer they are.
-- **Footsteps:** heard within about 14 m walking, 24 m sprinting, 5 m crouch-walking and
-  16 m landing a jump.
-- **Car engines:** heard within 25 m at idle, up to 70 m at speed.
-- Your own steps and your own car don't show.
-- All distances are guesses for now; they're in `data/sounds.json`.
+---
 
-## Trying it alone
-Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
-Tick "Show FPS + speed" there to see your speed in m/s; the floor has 1 m squares,
-with a brighter line every 5 m.
+## What's in it
+- **Two sides:** a cop (police uniform, police car) and a robber (hoodie, beanie, mask,
+  and a blue duffel bag slung low on the back so it never blocks your view).
+- **Modes:** *Rounds* (one life each, first to N rounds) or *Kills* (respawns, first to N
+  kills or most kills when time runs out).
+- **Gear before every round:**
+  - The cop picks one of five police kits.
+  - The robber builds a loadout: gun and tier, sidearm, vest, getaway car, and a
+    4-slot **pouch** of healing items, plates and grenades.
+- **Guns:** 17 guns in five classes (rifles, an LMG, SMGs, shotguns and pistols). Main
+  guns come in Mk1–Mk3 tiers. They have recoil, spread, damage falloff, headshots and
+  reloads.
+- **Armor and healing:** vests are a second health bar that you refill with steel plates.
+  Healing items are instant or heal over time. There's no health regeneration.
+- **Grenades:** smoke and gas.
+- **Cars:**
+  - Eight cars with arcade drifting.
+  - Getting out at speed hurts, and ramming people knocks them down.
+  - Car bodies stop bullets, so cars are cover, but the windows are open and you can
+    shoot drivers through them.
+- **An AI opponent:**
+  - Four difficulties, up to 5 bots at once.
+  - It sees and hears like a player.
+  - Expert drives, rams and gets out behind its car.
+- **A post-match summary** with a stats table and a round-by-round timeline.
+- **Online play** over Tailscale (no router setup).
 
-## Default controls (rebind in Settings)
-| | |
-|---|---|
-| Shoot / reload | Left mouse / R |
-| Primary / secondary weapon | 1 / 2 |
-| Move / sprint | WASD / hold Shift |
-| Crouch (toggle or hold, set in Settings) / jump | C / Space |
-| Aim / first-person sights | Right mouse / B while aiming |
-| Swap shoulder | X |
-| Holster | Z |
-| Pouch slots: use what's in that box (heal, plate, or grenade in hand; press again to put a grenade away) | 3 / 4 / 5 / 6 |
-| Throw the grenade in hand | left mouse |
-| Get in a car (at the driver door) / get out (hold) | E / hold E |
-| Drive / handbrake | WASD / Space |
-| Pause | Esc |
-| Test: "I died" | F5 |
+## Getting started
 
-## Running it
+### Running it
 1. Install **Godot 4.8** (standard version, not .NET): https://godotengine.org/download
 2. In Godot's Project Manager, click **Import** and pick this folder's `project.godot`.
 3. Press **F5** (Run).
 
-## Playing together online
-Both of you install **Tailscale** (free, https://tailscale.com/download) and sign in.
-Then add your brother to your tailnet, or share your machine with him. This gives each PC a private
-`100.x.y.z` address that works across the internet with no router setup.
+### Main menu
+- **Practice vs AI:** the big button. Next to it, pick the difficulty (Easy, Normal, Hard,
+  Expert) and how many bots (1–5). It hosts a session with the bots already in it.
+- **Host a duel / Join a duel:** play your brother online (below).
+- **Settings & keys**, **Quit**.
 
-- **Host:** click *Host a duel*.
-- **Joiner:** type the host's Tailscale IP (Tailscale app → your PC's address) and click *Join*.
-- Both click *Ready*. The host sets the match rules and clicks *Start match*.
-- **Pick a side** in the lobby: click the open **Cop** or **Robber** seat. The host starts in
-  the seat they used last time; whoever joins clicks the other one. Nobody can ready up without
-  a seat.
-- Against the AI, the AI takes whichever seat you leave open. Click its seat (*Swap sides*) to
-  trade places.
-- **AI loadout** (bot matches only): under the AI difficulty, pick which kit the AI uses
-  (any of its side's five kits) or *Random kit each round*. It's remembered per side.
+### Playing together online
+Both of you install **Tailscale** (free, https://tailscale.com/download) and sign in.
+Then add your brother to your tailnet, or share your machine with him. Each PC gets a
+private `100.x.y.z` address that works across the internet with no router setup.
+
+1. **Host:** click *Host a duel* (the port is 24565 unless you change it).
+2. **Joiner:** type the host's Tailscale IP (Tailscale app → your PC's address) and click
+   *Join*.
+3. Each of you clicks a seat (Cop or Robber) and *Ready*. The host sets the match rules
+   and clicks *Start match*.
+
+The host runs the match, and the joiner's game uses the host's numbers. The lobby shows a
+short data fingerprint so you can confirm both sides match.
+
+### Trying it alone without bots
+Host a duel, click **Ready**, then **Start solo (test)**. Press Esc for the pause menu.
+Tick "Show FPS + speed" there to see your speed in m/s. The training yard's floor has 1 m
+squares, with a brighter line every 5 m.
+
+## The lobby
+- **Seats:** click the open **Cop** or **Robber** seat. Nobody can ready up without a seat.
+  - The host starts in the seat they used last time.
+  - Against the AI, the bots take the other seat. Click it (*Swap sides*) to trade places;
+    all the bots move together.
+- **AI opponent** (host only, when nobody else has joined):
+  - The difficulty, and how many bots (1–5).
+  - **AI loadout:** which of its side's five kits the bots use, or *Random kit each round*.
+    It's remembered per side.
+- **Match settings** (host only):
+
+| Setting | Default | Notes |
+|---|---|---|
+| Map | Gas station block | or the grey-box Training yard |
+| Mode | Rounds | Rounds: one life each. Kills: respawns |
+| Rounds to win / Kills to win | 3 / 10 | |
+| Round time limit | 180 s | 0 = none. In Rounds mode a time-out is a drawn round |
+| Match time limit (Kills mode) | 900 s | most kills wins; a tie is a draw |
+| Loadout time before each round | 10 s | the gear-up countdown |
+| Pause between rounds | 4 s | |
+| Respawn delay (Kills mode) | 3 s | |
+| Fire rate % | 50 | see [Time to kill](#time-to-kill) |
+| Start with full armor | on | |
+| Spare magazines | 4 | |
+| Infinite spare ammo | off | |
+| Change loadout between rounds | on | off: you only choose before round 1 |
+| Spawn in your car | on | everyone starts each round in the driver's seat |
+| Self-kills score for opponent | on | e.g. dying from bailing out at speed |
+| Max healing items / plates / grenades each | 8 / 8 / 3 | totals across your pouch |
 
 ## Picking your equipment
-Before every round both of you get the countdown (10 seconds by default) to gear up. When
-the timer runs out you fight with what you've got selected, and it's kept for the next
-round and the next match.
+Before every round both players get the countdown (10 s by default) to gear up. When it
+runs out you fight with what's selected, and your choice is kept for the next round and
+the next match.
 
-- **Cop:** a **Select equipment** screen with five police kits: Patrol Officer, Sergeant I,
-  Sergeant II, Lieutenant I, Captain. Click a card or press 1-5. Card colour is the tier:
-  green, purple, gold.
-- **Robber:** a **Gear up** screen to build your own loadout. Click a slot on the left
-  (primary, sidearm, vest, getaway car, or one of the 4 **pouch** boxes) and pick from the
-  stash on the right; Mk buttons set the gun tier. The pouch boxes are numbered 3-6: those
-  are their keys in a fight. Each takes any healing item, plate or grenade, so you can run e.g. two grenade types plus plates and one heal;
-  +/- (or left/right click) sets the count. Totals per kind still follow the match limits
-  (8 healing, 8 plates, 3 grenades by default).
-  *Quick presets* (Street Thief ... Kingpin) fill everything in one click.
-- The kits and presets live in `data/kits.json` if you want to change them.
-- The match setting *Change loadout between rounds* off means you only choose before round 1.
+### Cop: Select equipment
+Five police kits. Click a card or press 1–5. The card colour is its tier (green common,
+purple rare, gold legendary), and each card shows its pouch boxes numbered with their
+keys (3–6).
 
-## After the match
-When someone wins, the VICTORY / DEFEAT banner shows for a few seconds, then both of you get a
-**match summary**: the final score, a side-by-side table (kills, deaths, damage dealt and
-taken, accuracy, headshots, longest kill, shots, healing, plates, grenades; the better number
-is lime) and what happened each round (who won, with what gun, headshot or not, how far, how
-long it took). The host clicks *Back to lobby* to go again.
+| Kit | Gun | Sidearm | Vest | Car | Pouch |
+|---|---|---|---|---|---|
+| Patrol Officer | AP Scalar Mk1 | DP-9 | Light | Royal E | Steel Plate ×2, AFAK ×1 |
+| Sergeant I | Harris 500 Mk1 | DP-9 | Medium | Royal E | Steel Plate ×3, Painkillers ×3 |
+| Sergeant II | JP-7 Mk3 | DP-9 | Medium | Royal E | Steel Plate ×3, Painkillers ×3 |
+| Lieutenant I | RC 5.56 Mk2 | LBR-44 | Assault | Royal J | Steel Plate ×5, Injector (Epic) ×2, Painkillers ×2, Smoke ×2 |
+| Captain | CB45 Mk3 | Vulture 50 | Heavy | Royal J | Steel Plate (Legendary) ×5, Injector (Legendary) ×2, AFAK ×1, Smoke ×2 |
 
-## Time to kill
-The match setting **Fire rate %** slows every gun down: it's 50% by default, so each gun fires
-half as many bullets per second as its listed rpm (an AP Scalar does 500 rpm instead of 1000)
-and fights last about twice as long. Damage per bullet is the real number. Set 100 for the
-guns' full speed.
+### Robber: Gear up
+Build your own loadout. Click a box on the left, then pick from the stash on the right.
+- **Primary** (any rifle, LMG, SMG or shotgun, with Mk buttons for the tier), **Sidearm**,
+  **Vest**, **Getaway car**.
+- **Pouch:** four boxes in a 2×2 grid, numbered **3, 4, 5, 6**. Those are their keys in a
+  fight.
+  - Each box holds any one healing item, plate or grenade, with a count. Mix them however
+    you like, e.g. plates, an injector, smoke and gas.
+  - Click an item in the stash to put it in the open box, and click again to add one
+    more. +/− (or left/right click) set the count, and *Empty this slot* clears the box.
+  - An item can only sit in one box. Picking it for another box moves it there and
+    swaps with whatever was in that box. The stash marks items already in a box
+    ("· key 4").
+  - The match limits still apply across the pouch (8 healing, 8 plates, 3 grenades by
+    default). The note at the top right shows how much you've used.
+- **Quick presets** fill everything in one click:
 
-## Practising alone: the AI opponent
+| Preset | Gun | Sidearm | Vest | Car | Pouch |
+|---|---|---|---|---|---|
+| Street Thief | MC-10 Mk1 | DP-9 | Light | Fukurou Spark (rental) | Steel Plate ×2, Painkillers ×2 |
+| Burglar | TAG-12K Mk1 | DP-9 | Medium | Fukurou Tensa | Steel Plate ×3, Painkillers ×3 |
+| Hustler | PDW90 Mk2 | DP-9 | Medium | Fukurou Tensa | Steel Plate ×3, AFAK ×1, Painkillers ×2, Smoke ×1 |
+| Enforcer | KL-545 Mk2 | LBR-44 | Assault | Longhorn Wild | Steel Plate ×5, Painkillers (Epic) ×4, Smoke ×1, Gas ×1 |
+| Kingpin | STAR-H Mk3 | Vulture 50 | Heavy | Buletti Soltempra | Steel Plate (Legendary) ×5, Injector (Legendary) ×3, Smoke ×1, Gas ×1 |
+
+The kits and presets live in `data/kits.json`. A kit can hold at most 4 different pouch
+items.
+
+## Controls
+Defaults; rebind any of them in Settings.
+
+| Action | Key |
+|---|---|
+| Move / sprint | WASD / hold Shift |
+| Crouch (toggle or hold, set in Settings) / jump | C / Space |
+| Shoot / reload | Left mouse / R |
+| Aim / first-person sights (rifles and SMGs, while aiming) | Right mouse / B |
+| Primary / secondary weapon | 1 / 2 |
+| Holster | Z |
+| Swap shoulder | X |
+| **Pouch boxes**: use what's in that box | **3 / 4 / 5 / 6** |
+| Throw the grenade in hand | Left mouse |
+| Get in a car (at the driver door) / get out | E / hold E |
+| Drive / handbrake | WASD / Space |
+| Pause menu | Esc |
+| Test: "I died" | F5 |
+
+**Pouch keys:**
+- **Healing item or plate:** the key uses it.
+- **Grenade:** the key takes it out (the lime arc shows where it will land); press it
+  again to put it away.
+- In a car only healing items and plates work.
+
+## Fighting
+
+### Health and armor
+- **Health:** 100. No regeneration.
+- **Vest armor:** a second bar on top that takes hits first; whatever's left over goes to
+  health. It comes in 25-point segments.
+
+  | Vest | No vest | Light | Medium | Assault | Heavy | Bastion |
+  |---|---|---|---|---|---|---|
+  | Armor | 0 | 25 | 50 | 75 | 100 | 125 (and takes 25% less damage) |
+
+- **Headshots** do 1.5× damage. Gas ignores armor.
+- You start each round with full armor (match setting).
+
+### Healing items and plates
+
+| Item | Effect | Use time | Notes |
+|---|---|---|---|
+| Painkillers | +25 health | 1.8 s | 3 s cooldown |
+| Painkillers (Epic) | +40 health | 1.8 s | 3 s cooldown |
+| AFAK | +100 health | 9 s | moving cancels it; 8 s cooldown |
+| Injector (Epic) | +8 health/s for 5 s (40) | 0.9 s | 4 s cooldown |
+| Injector (Legendary) | +16 health/s for 5 s (80) | 0.9 s | |
+| Steel Plate | +1 armor segment (25) | 1.3 s | |
+| Steel Plate (Legendary) | +2 armor segments (50) | 1.6 s | |
+
+- Healing items restore health only; plates restore armor only.
+- **Plates keep going** (0.3 s apart) until the vest is full or you run out, and they
+  work on a broken (empty) vest too.
+- You can heal and plate while driving.
+- Any weapon key (shoot, reload, 1/2, holster) puts the item away.
+- A short message under the crosshair says why something can't be used ("No vest",
+  "Armor is full", "Slot 4 is empty"…).
+
+### Grenades
+- **Smoke:** a 7 m cloud for 20 s. It blocks sight and hides nameplates.
+- **Gas:** a 5 m cloud for 8 s, 10 damage/s that ignores armor. It counts as the
+  thrower's damage, and you can gas yourself.
+- Both go off 1.5 s after landing.
+
+### Guns
+- **Rifles:** DRM-14, KL-545, RC 5.56, SR Reaper, STAR-H.
+- **LMG:** LM 249 (Mk2 only, 200-round belt).
+- **SMGs:** AP Scalar, CB45, JP-7, MC-10, PDW90.
+- **Shotguns:** Harris 500, ORDR-12, TAG-12K.
+- **Pistols (sidearms):** DP-9, LBR-44, Vulture 50.
+- **Mk tiers:** Mk3 has a bigger magazine and a few extra metres of full damage.
+- **Damage falloff:** damage drops in steps past each gun's full-damage range.
+- **Recoil and aiming:** recoil climbs smoothly and recovers once you stop. Aiming down
+  sights is very accurate; hip fire spreads.
+- Exact numbers are in `data/weapons.json`.
+
+### Time to kill
+The match setting **Fire rate %** slows every gun down. It's 50% by default, so each gun
+fires half as many bullets per second as its listed rpm (an AP Scalar does 500 rpm
+instead of 1000), and fights last about twice as long. Damage per bullet is the real
+number. Set 100 for full speed.
+
+## Cars
+
+| Car | Top speed | Acceleration | Handling |
+|---|---|---|---|
+| Fukurou Spark (rental) | 27 | 38 | 40 |
+| Fukurou Tensa | 30 | 40 | 30 |
+| Longhorn Van | 30 | 20 | 30 |
+| Longhorn Titan | 55 | 45 | 60 |
+| Royal E | 62 | 70 | 50 |
+| Royal J | 65 | 85 | 60 |
+| Longhorn Wild | 75 | 90 | 20 |
+| Buletti Soltempra | 90 | 95 | 40 |
+
+- **Spawning:** everyone starts each round in their own car (match setting), parked at
+  their corner. Cop cars are police cars.
+- **Getting in and out:** press E at the driver door to get in. Hold E to get out; a ring
+  fills.
+- **Bail-out damage:** getting out above **25 km/h** hurts, more the faster you go (about
+  42 damage at 87 km/h). Slow down first.
+- **Driving:** arcade drifting. The handbrake (Space) slides the back out.
+- **Ramming:** hitting someone on foot above 5 km/h knocks them down for 1.8 s (they
+  can't move or shoot). Cars push each other around; car-on-car hits don't hurt the
+  people inside.
+- **Cover:** the body, roof, pillars and wheels stop bullets. The windshield, side
+  windows and rear window are open, so you can shoot drivers through them. Jump onto a
+  car (hood ~0.9 m, roof ~1.4 m; jumping at it gives you a climb boost) to shoot over
+  hedges.
+
+## The map
+**Gas station block:** one city block with a gas station in the middle, a two-lane road
+around it with concrete medians, and a stadium wall as the boundary.
+- **Shop:**
+  - Shoot out the front windows and jump through over the low sill. Cars smash the glass,
+    but the sill stops them, and bollards block the door.
+  - Behind the shop floor are a storage room, an office, restrooms and a back door.
+  - Windows come back every round.
+- **Pumps, palms, light poles, guard rails, medians:** solid. Cars can't move them.
+- **Hedges** (the long boxy ones in the planters, by the canopy, behind the shop and on
+  the medians): solid. They stop you, cars and bullets.
+- **Bushes** (round spiky mounds in 6 sizes, from one that hides you crouched up to one
+  that swallows a whole rental with you standing next to it): the only plants you can
+  walk into.
+  - Bullets pass through.
+  - Inside one, you and your nameplate are hidden.
+  - On your own screen the bush fades away so you can see out (its shadow stays). It
+    stays faintly visible and turns solid again the moment you leave.
+
+**Training yard:** a grey-box test area with a 1 m floor grid.
+
+## The HUD
+- **Top:**
+  - A compass strip.
+  - The scoreboard: cop side on the left, robber side on the right, with the timer in
+    between and "FIRST TO N" below.
+  - A side with several bots shows "3 × BOT (HARD)" and a dot for each bot still up.
+- **Bottom left:** your name, the segmented armor bar (blue) over the health bar (white),
+  with a red trail when you take damage.
+- **Bottom right:** six boxes, each with its key number in the top-left corner.
+  - **1–2:** your guns, with "mag|reserve" ammo. A lime fill rises while you reload.
+  - **3–6:** your pouch, in the order you set it up, tinted by rarity, with counts.
+  - The item or grenade in use is outlined in lime.
+- **Centre:**
+  - The crosshair: a dot plus four ticks whose gap shows your current spread.
+  - Hit markers (red on a kill), with a different sound for headshots.
+  - The item-use progress bar and "can't use" messages.
+- **Sound indicators:** noises near you show as an icon on a ring around the crosshair,
+  pointing where they come from (top = ahead, bottom = behind). They're more solid the
+  closer they are.
+  - Footsteps: within about 14 m walking, 24 m sprinting, 5 m crouch-walking and 16 m
+    landing a jump.
+  - Car engines: 25 m at idle, up to 70 m at speed.
+  - Your own steps and car don't show. The distances are guesses, in `data/sounds.json`.
+- **Cars:** "E Get in" near a driver door, and the hold-E ring when getting out.
+- **Nameplates** over the other player; bushes, smoke and walls hide them.
+
+## Practising alone: the AI
 Click **Practice vs AI** on the main menu, or pick *AI opponent* in the lobby while you're
 hosting and nobody has joined.
 
-**How many:** pick 1 to 5 bots (next to the difficulty on the main menu or in the lobby).
-They all sit on the other side, with the same difficulty and the same *AI loadout* choice.
-- In Rounds mode a round ends when a whole side is down: you have to drop every bot,
-  and they need to drop you once. Each round they all respawn.
-- In Kills mode their kills add up toward the goal.
-- No friendly fire: the bots' bullets and gas don't hurt each other.
-- The scoreboard shows "3 × BOT (HARD)", with a dot for each bot still up. After the match
-  the bots appear as one card, with their stats added up.
-- The extra bots spawn fanned out beside their side's corner, each with its own car.
+### How many bots
+Pick **1 to 5**. They all sit on the other side, with the same difficulty and the same
+*AI loadout* choice.
+- **Rounds mode:** a round ends when a whole side is down. You have to drop every bot,
+  and they only need to drop you once. A downed bot stays down until the next round.
+- **Kills mode:** the bots' kills add up toward the goal.
+- **No friendly fire:** their bullets and gas don't hurt each other.
+- **Spawning:** the extra bots fan out beside their corner, each with its own car.
+- **After the match:** the bots appear as one card with their stats added up.
 - With someone else in the lobby it's always a 1v1 duel, so bots are off.
 
-Difficulties:
+### Difficulties
 
-- **Easy:** slow to react, loose aim, hip-fires up close, runs and guns. No headshots,
-  no grenades.
-- **Normal:** a decent player (about as strong as the old Hard). Fights from cover with
-  peeks, searches smartly, sneaks up with sights raised, retreats to heal, punishes your
-  reloads and heals, smokes its retreat.
-- **Hard:** quick reactions and flicks, tight tracking, strong recoil control, headshots
-  once its aim settles. It chases you when you run hurt and gasses you out of hiding.
-- **Expert:** the sharpest aim, and it drives. It chases you in its car and rams you when
-  you're not looking its way, and rams your car if you're driving. If you spot it, get
-  rammed, or shoot it up behind the wheel, it slows below 25 km/h, swings its door away
-  from you and gets out (no bail-out damage) to fight from behind its car, smoking the
-  exit if it has smoke.
-- Hard and Expert fight from behind parked cars, and gas you when you sit still healing
-  or crouched behind low cover. Bots only throw what their kit carries.
+| | Easy | Normal | Hard | Expert |
+|---|---|---|---|---|
+| Reaction time | 0.40 s | 0.24 s | 0.18 s | 0.15 s |
+| View cone | 300° | 330° | 360° | 360° |
+| Aggro radius (knows roughly where you are) | 60 m | 90 m | 110 m | 130 m |
+| Senses you behind it within | 22 m | 30 m | 36 m | 42 m |
+| Headshots | no | some | yes | yes |
+| Grenades | none | smoke | smoke + gas | smoke + gas |
+| Drives | no | no | no | yes |
 
-The AI plays by your rules. It uses the same guns, recoil, spread, movement, items and
-grenades, and it only knows what its eyes and ears tell it:
-- It sees you only with a clear line; walls, car bodies, bushes and smoke block it.
-- It hears gunshots and footsteps (sprint, walk and crouch carry different distances).
-- When it loses you, it guesses where you went, except within its aggro radius (60–130 m by
-  difficulty), where it knows roughly where you are even through walls and comes for you.
+- **Easy:** slow to react and loose aim. It hip-fires up close and runs and guns.
+- **Normal:** a decent player.
+  - Fights from cover with peeks and searches smartly.
+  - Sneaks up with sights raised.
+  - Retreats to heal, punishes your reloads and heals, and smokes its retreat.
+- **Hard:**
+  - Quick reactions and flicks, tight tracking and strong recoil control.
+  - Goes for headshots once its aim settles.
+  - Chases you when you run hurt and gasses you out of hiding.
+  - Fights from behind parked cars.
+  - Gasses you when you sit still healing, plating or crouched behind low cover in its
+    view.
+- **Expert:** the sharpest aim, and it drives.
+  - It chases you in its car and rams you on foot when you're not looking its way.
+  - It T-bones your car if you're driving.
+  - It gets out when you spot it, after a ram, or when it's shot up behind the wheel.
+    First it slows below 25 km/h and swings its driver door away from you, then steps
+    out behind the car and smokes the exit if it has smoke.
+  - If you get far away on foot, it walks back to a car and chases again.
 
-Its reactions are fast (0.40 s on Easy down to 0.15 s on Expert), but it never snaps:
-it flicks onto you and then settles. A sharp strafe change still makes it miss for a moment.
+### It plays fair
+It uses the same guns, recoil, spread, movement, items and grenades as you, and it turns
+its own camera. It only knows what its eyes and ears tell it:
+- **Sight:** it sees you only with a clear line. Walls, car bodies, bushes and smoke
+  block it. If you're in a car, it sees you when it can see the car.
+- **Hearing:** gunshots, and footsteps (sprint, walk and crouch carry different
+  distances).
+- **Losing you:** it guesses where you went and searches the likely spots. The exception
+  is its aggro radius, inside which it knows roughly where you are (±2 m) even through
+  walls.
+- **Aim:** it reacts fast but never snaps. It flicks onto you, corrects, then tracks, and
+  a sharp strafe change makes it miss for a moment.
+- **Grenades:** bots only throw what their kit carries. No cop kit has gas, and only
+  Lieutenant I and Captain have smoke, so pick a kit like Enforcer or Kingpin for the
+  bots to see them throw.
 
-How it works and every tuning number: [docs/AI.md](docs/AI.md) and `data/bots.json`.
+How it works, the research behind it, and every tuning number: [docs/AI.md](docs/AI.md)
+and `data/bots.json`.
 
-## Tuning numbers
-Every gameplay number lives in `data/*.json`: guns, armor, healing, cars, grenades,
-movement, camera, and match defaults. Values that are placeholder guesses are listed
-in each file's `_notes` / `unverified` section.
+## After the match
+The VICTORY / DEFEAT banner shows for a few seconds, then everyone gets the **match
+summary**:
+- **The final score:** each side's card, with bots merged into one card.
+- **A side-by-side stats table**, with the better number in lime: rounds, kills, deaths,
+  damage dealt and taken, accuracy, headshots, longest kill, shots fired, healing used,
+  plates used and grenades thrown.
+- **A timeline:** what happened each round (or each kill in Kills mode). It shows who
+  won, with what gun, whether it was a headshot, how far and when.
 
-- **From the Godot editor:** edit the JSON files directly.
-- **From an exported game:** look in the `tuning/defaults/` folder next to the .exe.
-  Copy a file up into `tuning/`, then keep and change only the values you want.
+The host clicks *Back to lobby* to go again.
 
 ## Settings
-Settings & keybinds are on the main menu and in the pause menu (Esc). They save to
+Settings and keybinds are on the main menu and in the pause menu (Esc). They save to
 `%APPDATA%\Godot\app_userdata\Duel Trainer\settings.cfg` and persist between sessions.
-Mouse sensitivity goes down to 0.001 degrees per mouse dot (for high-DPI mice); type an exact value
-in the box next to the slider, and enter your DPI to see the cm-per-360 readout.
+- **Mouse sensitivity** goes down to 0.001 degrees per mouse dot (for high-DPI mice).
+  Type an exact value in the box, and enter your mouse DPI to see the cm-per-360 readout.
+- **Other settings:** aim (ADS) sensitivity multiplier, field of view (horizontal,
+  70–110, game default 90), volume, invert mouse Y, crouch toggle or hold.
+- **Keybinds:** click one, then press the new key or mouse button (Esc cancels).
+  *Reset keybinds* restores the defaults.
+- **The pause menu** also has "Show FPS + speed", *End match* (host) and *Leave session*.
+- **Remembered between sessions:** your robber build, last cop kit, seat, bot count and
+  the AI's kit.
 
-## Tests
+## Tuning numbers
+Every gameplay number lives in `data/*.json`:
+
+| File | What's in it |
+|---|---|
+| `weapons.json` | guns, tiers, recoil, falloff |
+| `armor.json` | vests, health, headshots |
+| `consumables.json` | healing items, plates |
+| `grenades.json` | smoke, gas, throwing |
+| `vehicles.json` | cars |
+| `tuning.json` | movement, camera, driving, bail-out damage, ramming |
+| `sounds.json` | sound distances |
+| `match_defaults.json` | lobby settings and their limits |
+| `kits.json` | cop kits and robber presets |
+| `bots.json` | the AI |
+
+Values that are placeholder guesses are listed in each file's `_notes` / `unverified`
+section. Measured values and how they were measured: [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md).
+
+- **From the Godot editor:** edit the JSON files directly.
+- **From an exported game:** look in the `tuning/defaults/` folder next to the .exe. Copy
+  a file up into `tuning/`, then keep and change only the values you want.
+
+## Tests and dev flags
+Run the unit tests:
 ```bash
 godot --headless --path . -s tests/run_tests.gd
 ```
 
-Dev command-line flags, for testing a full match without clicking through menus:
+The tests cover:
+- combat, armor and plates
+- items and the pouch rules
+- loadout limits
+- match rules, including several bots on one side
+- ballistics and recoil
+- car physics and bail-out damage
+- the AI's aim model and settings
+
+Dev command-line flags let you run a full match without clicking through menus.
+
+Host, and start straight away:
 ```bash
 godot --path . -- --host --name=A --auto-ready --auto-start --set=rounds_to_win:2
 ```
+
+Join, and die every 2 seconds:
 ```bash
 godot --path . -- --join=127.0.0.1 --name=B --auto-ready --die-every=2
 ```
 
-Against the AI (`--bot=easy|normal|hard|expert`); `--dev-self-bot=normal` lets an AI play your
-side too, to watch AI-vs-AI fights; `--bot-debug` prints what the AI is doing each second:
+Against bots (`--bot=easy|normal|hard|expert`, `--bots=1..5`, `--bot-kit=<kit id>|random`):
 ```bash
-godot --path . -- --host --name=A --auto-ready --auto-start --bot=normal --side=robber
+godot --path . -- --host --name=A --auto-ready --auto-start --bot=hard --bots=3 --side=robber
 ```
 
-Lag test for the kit picker: the joiner picks Kingpin at the last moment and the pick
+| Flag | What it does |
+|---|---|
+| `--side=cop\|robber` | your seat |
+| `--dev-kit=<kit id>` | your kit |
+| `--set=key:value,...` | any match setting |
+| `--dev-self-bot=normal` | an AI plays your side too (AI-vs-AI) |
+| `--bot-debug[=seconds]` | prints what each bot sees and decides |
+| `--quit-on-match-end` | prints the summary and quits |
+| `--dev-hurt=N[:gas]` | take N damage when the fight starts |
+| `--dev-press=action@seconds,...` | press keys, e.g. `util_1@0.5` uses pouch box 3 |
+| `--screenshot=out.png --screenshot-delay=S [--screenshot-state=2]` | save a screenshot |
+| `--dev-cam=x,y,z:tx,ty,tz` | a fixed camera for screenshots |
+| `--dev-open=summary [--dev-team=3]` | the post-match screen with made-up data |
+
+Lag test for the kit picker: the joiner picks Kingpin at the last moment, and the pick
 reaches the host 1.5 s late (the round still starts with it):
 ```bash
 godot --path . -- --join=127.0.0.1 --name=B --auto-ready --dev-kit=kingpin --dev-pick-lag=1.5
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's put together.
+## More docs
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is put together.
+- [docs/AI.md](docs/AI.md): the AI, with sources and benchmark results.
+- [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md): numbers measured from gameplay clips.
+- [docs/VIDEO_CHECKLIST.md](docs/VIDEO_CHECKLIST.md): what's still to check in video.
 
 ## Art
-All art and sound is free public-domain (CC0) assets: characters, animations and guns from
-Quaternius, sky and textures from Poly Haven, gun/car/footstep sounds from OpenGameArt.
+All art and sound is free public-domain (CC0):
+- characters, animations and guns from Quaternius
+- sky and textures from Poly Haven
+- gun, car and footstep sounds from OpenGameArt
+
 A few small sounds (hit marker, impacts, tyre squeal) are synthesised for this project.
-Nothing comes from ROB RUN. See [assets/CREDITS.md](assets/CREDITS.md).
+The cars, outfits (including the robber's duffel bag) and icons are built in code. Nothing
+comes from ROB RUN. See [assets/CREDITS.md](assets/CREDITS.md).
