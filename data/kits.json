@@ -2,6 +2,7 @@
   "_notes": [
     "Kits offered in the 5-second equipment pick before each round (the cop's and the robber's own sets).",
     "Each kit is an ordinary loadout (see Loadout); the host still trims it to the match limits.",
+    "At most 4 different utility items (healing, plates, grenades mixed) per kit: the 4 utility slots.",
     "rarity: common (green), rare (purple), legendary (gold) - only the colour of the card.",
     "There is no currency: every kit is free in the trainer. A last 'Custom' card is the kit you built in the lobby."
   ],
@@ -35,9 +36,9 @@
      "items": {"plate": 3, "afak": 1, "painkillers": 2}, "grenades": {"smoke": 1}},
     {"id": "enforcer", "name": "Enforcer", "rarity": "rare",
      "primary": "kl545", "primary_mk": 2, "secondary": "lbr44", "vest": "assault", "vehicle": "longhorn_wild",
-     "items": {"plate": 5, "painkillers_epic": 3, "injector_epic": 1}, "grenades": {"smoke": 1, "gas": 1}},
+     "items": {"plate": 5, "painkillers_epic": 4}, "grenades": {"smoke": 1, "gas": 1}},
     {"id": "kingpin", "name": "Kingpin", "rarity": "legendary",
      "primary": "star_h", "primary_mk": 3, "secondary": "vulture50", "vest": "heavy", "vehicle": "buletti_soltempra",
-     "items": {"plate_legendary": 5, "injector_legendary": 2, "afak": 1}, "grenades": {"smoke": 1, "gas": 1}}
+     "items": {"plate_legendary": 5, "injector_legendary": 3}, "grenades": {"smoke": 1, "gas": 1}}
   ]
 }

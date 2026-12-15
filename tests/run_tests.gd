@@ -211,6 +211,24 @@ func _test_loadout() -> void:
 	eq(int(l.grenades.smoke) + int(l.grenades.get("gas", 0)), 3, "grenades capped")
 	var lm := Loadout.sanitize({"primary": "lm249", "primary_mk": 1}, data, {})
 	eq(int(lm.primary_mk), 2, "LM 249 forced to Mk2")
+	# Utility: 4 slots, any mix of healing, plates and grenades.
+	var many := Loadout.sanitize({"items": {"painkillers": 2, "afak": 1, "plate": 3, "injector_epic": 1},
+		"grenades": {"smoke": 1, "gas": 1}}, data, {})
+	eq(many.slots.size(), 4, "4 utility slots")
+	eq(many.items.size() + many.grenades.size(), 4, "only 4 different utility items kept")
+	var mixed := Loadout.sanitize({"items": {"plate": 2}, "grenades": {"smoke": 1, "gas": 2},
+		"slots": ["gas", "", "plate", "smoke"]}, data, {})
+	eq(mixed.slots, ["gas", "", "plate", "smoke"], "slot order and gaps kept")
+	eq([int(mixed.grenades.gas), int(mixed.grenades.smoke)], [2, 1], "two grenade slots")
+	var nades := Loadout.sanitize({"grenades": {"smoke": 2, "gas": 2}, "slots": ["smoke", "gas"]}, data, {"max_grenades": 3})
+	eq(int(nades.grenades.smoke) + int(nades.grenades.get("gas", 0)), 3, "grenade total still capped across slots")
+	var junk := Loadout.sanitize({"items": {"plate": 1}, "slots": ["laser", "plate", "plate", 5]}, data, {})
+	eq(junk.slots, ["", "plate", "", ""], "unknown or repeated slot entries dropped")
+	for side in ["cop", "robber"]:
+		for k: Dictionary in data.kits(side):
+			var kl: Dictionary = k.get("items", {}).duplicate()
+			kl.merge(k.get("grenades", {}))
+			check(kl.size() <= 4, "kit %s fits in 4 utility slots" % k.id)
 
 
 func _test_weapon_state() -> void:

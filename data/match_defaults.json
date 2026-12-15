@@ -22,7 +22,8 @@
     "suicide_point_to_opponent": true,
     "max_heal_items": 8,
     "max_plates": 8,
-    "max_grenades": 3
+    "max_grenades": 3,
+    "utility_slots": 4
   },
   "schema": [
     {"key": "map", "label": "Map", "type": "enum", "options": ["gas_station", "training_yard"], "option_labels": ["Gas station block", "Training yard (grey box)"]},

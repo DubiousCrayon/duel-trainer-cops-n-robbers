@@ -3,18 +3,20 @@ extends Control
 ## "Gear up": the robber's screen during the countdown before each round. The cop picks
 ## one of the police kits (LoadoutPicker); the robber builds their own loadout here.
 ## Left: what you're carrying (click a slot). Right: the stash for that slot (click to
-## equip, +/- for items and grenades). Quick presets fill everything in one click.
+## equip). Four utility slots take any mix of healing items, plates and grenades,
+## each with a count (+/-). Quick presets fill everything in one click.
 ## Every change is sent at once; you fight with whatever is equipped when the timer
 ## ends, and the build is kept for the next round and the next match.
 
 const LOCK_BEFORE_END_S := 0.35
-const SLOTS := ["primary", "secondary", "vest", "vehicle", "items", "grenades"]
+const SLOTS := ["primary", "secondary", "vest", "vehicle", "util"]
 const SLOT_NAMES := {primary = "Primary", secondary = "Sidearm", vest = "Vest", vehicle = "Getaway car",
-	items = "Healing & plates", grenades = "Grenades"}
+	util = "Utility slot"}
 
 var side := "robber"
 var _loadout: Dictionary = {}
 var _slot := "primary"
+var _util := 0                 # which utility slot is open when _slot == "util"
 var _dev_kit := ""             # --dev-kit=<preset id>: applied at the last moment (lag test)
 var _timer_label: Label
 var _bar: ColorRect
@@ -208,28 +210,34 @@ func _build_gear() -> void:
 	row2.add_child(_labelled("Getaway car", car))
 	_gear.add_child(row2)
 
-	_gear.add_child(_count_row("items", "Healing & plates", _loadout.items, 7))
-	_gear.add_child(_count_row("grenades", "Grenades", _loadout.grenades, 3))
+	_gear.add_child(_utility_row())
 
 
-func _count_row(slot: String, title: String, counts: Dictionary, cells: int) -> Control:
-	var row := UI.hbox(6)
-	var ids := counts.keys().filter(func(id): return int(counts[id]) > 0)
-	for k in cells:
+## The utility slots: any healing item, plate or grenade in each, with its count.
+func _utility_row() -> Control:
+	var row := UI.hbox(8)
+	var slots: Array = _loadout.get("slots", [])
+	for k in slots.size():
+		var id := str(slots[k])
 		var t: UI.Tile
-		if k < ids.size():
-			var id: String = ids[k]
-			t = UI.tile(Icons.item(id), _item_rarity(id), Vector2(66, 66), str(int(counts[id]))) as UI.Tile
-			t.tooltip_text = "%s x%d" % [Data.display_name(slot, id), int(counts[id])]
+		if id != "":
+			var kind := Loadout.utility_kind(id, Data)
+			var n := int(_loadout[kind].get(id, 0))
+			t = UI.tile(Icons.item(id), _item_rarity(id), Vector2(96, 96), str(n), Data.display_name(kind, id)) as UI.Tile
+			t.tooltip_text = "Slot %d: %s x%d" % [k + 1, Data.display_name(kind, id), n]
 		else:
-			t = UI.tile(null, "none", Vector2(66, 66)) as UI.Tile
-		_clickable(t, slot)
+			t = UI.tile(null, "none", Vector2(96, 96), "", "Empty") as UI.Tile
+			t.tooltip_text = "Slot %d: empty" % (k + 1)
+		t.selected = _slot == "util" and _util == k
+		var slot_i := k
+		t.mouse_filter = MOUSE_FILTER_STOP
+		t.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		t.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				_util = slot_i
+				_select_slot("util"))
 		row.add_child(t)
-	var box := _labelled(title, row)
-	if _slot == slot:
-		for t in row.get_children():
-			(t as UI.Tile).selected = true
-	return box
+	return _labelled("Utility  •  %d slots, mix and match healing, plates and grenades" % slots.size(), row)
 
 
 func _slot_tile(slot: String, tex: Texture2D, rarity: String, sz: Vector2, count := "", text := "") -> UI.Tile:
@@ -281,7 +289,8 @@ func _build_stash() -> void:
 					str(_loadout.vehicle) == id, func(): _loadout.vehicle = id))
 				cell.add_child(UI.label("Speed %s  •  Accel %s  •  Handling %s" % [v.top_speed, v.acceleration, v.handling], 13, UI.DIM))
 				g.add_child(cell)
-		"items":
+		"util":
+			_stash_title.text = "UTILITY SLOT %d" % (_util + 1)
 			var heal := 0
 			var plates := 0
 			for id in _loadout.items:
@@ -289,15 +298,13 @@ func _build_stash() -> void:
 					plates += int(_loadout.items[id])
 				else:
 					heal += int(_loadout.items[id])
-			_stash_note.text = "Healing %d / %d    Plates %d / %d" % [heal, int(MatchManager.settings.get("max_heal_items", 8)),
-				plates, int(MatchManager.settings.get("max_plates", 8))]
-			_count_stash("items", Data.item_ids())
-		"grenades":
-			var n := 0
+			var nades := 0
 			for id in _loadout.grenades:
-				n += int(_loadout.grenades[id])
-			_stash_note.text = "%d / %d" % [n, int(MatchManager.settings.get("max_grenades", 3))]
-			_count_stash("grenades", Data.grenade_ids())
+				nades += int(_loadout.grenades[id])
+			var st := MatchManager.settings
+			_stash_note.text = "Healing %d/%d   Plates %d/%d   Grenades %d/%d" % [heal, int(st.get("max_heal_items", 8)),
+				plates, int(st.get("max_plates", 8)), nades, int(st.get("max_grenades", 3))]
+			_utility_stash()
 
 
 func _weapon_stash(slot: String) -> void:
@@ -332,32 +339,88 @@ func _weapon_stash(slot: String) -> void:
 		g.add_child(cell)
 
 
-func _count_stash(kind: String, ids: Array) -> void:
-	var g := _grid(4)
-	var counts: Dictionary = _loadout[kind]
-	for id: String in ids:
-		var n := int(counts.get(id, 0))
-		var cell := UI.vbox(4)
-		var t := UI.tile(Icons.item(id), _item_rarity(id), Vector2(150, 104), str(n) if n > 0 else "", Data.display_name(kind, id)) as UI.Tile
-		t.selected = n > 0
-		t.mouse_filter = MOUSE_FILTER_STOP
-		t.gui_input.connect(func(ev: InputEvent):
-			if ev is InputEventMouseButton and ev.pressed:
-				if ev.button_index == MOUSE_BUTTON_LEFT:
-					_change(func(): counts[id] = n + 1)
-				elif ev.button_index == MOUSE_BUTTON_RIGHT:
-					_change(func(): counts[id] = maxi(0, n - 1)))
-		t.tooltip_text = "Left click: add one  •  Right click: remove one"
-		cell.add_child(t)
-		var pm := UI.hbox(4)
-		var minus := UI.button("−", func(): _change(func(): counts[id] = maxi(0, n - 1)))
-		var plus := UI.button("+", func(): _change(func(): counts[id] = n + 1))
-		minus.size_flags_horizontal = SIZE_EXPAND_FILL
-		plus.size_flags_horizontal = SIZE_EXPAND_FILL
-		pm.add_child(minus)
-		pm.add_child(plus)
-		cell.add_child(pm)
-		g.add_child(cell)
+## Everything that can go in a utility slot. Left click / + puts it in the open slot
+## (or adds one more if it's already there; if it sits in another slot the two swap).
+## Right click / - takes one away; at zero the slot is empty.
+func _utility_stash() -> void:
+	var slots: Array = _loadout.get("slots", [])
+	var here := str(slots[_util]) if _util < slots.size() else ""
+	var top := UI.hbox(8)
+	var empty := UI.button("Empty this slot", func(): _change(func(): _set_count(here, 0)))
+	empty.disabled = here == ""
+	top.add_child(empty)
+	_stash.add_child(top)
+	for group: Array in [["Healing", "heal"], ["Plates", "plate"], ["Grenades", "grenade"]]:
+		_stash.add_child(UI.caption(str(group[0])))
+		var g := _grid(4)
+		var ids: Array = Data.grenade_ids() if group[1] == "grenade" else Data.item_ids().filter(
+			func(i): return (str(Data.tables.consumables.items[i].kind) == "plate") == (group[1] == "plate"))
+		for id: String in ids:
+			g.add_child(_utility_cell(id, slots, here))
+
+
+func _utility_cell(id: String, slots: Array, here: String) -> Control:
+	var kind := Loadout.utility_kind(id, Data)
+	var n := int(_loadout[kind].get(id, 0))
+	var other := slots.find(id)
+	var cell := UI.vbox(4)
+	var count := str(n) if id == here else ""
+	var text := Data.display_name(kind, id)
+	if other >= 0 and id != here:
+		text += "  (slot %d)" % (other + 1)
+	var t := UI.tile(Icons.item(id), _item_rarity(id), Vector2(150, 96), count, text) as UI.Tile
+	t.selected = id == here
+	t.mouse_filter = MOUSE_FILTER_STOP
+	t.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	t.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			if ev.button_index == MOUSE_BUTTON_LEFT:
+				_change(func(): _put(id))
+			elif ev.button_index == MOUSE_BUTTON_RIGHT and id == here:
+				_change(func(): _set_count(id, n - 1)))
+	t.tooltip_text = "Left click: put in slot %d / add one  •  Right click: remove one" % (_util + 1)
+	cell.add_child(t)
+	var pm := UI.hbox(4)
+	var minus := UI.button("−", func(): _change(func(): _set_count(id, n - 1)))
+	var plus := UI.button("+", func(): _change(func(): _put(id)))
+	minus.disabled = id != here
+	minus.size_flags_horizontal = SIZE_EXPAND_FILL
+	plus.size_flags_horizontal = SIZE_EXPAND_FILL
+	pm.add_child(minus)
+	pm.add_child(plus)
+	cell.add_child(pm)
+	return cell
+
+
+## Put `id` in the open utility slot: one more if it's already there, a swap if it's
+## in another slot, otherwise it replaces what was there (starting at 1).
+func _put(id: String) -> void:
+	var slots: Array = _loadout.get("slots", []).duplicate()
+	if _util >= slots.size():
+		return
+	var here := str(slots[_util])
+	if here == id:
+		_set_count(id, int(_loadout[Loadout.utility_kind(id, Data)].get(id, 0)) + 1)
+		return
+	var other := slots.find(id)
+	if other >= 0:
+		slots[other] = here
+	else:
+		if here != "":
+			_set_count(here, 0)
+		_set_count(id, 1)
+	slots[_util] = id
+	_loadout.slots = slots
+
+
+func _set_count(id: String, n: int) -> void:
+	var kind := Loadout.utility_kind(id, Data)
+	if kind == "":
+		return
+	if n > 0:
+		_loadout[kind][id] = n
+	else:
+		_loadout[kind].erase(id)
 
 
 func _grid(cols: int) -> GridContainer:

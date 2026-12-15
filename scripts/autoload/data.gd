@@ -209,7 +209,7 @@ func kits(side: String) -> Array:
 ## A kit as a plain loadout dictionary (what Net.set_loadout takes).
 func kit_loadout(kit: Dictionary) -> Dictionary:
 	var l := {}
-	for k in ["primary", "primary_mk", "secondary", "vest", "vehicle", "items", "grenades"]:
+	for k in ["primary", "primary_mk", "secondary", "vest", "vehicle", "items", "grenades", "slots"]:
 		if kit.has(k):
 			l[k] = kit[k].duplicate(true) if kit[k] is Dictionary else kit[k]
 	return l

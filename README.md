@@ -93,8 +93,11 @@ round and the next match.
   Sergeant II, Lieutenant I, Captain. Click a card or press 1-5. Card colour is the tier:
   green, purple, gold.
 - **Robber:** a **Gear up** screen to build your own loadout. Click a slot on the left
-  (primary, sidearm, vest, getaway car, healing & plates, grenades) and pick from the stash
-  on the right; +/- (or left/right click) for item counts, Mk buttons for the gun tier.
+  (primary, sidearm, vest, getaway car, or one of the **4 utility slots**) and pick from the
+  stash on the right; Mk buttons set the gun tier. Each utility slot takes any healing item,
+  plate or grenade, so you can run e.g. two grenade types plus plates and one heal;
+  +/- (or left/right click) sets the count. Totals per kind still follow the match limits
+  (8 healing, 8 plates, 3 grenades by default).
   *Quick presets* (Street Thief ... Kingpin) fill everything in one click.
 - The kits and presets live in `data/kits.json` if you want to change them.
 - The match setting *Change loadout between rounds* off means you only choose before round 1.

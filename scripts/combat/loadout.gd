@@ -3,10 +3,23 @@ extends RefCounted
 ## A player's kit as a plain Dictionary (easy to send over the network):
 ## {
 ##   "primary": "kl545", "primary_mk": 1, "secondary": "dp9", "vest": "heavy",
-##   "vehicle": "royal_j", "items": {"painkillers": 3, ...}, "grenades": {"smoke": 1, ...}
+##   "vehicle": "royal_j", "items": {"painkillers": 3, ...}, "grenades": {"smoke": 1, ...},
+##   "slots": ["plate", "painkillers", "smoke", ""]   # the 4 utility slots, mixed freely
 ## }
 ## sanitize() is run by the host on every loadout it receives, so nobody can
 ## pick something that doesn't exist or exceed the match limits.
+
+
+const UTILITY_SLOTS := 4
+
+
+## "items" for healing items and plates, "grenades" for grenades, "" for anything else.
+static func utility_kind(id: String, data) -> String:
+	if data.tables.consumables.items.has(id):
+		return "items"
+	if data.tables.grenades.grenades.has(id):
+		return "grenades"
+	return ""
 
 
 static func default_loadout(data) -> Dictionary:
@@ -18,8 +31,9 @@ static func default_loadout(data) -> Dictionary:
 		"secondary": "dp9" if secondaries.has("dp9") else secondaries[0],
 		"vest": "heavy",
 		"vehicle": "royal_j",
-		"items": {"painkillers": 2, "injector_epic": 1, "afak": 1, "plate": 3},
-		"grenades": {"smoke": 1, "gas": 0},
+		"items": {"plate": 3, "painkillers": 2, "afak": 1},
+		"grenades": {"smoke": 1},
+		"slots": ["plate", "painkillers", "afak", "smoke"],
 	}
 	return l
 
@@ -37,30 +51,44 @@ static func sanitize(l: Dictionary, data, settings: Dictionary) -> Dictionary:
 	out.vest = l.vest if data.vest_ids().has(l.get("vest")) else d.vest
 	out.vehicle = l.vehicle if data.vehicle_ids().has(l.get("vehicle")) else d.vehicle
 
+	# Utility: at most `utility_slots` (4) different healing items, plates or grenades,
+	# mixed any way you like. "slots" keeps which item sits in which slot ("" = empty);
+	# "items" and "grenades" hold the counts. The per-kind totals still apply.
 	var item_table: Dictionary = data.tables.consumables.items
-	var heal_left := int(settings.get("max_heal_items", 8))
-	var plate_left := int(settings.get("max_plates", 8))
-	out.items = {}
+	var cap := clampi(int(settings.get("utility_slots", UTILITY_SLOTS)), 1, 8)
 	var wanted: Dictionary = l.get("items", {})
-	for id in data.item_ids():
-		var n := maxi(0, int(wanted.get(id, 0)))
-		if str(item_table[id].kind) == "plate":
-			n = mini(n, plate_left)
-			plate_left -= n
-		else:
-			n = mini(n, heal_left)
-			heal_left -= n
-		if n > 0:
-			out.items[id] = n
-
-	var nade_left := int(settings.get("max_grenades", 3))
-	out.grenades = {}
 	var wanted_g: Dictionary = l.get("grenades", {})
-	for id in data.grenade_ids():
-		var n := mini(maxi(0, int(wanted_g.get(id, 0))), nade_left)
-		nade_left -= n
+	var want := func(id: String) -> int:
+		return maxi(0, int(wanted_g.get(id, 0) if utility_kind(id, data) == "grenades" else wanted.get(id, 0)))
+	var slots: Array = []
+	slots.resize(cap)
+	slots.fill("")
+	var asked: Array = l.get("slots", [])
+	for i in mini(cap, asked.size()):
+		var id := str(asked[i])
+		if utility_kind(id, data) != "" and not slots.has(id) and int(want.call(id)) > 0:
+			slots[i] = id
+	# Anything counted but not placed fills the free slots (kits list items, then grenades).
+	for id: String in data.item_ids() + data.grenade_ids():
+		if not slots.has(id) and int(want.call(id)) > 0 and slots.has(""):
+			slots[slots.find("")] = id
+	var left := {"heal": int(settings.get("max_heal_items", 8)), "plate": int(settings.get("max_plates", 8)),
+		"grenade": int(settings.get("max_grenades", 3))}
+	out.items = {}
+	out.grenades = {}
+	for i in cap:
+		var id := str(slots[i])
+		if id == "":
+			continue
+		var kind := utility_kind(id, data)
+		var bucket := "grenade" if kind == "grenades" else ("plate" if str(item_table[id].kind) == "plate" else "heal")
+		var n := mini(int(want.call(id)), int(left[bucket]))
+		left[bucket] = int(left[bucket]) - n
 		if n > 0:
-			out.grenades[id] = n
+			out[kind][id] = n
+		else:
+			slots[i] = ""
+	out.slots = slots
 	return out
 
 
