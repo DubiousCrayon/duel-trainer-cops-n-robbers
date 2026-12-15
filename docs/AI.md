@@ -250,6 +250,7 @@ the brains swapped):
   ```bash
   godot --headless --path . --fixed-fps 60 --disable-vsync -- --host --bot=expert --auto-ready --auto-start --set=start_in_vehicle:true --dev-dodger=juke --dev-dodger-time=120 --dev-dodger-home=-6,18 --bot-ram-test
   ```
+  - `--dev-dodger-watch` keeps your view on the car (as a player would).
   - Styles: still, walk, strafe (sprints across the car's path, changing direction now
     and then) and juke (wanders, then sprints out of the way as the car arrives).
   - `--bot-ram-test` keeps the AI ramming instead of getting out.

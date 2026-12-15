@@ -16,6 +16,7 @@ const HOME_R := 14.0
 
 var style := "juke"
 var run_s := 90.0
+var watch := false                 # --dev-dodger-watch: keep looking at the AI's car
 var home := Vector3.INF            # --dev-dodger-home=x,z: walk here first, then dodge about it
 var main: Node
 
@@ -97,8 +98,18 @@ func _physics_process(delta: float) -> void:
 	if me.knocked:
 		_release()
 		return
-	me.cam.yaw = 0.0               # face -z: the keys then move along the world axes
-	_press(_keys_for(_choose(delta, me, car)))
+	var want := _choose(delta, me, car)
+	if watch and car:
+		# Keep looking at the car (as you would), and press the keys relative to that view.
+		var to := car.global_position - me.global_position
+		var yaw := atan2(-to.x, -to.z)
+		me.cam.yaw = yaw
+		var f := Vector2(-sin(yaw), -cos(yaw))
+		var r := Vector2(cos(yaw), -sin(yaw))
+		want = Vector2(want.dot(r), -want.dot(f))
+	else:
+		me.cam.yaw = 0.0           # face -z: the keys then move along the world axes
+	_press(_keys_for(want))
 
 
 func _keys_for(want: Vector2) -> Array[String]:

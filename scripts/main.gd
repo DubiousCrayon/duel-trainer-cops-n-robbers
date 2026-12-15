@@ -138,6 +138,7 @@ func _parse_dev_args() -> void:
 		dd.run_s = float(_dev.get("dev-dodger-time", "90"))
 		dd.main = self
 		dd.seed_n = int(_dev.get("dev-dodger-seed", "7"))
+		dd.watch = _dev.has("dev-dodger-watch")
 		if _dev.has("dev-dodger-home"):
 			var hv := str(_dev["dev-dodger-home"]).split_floats(",")
 			dd.home = Vector3(hv[0], 0, hv[1])
