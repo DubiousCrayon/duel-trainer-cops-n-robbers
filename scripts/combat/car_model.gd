@@ -116,6 +116,10 @@ static func engine_rev(speed_frac: float, gears: int) -> Vector2:
 ## Engine loudness between the idling hum (amount 0) and the driving level (amount 1),
 ## mixed as loudness so it swells smoothly instead of jumping at the end.
 static func engine_volume_db(idle_db: float, drive_db: float, amount: float) -> float:
+	return linear_to_db(lerpf(db_to_linear(idle_db), db_to_linear(drive_db), engine_mix(amount)))
+
+
+## How far the engine is from idle toward driving (0..1), eased at both ends.
+static func engine_mix(amount: float) -> float:
 	var t := clampf(amount, 0.0, 1.0)
-	t = t * t * (3.0 - 2.0 * t)
-	return linear_to_db(lerpf(db_to_linear(idle_db), db_to_linear(drive_db), t))
+	return t * t * (3.0 - 2.0 * t)

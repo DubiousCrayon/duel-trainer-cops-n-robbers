@@ -410,6 +410,8 @@ func _test_car_shape() -> void:
 	var r1 := CarModel.engine_rev(0.13, 5)
 	var r2 := CarModel.engine_rev(0.14, 5)
 	check(r2.y == r1.y + 1.0 and r2.x < r1.x, "engine revs drop when it shifts up")
+	check(GameAudio.stream("car/engine_buletti_soltempra_idle") != null, "the supercar has its own idle recording")
+	check(CarModel.engine_mix(0.0) == 0.0 and CarModel.engine_mix(1.0) == 1.0, "idle-to-driving crossfade spans 0..1")
 	check(absf(CarModel.engine_volume_db(-30.0, -15.0, 0.0) + 30.0) < 0.01, "standing still: only the idle hum")
 	check(absf(CarModel.engine_volume_db(-30.0, -15.0, 1.0) + 15.0) < 0.01, "moving: full engine volume")
 	var vol_prev := -100.0

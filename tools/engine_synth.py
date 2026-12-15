@@ -59,6 +59,11 @@ ENGINES = {
     "buletti_soltempra": dict(rpm=3600, cyl=12, uneven=0.05, jitter=0.015,
         res=[[340, 6, 1.0], [880, 3, 0.6], [1900, 1.5, 0.3]], thump=0.25,
         noise=0.16, band=[600, 6000], lp=7000, cycles=36, whine=0.35),
+    # Its idle, recorded at idle revs: a smooth low V12 burble with no intake howl (the
+    # driving loop pitched down sounded like a whistle). The game crossfades the two.
+    "buletti_soltempra_idle": dict(rpm=1050, cyl=12, uneven=0.12, jitter=0.03,
+        res=[[140, 12, 1.0], [380, 6, 0.5], [850, 3, 0.2]], thump=0.6,
+        noise=0.12, band=[200, 2200], lp=2600, cycles=12, rumble=0.12),
 }
 
 

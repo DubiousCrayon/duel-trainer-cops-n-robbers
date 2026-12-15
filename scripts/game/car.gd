@@ -33,6 +33,7 @@ var _grounded := true
 var _smoke: Array[CPUParticles3D] = []
 var _last_vel := Vector3.ZERO
 var _engine: AudioStreamPlayer3D
+var _idle: AudioStreamPlayer3D      # a separate idle recording, for cars that have one
 var _squeal: AudioStreamPlayer3D
 var _slide := 0.0
 var _rear_wheels: Array[Vector3] = []
@@ -80,6 +81,8 @@ func setup(owner_peer: int, vid: String, color: Color, is_police := false) -> vo
 	var ecfg: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
 	var key := "car/engine_" + vehicle_id
 	_engine = GameAudio.make_loop(key if GameAudio.stream(key) else "car/engine_loop", self, float(ecfg.get("max_m", 70.0)))
+	if GameAudio.stream(key + "_idle"):
+		_idle = GameAudio.make_loop(key + "_idle", self, float(ecfg.get("max_m", 70.0)))
 	_squeal = GameAudio.make_loop("fx/tyre_squeal_loop", self, 60.0)
 
 
@@ -272,6 +275,11 @@ func _process(_delta: float) -> void:
 	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
 	var running := driver != 0
 	if _engine and _engine.stream:
+		if _idle and running != _idle.playing:
+			if running:
+				_idle.play()
+			else:
+				_idle.stop()
 		if running and not _engine.playing:
 			_engine.play()
 			_engine_load = 0.0
@@ -298,7 +306,16 @@ func _process(_delta: float) -> void:
 			var drive_db := float(eng.get("db", cfg.get("engine_db", -17.0))) + rev.x * 3.0 + gas * 2.0 - _shift_dip * 3.0
 			var idle_db := float(eng.get("idle_db", drive_db - 14.0))
 			_engine.pitch_scale = lerpf(float(eng.get("idle_pitch", cfg.get("idle_pitch", 0.75))), float(eng.get("top_pitch", cfg.get("top_pitch", 1.9))), rev.x)
-			_engine.volume_db = CarModel.engine_volume_db(idle_db, drive_db, _engine_load) + linear_to_db(maxf(0.001, _engine_fade))
+			var fade_db := linear_to_db(maxf(0.001, _engine_fade))
+			if _idle:
+				# Crossfade the idle recording into the driving one as it gets moving.
+				var mix := CarModel.engine_mix(_engine_load)
+				_idle.volume_db = idle_db + linear_to_db(maxf(0.001, 1.0 - mix)) + fade_db
+				_idle.pitch_scale = lerpf(1.0, 1.35, clampf(rev.x * 2.0, 0.0, 1.0))
+				_idle.max_distance = _engine.max_distance
+				_engine.volume_db = drive_db + linear_to_db(maxf(0.001, mix)) + fade_db
+			else:
+				_engine.volume_db = CarModel.engine_volume_db(idle_db, drive_db, _engine_load) + fade_db
 			_engine.max_distance = minf(float(src.get("max_m", 70.0)), float(src.get("idle_m", 25.0)) + float(src.get("per_kmh_m", 0.3)) * kmh)
 	if _squeal and _squeal.stream:
 		if _slide > 0.0 and not _squeal.playing:

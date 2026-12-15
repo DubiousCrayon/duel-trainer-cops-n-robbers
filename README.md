@@ -268,7 +268,7 @@ number. Set 100 for full speed.
   and the van's step are diamond plate, and tyres have a tread.
 - **Engine sound:** each car has its own engine loop. Sitting in a parked car it only
   hums quietly (a different hum per car: the muscle car rumbles, the rental barely
-  whispers). Once you move it swells up to full volume over a second or two, and settles
+  whispers, the supercar has its own idle recording, a low V12 burble). Once you move it swells up to full volume over a second or two, and settles
   back to the hum when you stop. The pitch climbs through the gears and drops at each
   shift (4 gears in the van and the muscle car, 7 in the supercar).
 

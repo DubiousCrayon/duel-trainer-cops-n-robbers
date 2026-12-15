@@ -23,7 +23,8 @@ project (the mask is baked by `tools/bake_clothing_mask.py`).
 for this project by `tools/synth_fx_sounds.py`. Gunshots were trimmed to one shot and
 normalised with `tools/cut_gun_sound.py`.
 
-`assets/audio/car/engine_<car>.ogg` (one engine per car) is synthesised for this project
+`assets/audio/car/engine_<car>.ogg` (one engine per car, plus a separate idle for the
+supercar) is synthesised for this project
 by `tools/engine_synth.py`. Tyre tread, grilles and the paint's orange-peel ripple are
 drawn in code (`scripts/game/car_look.gd`).
 
