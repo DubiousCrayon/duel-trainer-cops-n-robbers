@@ -266,9 +266,11 @@ number. Set 100 for full speed.
   pickup's stripe, the muscle car's racing stripes, the supercar's mirrors and wing ends.
   Seats are fabric (leather in the muscle car and supercar), the pickup's running boards
   and the van's step are diamond plate, and tyres have a tread.
-- **Engine sound:** each car has its own engine loop. The pitch climbs through the gears
-  and drops at each shift (4 gears in the van and the muscle car, 7 in the supercar), and
-  it gets louder on the throttle.
+- **Engine sound:** each car has its own engine loop. Sitting in a parked car it only
+  hums quietly (a different hum per car: the muscle car rumbles, the rental barely
+  whispers). Once you move it swells up to full volume over a second or two, and settles
+  back to the hum when you stop. The pitch climbs through the gears and drops at each
+  shift (4 gears in the van and the muscle car, 7 in the supercar).
 
 - **Spawning:** everyone starts each round in their own car (match setting), parked at
   their corner. Cop cars are police cars.

@@ -38,6 +38,8 @@ var _slide := 0.0
 var _rear_wheels: Array[Vector3] = []
 var _gear := 0
 var _shift_dip := 0.0
+var _engine_load := 0.0              # 0 = idling hum, 1 = full drive volume (eases in)
+var _engine_fade := 0.0              # fades the engine in when someone gets in
 
 ## Tyres: sliding sideways faster than this (m/s) smokes and leaves marks.
 const SLIDE_SMOKE_MS := 2.6
@@ -272,6 +274,8 @@ func _process(_delta: float) -> void:
 	if _engine and _engine.stream:
 		if running and not _engine.playing:
 			_engine.play()
+			_engine_load = 0.0
+			_engine_fade = 0.0
 		elif not running and _engine.playing:
 			_engine.stop()
 		if running:
@@ -284,9 +288,17 @@ func _process(_delta: float) -> void:
 				_shift_dip = 1.0            # a short lift at each upshift
 			_gear = int(rev.y)
 			_shift_dip = maxf(0.0, _shift_dip - _delta * 6.0)
-			var load := clampf(absf(throttle), 0.0, 1.0)
+			# Sitting still it only hums; it gets loud as the car gets moving, easing in over
+			# a second or two (and a touch louder on the throttle even when stopped).
+			var gas := clampf(absf(throttle), 0.0, 1.0)
+			var want := clampf(f * 3.0 + gas * 0.25, 0.0, 1.0)
+			var rate := float(cfg.get("load_rise_per_s", 0.7)) if want > _engine_load else float(cfg.get("load_fall_per_s", 1.2))
+			_engine_load = move_toward(_engine_load, want, rate * _delta)
+			_engine_fade = minf(1.0, _engine_fade + _delta * 2.5)
+			var drive_db := float(eng.get("db", cfg.get("engine_db", -17.0))) + rev.x * 3.0 + gas * 2.0 - _shift_dip * 3.0
+			var idle_db := float(eng.get("idle_db", drive_db - 14.0))
 			_engine.pitch_scale = lerpf(float(eng.get("idle_pitch", cfg.get("idle_pitch", 0.75))), float(eng.get("top_pitch", cfg.get("top_pitch", 1.9))), rev.x)
-			_engine.volume_db = float(eng.get("db", cfg.get("engine_db", -17.0))) + rev.x * 3.0 + load * 2.0 - _shift_dip * 3.0
+			_engine.volume_db = CarModel.engine_volume_db(idle_db, drive_db, _engine_load) + linear_to_db(maxf(0.001, _engine_fade))
 			_engine.max_distance = minf(float(src.get("max_m", 70.0)), float(src.get("idle_m", 25.0)) + float(src.get("per_kmh_m", 0.3)) * kmh)
 	if _squeal and _squeal.stream:
 		if _slide > 0.0 and not _squeal.playing:

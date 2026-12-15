@@ -111,3 +111,11 @@ static func engine_rev(speed_frac: float, gears: int) -> Vector2:
 	# First gear revs from idle; higher gears drop back to ~55% revs after a shift.
 	var start := 0.0 if g == 0 else 0.55
 	return Vector2(lerpf(start, 1.0, p) * lerpf(0.82, 1.0, f), g)
+
+
+## Engine loudness between the idling hum (amount 0) and the driving level (amount 1),
+## mixed as loudness so it swells smoothly instead of jumping at the end.
+static func engine_volume_db(idle_db: float, drive_db: float, amount: float) -> float:
+	var t := clampf(amount, 0.0, 1.0)
+	t = t * t * (3.0 - 2.0 * t)
+	return linear_to_db(lerpf(db_to_linear(idle_db), db_to_linear(drive_db), t))

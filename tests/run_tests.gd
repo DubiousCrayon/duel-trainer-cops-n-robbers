@@ -410,6 +410,15 @@ func _test_car_shape() -> void:
 	var r1 := CarModel.engine_rev(0.13, 5)
 	var r2 := CarModel.engine_rev(0.14, 5)
 	check(r2.y == r1.y + 1.0 and r2.x < r1.x, "engine revs drop when it shifts up")
+	check(absf(CarModel.engine_volume_db(-30.0, -15.0, 0.0) + 30.0) < 0.01, "standing still: only the idle hum")
+	check(absf(CarModel.engine_volume_db(-30.0, -15.0, 1.0) + 15.0) < 0.01, "moving: full engine volume")
+	var vol_prev := -100.0
+	var vol_ok := true
+	for i in 11:
+		var v := CarModel.engine_volume_db(-30.0, -15.0, i / 10.0)
+		vol_ok = vol_ok and v >= vol_prev
+		vol_prev = v
+	check(vol_ok, "engine swells steadily from hum to full")
 	check(CarModel.engine_rev(1.0, 5).x > 0.95 and int(CarModel.engine_rev(1.0, 5).y) == 4, "top speed: top gear, near the redline")
 
 
