@@ -190,7 +190,8 @@ func _handle_result(res: Dictionary) -> void:
 	elif res.round_over:
 		_set_state(State.ROUND_END, float(settings.round_end_delay_s), res)
 	else:
-		_respawns[res.victim] = float(settings.respawn_delay_s)
+		if not rounds_mode:          # Rounds mode: one life; you're out until the next round
+			_respawns[res.victim] = float(settings.respawn_delay_s)
 		_set_state(state, time_left, res)
 
 
