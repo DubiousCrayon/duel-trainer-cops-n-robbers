@@ -12,8 +12,10 @@ signal players_changed
 
 const DEFAULT_PORT := 24565
 const PROTOCOL_VERSION := 1
-## The AI opponent's id in `players` (never a real network peer: the host runs it).
+## The AI opponents' ids in `players` (never real network peers: the host runs them):
+## BOT_ID, BOT_ID + 1, ... up to MAX_BOTS of them, all on the same side.
 const BOT_ID := 900000001
+const MAX_BOTS := 5
 
 ## peer_id -> {"name": String, "ready": bool, "loadout": Dictionary}
 var players: Dictionary = {}
@@ -54,11 +56,29 @@ func opponent_id() -> int:
 
 
 func is_bot(id: int) -> bool:
-	return id == BOT_ID
+	return id >= BOT_ID and id < BOT_ID + MAX_BOTS
 
 
 func has_bot() -> bool:
 	return players.has(BOT_ID)
+
+
+func bot_ids() -> Array:
+	var out := []
+	for i in MAX_BOTS:
+		if players.has(BOT_ID + i):
+			out.append(BOT_ID + i)
+	return out
+
+
+func bot_count() -> int:
+	return bot_ids().size()
+
+
+## Everyone on the other side from id (alive or not).
+func enemies_of(id: int) -> Array:
+	var side := side_of(id)
+	return players.keys().filter(func(o): return o != id and (side == "" or side_of(o) != side))
 
 
 ## The peer that simulates a player or car: the bot runs on the host.
@@ -66,22 +86,37 @@ func sim_peer(id: int) -> int:
 	return 1 if is_bot(id) else id
 
 
-## Host, in the lobby: add (or change) the AI opponent. difficulty "" removes it.
-func set_bot(difficulty: String) -> void:
+## Host, in the lobby: add (or change) the AI opponents. difficulty "" removes them.
+## count: how many (1-5; -1 = keep the current number). They all sit on one side.
+func set_bot(difficulty: String, count := -1) -> void:
 	if not is_host():
 		return
-	if difficulty == "":
-		players.erase(BOT_ID)
-	else:
+	var side := side_of(BOT_ID) if has_bot() else other_side(side_of(1))
+	if count < 0:
+		count = bot_count() if has_bot() else Settings.bot_count
+	count = clampi(count, 1, MAX_BOTS)
+	for id in bot_ids():
+		players.erase(id)
+	if difficulty != "":
+		Settings.bot_count = count
+		Settings.save()
 		var bots: Dictionary = Data.tables.get("bots", {})
-		var p := _new_player(str(bots.get("names", {}).get(difficulty, "Bot")))
-		p.ready = true
-		p.bot = difficulty
-		p.loadout = Loadout.sanitize(bot_loadout(), Data, MatchManager.settings)
-		p.side = side_of(BOT_ID) if has_bot() else other_side(side_of(1))
-		players[BOT_ID] = p
+		var base := str(bots.get("names", {}).get(difficulty, "Bot"))
+		for i in count:
+			var p := _new_player(base if count == 1 else "%s %d" % [base, i + 1])
+			p.ready = true
+			p.bot = difficulty
+			p.loadout = Loadout.sanitize(bot_loadout(), Data, MatchManager.settings)
+			p.side = side
+			players[BOT_ID + i] = p
 		_restore_bot_kit()
 	_broadcast_players()
+
+
+## Host: change how many AI opponents there are (same level).
+func set_bot_count(count: int) -> void:
+	if has_bot():
+		set_bot(bot_difficulty(), count)
 
 
 func bot_difficulty() -> String:
@@ -114,9 +149,10 @@ func _restore_bot_kit() -> void:
 	for k: Dictionary in Data.kits(side):
 		if str(k.id) == kit:
 			found = k
-	players[BOT_ID].bot_kit = kit if not found.is_empty() else ""
-	if not found.is_empty():
-		players[BOT_ID].loadout = Loadout.sanitize(Data.kit_loadout(found), Data, MatchManager.settings)
+	for id in bot_ids():
+		players[id].bot_kit = kit if not found.is_empty() else ""
+		if not found.is_empty():
+			players[id].loadout = Loadout.sanitize(Data.kit_loadout(found), Data, MatchManager.settings)
 
 
 ## The bot carries a random main gun each time it's added.
@@ -143,21 +179,23 @@ static func other_side(side: String) -> String:
 	return "robber" if side == "cop" else "cop"
 
 
-## Who sits in that seat (0 = open).
+## Who sits in that seat (0 = open). With several AIs on a side, the first one.
 func seat_holder(side: String) -> int:
-	for id in players:
+	var ids := players.keys()
+	ids.sort()
+	for id in ids:
 		if side_of(id) == side:
 			return id
 	return 0
 
 
-## Seated players, cop first: the order for spawns, colours and the scoreboard.
+## Seated players, cop side first: the order for spawns, colours and the scoreboard.
 func seat_order() -> Array:
 	var out := []
 	for s in SIDES:
-		var id := seat_holder(s)
-		if id != 0:
-			out.append(id)
+		var ids := players.keys().filter(func(id): return side_of(id) == s)
+		ids.sort()
+		out.append_array(ids)
 	var rest: Array = players.keys().filter(func(id): return not out.has(id))
 	rest.sort()
 	return out + rest
@@ -188,7 +226,8 @@ func _apply_side(id: int, side: String) -> void:
 	if holder != 0:
 		if not is_bot(holder):
 			return
-		players[holder].side = was if was != "" else other_side(side)
+		for b in bot_ids():          # the AIs move together
+			players[b].side = was if was != "" else other_side(side)
 	players[id].side = side
 	players[id].ready = is_bot(id)
 	_restore_bot_kit()     # the bot may have changed sides: its kit list is the other side's

@@ -213,9 +213,23 @@ func _place_all() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dev-spawn="):      # test: x,z,yaw_deg for this game's player
 			dev_spawn = arg.trim_prefix("--dev-spawn=")
+	# One spawn per side; extra people on a side (several AIs) fan out beside and a little
+	# ahead of it, each with room for their car.
+	var side_spawn := {}
+	var side_n := {}
 	for i in ids.size():
 		var p: Player = players[ids[i]]
-		var sp: Transform3D = spawns[i % spawns.size()]
+		var side := Net.side_of(ids[i])
+		if side == "" or not side_spawn.has(side):
+			side_spawn[side if side != "" else str(i)] = side_spawn.size()
+		var key := side if side != "" else str(i)
+		var k := int(side_n.get(key, 0))
+		side_n[key] = k + 1
+		var sp: Transform3D = spawns[int(side_spawn[key]) % spawns.size()]
+		if k > 0:
+			var row := (k + 1) / 2
+			var lr := -1.0 if k % 2 == 1 else 1.0
+			sp.origin += sp.basis.x * lr * 6.5 * row - sp.basis.z * 4.0 * row
 		if dev_spawn != "" and p.is_local:
 			var v := dev_spawn.split_floats(",")
 			sp = Transform3D(Basis(Vector3.UP, deg_to_rad(v[2])), Vector3(v[0], 0.1, v[1]))
@@ -327,16 +341,15 @@ func _respawn() -> void:
 	_respawn_player(local_player)
 
 
-## Back in at the spawn farthest from the other player.
+## Back in at the spawn farthest from the nearest enemy.
 func _respawn_player(me: Player) -> void:
-	var opp: Player = null
-	for q in players.values():
-		if q != me:
-			opp = q
+	var foes: Array = Net.enemies_of(me.peer_id).filter(func(id): return players.has(id))
 	var best: Transform3D = world.spawns[0]
 	var best_d := -1.0
 	for sp in world.spawns:
-		var d := (sp as Transform3D).origin.distance_to(opp.global_position) if opp else 0.0
+		var d := INF if not foes.is_empty() else 0.0
+		for id in foes:
+			d = minf(d, (sp as Transform3D).origin.distance_to((players[id] as Player).global_position))
 		if d > best_d:
 			best_d = d
 			best = sp

@@ -9,6 +9,7 @@ var _ready_btn: Button
 var _start_btn: Button
 var _bot_row: HBoxContainer
 var _bot_pick: OptionButton
+var _bot_count_pick: OptionButton
 var _bot_kit_row: HBoxContainer
 var _bot_kit_pick: OptionButton
 var _bot_kit_side := ""          # which side's kits the list holds
@@ -52,6 +53,15 @@ func _ready() -> void:
 	_bot_pick.size_flags_horizontal = SIZE_EXPAND_FILL
 	_bot_pick.item_selected.connect(func(_i): Net.set_bot(UI.selected_id(_bot_pick)))
 	_bot_row.add_child(_bot_pick)
+	# How many: you against 1-5 AIs, all on the other side.
+	var counts := []
+	for n in range(1, Net.MAX_BOTS + 1):
+		counts.append([str(n), "1 bot" if n == 1 else "%d bots" % n])
+	_bot_count_pick = UI.options(counts, str(Settings.bot_count))
+	_bot_count_pick.custom_minimum_size = Vector2(100, 0)
+	_bot_count_pick.size_flags_horizontal = SIZE_SHRINK_END
+	_bot_count_pick.item_selected.connect(func(_i): Net.set_bot_count(int(UI.selected_id(_bot_count_pick))))
+	_bot_row.add_child(_bot_count_pick)
 	left.add_child(_bot_row)
 	# The AI's gear (bot matches only; a real opponent picks their own).
 	_bot_kit_row = UI.hbox(8)
@@ -145,6 +155,10 @@ func _refresh_players() -> void:
 	for i in _bot_pick.item_count:
 		if str(_bot_pick.get_item_metadata(i)) == Net.bot_difficulty():
 			_bot_pick.select(i)
+	_bot_count_pick.visible = Net.has_bot()
+	for i in _bot_count_pick.item_count:
+		if int(_bot_count_pick.get_item_metadata(i)) == maxi(1, Net.bot_count()):
+			_bot_count_pick.select(i)
 	_refresh_bot_kit()
 	_start_btn.disabled = not MatchManager.can_start()
 	_start_btn.text = "START MATCH" if Net.players.size() >= 2 else "START SOLO (TEST)"
@@ -223,7 +237,10 @@ func _seat(side: String, id: int) -> Control:
 		col.add_child(UI.label(hint, 14, UI.DIM))
 	else:
 		var p: Dictionary = Net.players[id]
-		top.add_child(UI.heading(str(p.name), 26))
+		var title := str(p.name)
+		if Net.is_bot(id) and Net.bot_count() > 1:
+			title = "%d × %s" % [Net.bot_count(), Data.tables.get("bots", {}).get("names", {}).get(str(p.get("bot", "")), "Bot")]
+		top.add_child(UI.heading(title, 26))
 		var tags := []
 		if id == 1:
 			tags.append("host")

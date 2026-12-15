@@ -198,6 +198,29 @@ func _test_match_rules() -> void:
 	r.on_kill(2, 1)
 	e = r.on_time_up()
 	check(e.match_over and e.winner == 0, "time up with tie = draw")
+	# You (robber) against three AIs (cop): a round ends when a whole side is down.
+	var sides := {1: "robber", 11: "cop", 12: "cop", 13: "cop"}
+	r.setup({"mode": "rounds", "rounds_to_win": 2}, [1, 11, 12, 13], sides)
+	e = r.on_kill(1, 11)
+	check(not e.round_over, "1 of 3 AIs down: round goes on")
+	r.on_kill(1, 12)
+	e = r.on_kill(1, 13)
+	check(e.round_over and e.winner_side == "robber" and e.winner == 1, "all 3 AIs down: your round")
+	r.new_round()
+	e = r.on_kill(12, 1)
+	check(e.round_over and e.winner_side == "cop", "you down: their round")
+	eq([r.side_score("robber"), r.side_score("cop")], [1, 1], "side scores 1-1")
+	eq([int(r.scores[11].rounds), int(r.scores[13].rounds)], [1, 1], "every AI on the side gets the round")
+	r.new_round()
+	e = r.on_kill(1, 1)
+	check(e.round_over and e.winner_side == "cop" and e.match_over, "self-kill gives the round to the other side")
+	r.setup({"mode": "kills", "kills_to_win": 3}, [1, 11, 12], {1: "cop", 11: "robber", 12: "robber"})
+	r.on_kill(11, 1)
+	r.on_kill(12, 1)
+	e = r.on_kill(1, 11)
+	check(not e.match_over, "kills mode: 2 vs 1")
+	e = r.on_kill(11, 1)
+	check(e.match_over and e.winner_side == "robber", "team kills add up to the goal")
 
 
 func _test_loadout() -> void:

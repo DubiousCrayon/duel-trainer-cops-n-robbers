@@ -12,6 +12,7 @@ const LOSS_RED := Color(0.95, 0.35, 0.3)
 var _sum: Dictionary = {}
 var _ids: Array = []          # [left, right]: cop first
 var _winner := 0
+var _scores: Dictionary = {}  # MatchManager.scores, plus a merged entry per side of several
 
 
 func _ready() -> void:
@@ -21,13 +22,19 @@ func _ready() -> void:
 	var ev: Dictionary = MatchManager.last_event
 	_sum = ev.get("summary", {})
 	_winner = int(ev.get("winner", 0))
+	_scores = MatchManager.scores.duplicate(true)
 	var players: Dictionary = _sum.get("players", {})
 	for side in ["cop", "robber"]:
+		var team := []
 		for id in players:
 			if str(players[id].get("side", "")) == side:
-				_ids.append(int(id))
+				team.append(int(id))
+		if team.size() > 1:
+			_ids.append(_merge_team(side, team, -1 - _ids.size()))
+		else:
+			_ids.append_array(team)
 	for id in players:
-		if not _ids.has(int(id)):
+		if not _ids.has(int(id)) and str(players[id].get("side", "")) == "":
 			_ids.append(int(id))
 
 	var me := Net.my_id()
@@ -88,9 +95,36 @@ func _ready() -> void:
 	add_child(UI.margins(page, 32))
 
 
+## A side with several people (you against several AIs) is shown as one card and one
+## column: its stats added up (longest kill: the longest). Returns its made-up id.
+func _merge_team(side: String, team: Array, tid: int) -> int:
+	var sum := {"side": side, "name": "", "longest_kill_m": 0.0}
+	var sc := {"rounds": 0, "kills": 0, "deaths": 0}
+	var first := _p(int(team[0]))
+	var bots: Dictionary = Data.tables.get("bots", {}).get("names", {})
+	var base := str(first.get("name", "AI")).trim_suffix(" 1")
+	sum.name = "%d × %s" % [team.size(), bots.get(str(Net.players.get(int(team[0]), {}).get("bot", "")), base)]
+	for id: int in team:
+		var p := _p(id)
+		for key in p:
+			if key == "longest_kill_m":
+				sum[key] = maxf(float(sum[key]), float(p[key]))
+			elif (p[key] is int or p[key] is float) and key != "side":
+				sum[key] = float(sum.get(key, 0)) + float(p[key])
+		var ms: Dictionary = MatchManager.scores.get(id, {})
+		sc.rounds = maxi(int(sc.rounds), int(ms.get("rounds", 0)))
+		sc.kills += int(ms.get("kills", 0))
+		sc.deaths += int(ms.get("deaths", 0))
+		if id == _winner:
+			_winner = tid
+	(_sum.players as Dictionary)[tid] = sum
+	_scores[tid] = sc
+	return tid
+
+
 func _subtitle() -> String:
 	var parts := []
-	var scores: Dictionary = MatchManager.scores
+	var scores: Dictionary = _scores
 	var rounds_mode := str(MatchManager.settings.get("mode", "rounds")) == "rounds"
 	if _ids.size() >= 2:
 		var key := "rounds" if rounds_mode else "kills"
@@ -120,7 +154,7 @@ func _player_card(id: int, mirror: bool) -> Control:
 	var p: Dictionary = _p(id)
 	var side := str(p.get("side", ""))
 	var rounds_mode := str(MatchManager.settings.get("mode", "rounds")) == "rounds"
-	var score := int(MatchManager.scores.get(id, {}).get("rounds" if rounds_mode else "kills", 0))
+	var score := int(_scores.get(id, {}).get("rounds" if rounds_mode else "kills", 0))
 	var row := UI.hbox(16)
 	var info := UI.vbox(2)
 	var badge := UI.label(" %s " % side.to_upper(), 15, Color.WHITE)

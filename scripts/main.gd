@@ -77,7 +77,7 @@ func _on_match_state(s: int) -> void:
 #         --dev-kit=<kit id> --dev-pick-lag=S  (pick at the last moment / send the pick late)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
-#         --bot=easy|normal|hard|expert  (host: add the AI opponent)
+#         --bot=easy|normal|hard|expert  (host: add the AI opponent)  --bots=N  (1-5 of them)
 #         --side=cop|robber  (host: your seat; a joiner with --auto-ready takes the open one)
 #         --bot-kit=<kit id>|random  (host: the AI's loadout)
 
@@ -101,7 +101,7 @@ func _parse_dev_args() -> void:
 				if p.size() == 2:
 					MatchManager.set_setting(p[0], p[1] if not p[1].is_valid_float() else float(p[1]))
 		if _dev.has("bot"):
-			Net.set_bot(str(_dev.bot))
+			Net.set_bot(str(_dev.bot), int(_dev.get("bots", 1)))
 			if _dev.has("bot-kit"):         # the AI's kit id ("random" = a new one each round)
 				Net.set_bot_kit("" if str(_dev["bot-kit"]) == "random" else str(_dev["bot-kit"]))
 	elif _dev.has("join"):
@@ -192,12 +192,19 @@ func _parse_dev_args() -> void:
 
 
 ## --dev-open=summary: a made-up 3-1 match, to look at the post-match screen.
+## --dev-team=N: against N AIs instead of one person.
 func _fake_summary() -> void:
 	var st := MatchStats.new()
 	var me := Net.my_id()
-	st.begin({me: {"name": "You", "side": "cop"}, 2: {"name": "Brother", "side": "robber"}}, 0.0)
+	var team := int(_dev.get("dev-team", 0))
+	var foes := [2] if team <= 0 else range(Net.BOT_ID, Net.BOT_ID + team)
+	var who := {me: {"name": "You", "side": "cop"}}
+	for i in foes.size():
+		who[foes[i]] = {"name": "Brother" if team <= 0 else "Bot (Hard) %d" % (i + 1), "side": "robber"}
+	st.begin(who, 0.0)
 	var t := 10.0
-	for r in [[me, 2, "AP Scalar", true, 18.0], [2, me, "KL-545", false, 31.0], [me, 2, "AP Scalar", false, 9.0], [me, 2, "DP-9", true, 6.5]]:
+	var f := func(i: int) -> int: return int(foes[i % foes.size()])
+	for r in [[me, f.call(0), "AP Scalar", true, 18.0], [f.call(1), me, "KL-545", false, 31.0], [me, f.call(2), "AP Scalar", false, 9.0], [me, f.call(3), "DP-9", true, 6.5]]:
 		st.round_started(t)
 		for i in 30:
 			st.shot(r[0], 1)
@@ -214,7 +221,9 @@ func _fake_summary() -> void:
 		st.kill(r[0], r[1], st.rounds.size() + 1, t)
 		st.round_over(st.rounds.size() + 1, r[0], t)
 		t += 15.0
-	MatchManager.scores = {me: {"rounds": 3, "kills": 3, "deaths": 1}, 2: {"rounds": 1, "kills": 1, "deaths": 3}}
+	MatchManager.scores = {me: {"rounds": 3, "kills": 3, "deaths": 1}}
+	for id in foes:
+		MatchManager.scores[id] = {"rounds": 1, "kills": 1 if id == f.call(1) else 0, "deaths": 1}
 	MatchManager.last_event = {"type": "kill", "winner": me, "summary": st.to_dict(t)}
 
 

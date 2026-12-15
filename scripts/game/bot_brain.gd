@@ -171,11 +171,32 @@ func cfg_f(key: String, def: float) -> float:
 	return float(_cfg.get(key, def))
 
 
+## Who it's fighting: the enemy it's already on while they're up, else the nearest one
+## still up (you, when it's you against several AIs).
+var _target_id := 0
+
+
 func _opponent() -> Player:
-	for p in arena.players.values():
-		if p != player:
-			return p
-	return null
+	var cur: Player = arena.players.get(_target_id)
+	if cur and not cur.dead and Net.side_of(cur.peer_id) != Net.side_of(player.peer_id):
+		return cur
+	var best: Player = null
+	var best_d := INF
+	for id in Net.enemies_of(player.peer_id):
+		var p: Player = arena.players.get(id)
+		if p == null:
+			continue
+		var d := p.global_position.distance_to(player.global_position) + (1000.0 if p.dead else 0.0)
+		if d < best_d:
+			best = p
+			best_d = d
+	if best == null:
+		for p in arena.players.values():
+			if p != player:
+				best = p
+	if best and not best.dead:
+		_target_id = best.peer_id
+	return best
 
 
 func _physics_process(delta: float) -> void:

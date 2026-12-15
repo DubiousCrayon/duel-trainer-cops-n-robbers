@@ -89,7 +89,10 @@ func can_start() -> bool:
 func start_match() -> void:
 	if not can_start():
 		return
-	rules.setup(settings, Net.players.keys())
+	var sides := {}
+	for id in Net.players:
+		sides[id] = Net.side_of(id)
+	rules.setup(settings, Net.players.keys(), sides)
 	var who := {}
 	for id in Net.players:
 		who[id] = {"name": Net.player_name(id), "side": Net.side_of(id)}
@@ -166,6 +169,7 @@ func on_player_left(_id: int) -> void:
 
 func _next_round() -> void:
 	round_number += 1
+	rules.new_round()
 	_set_state(State.COUNTDOWN, float(settings.pre_round_countdown_s))
 
 

@@ -161,10 +161,17 @@ func _draw_compass(vp: Vector2, k: float) -> void:
 		_text(Vector2(x - 40 * k, y + 5 * k), s, size, Color(1, 1, 1, fade), HORIZONTAL_ALIGNMENT_CENTER, 80 * k)
 
 
-## Scoreboard: [COP  name  score] [timer] [score  name  ROBBER].
+## Scoreboard: [COP  name  score] [timer] [score  name  ROBBER]. A side with several
+## people (you against several AIs) shows "3 × name" and pips for who's still up.
 func _draw_score(vp: Vector2, k: float) -> void:
 	var mode: String = MatchManager.settings.get("mode", "rounds")
 	var ids: Array = Net.seat_order().filter(func(id): return MatchManager.scores.has(id))   # cop on the left
+	var teams: Array = []           # [[side, ids], ...] cop first
+	for id in ids:
+		var sd := Net.side_of(id)
+		if teams.is_empty() or str(teams[-1][0]) != sd or sd == "":
+			teams.append([sd, []])
+		(teams[-1][1] as Array).append(id)
 	var cx := vp.x * 0.5
 	var y := vp.y * 0.085
 	var h := 34.0 * k
@@ -176,23 +183,39 @@ func _draw_score(vp: Vector2, k: float) -> void:
 	if MatchManager.time_left >= 0.0:
 		var secs := int(ceil(MatchManager.time_left))
 		draw_string(_font, Vector2(cx - mid_w * 0.5, y + h * 0.72), "%d:%02d" % [secs / 60, secs % 60], HORIZONTAL_ALIGNMENT_CENTER, mid_w, int(19 * k), Color.WHITE)
-	for i in mini(2, ids.size()):
-		var id: int = ids[i]
-		var sc: Dictionary = MatchManager.scores[id]
-		var n := int(sc.rounds if mode == "rounds" else sc.kills)
+	for i in mini(2, teams.size()):
+		var team: Array = teams[i][1]
+		var n := 0
+		for id: int in team:
+			var sc: Dictionary = MatchManager.scores[id]
+			n = maxi(n, int(sc.rounds)) if mode == "rounds" else n + int(sc.kills)
 		var left := i == 0
 		var x0 := cx - mid_w * 0.5 - side_w if left else cx + mid_w * 0.5
-		var tint := Color(0.2, 0.36, 0.75, 0.85) if Net.side_of(id) == "cop" else Color(0.72, 0.22, 0.18, 0.85)
+		var tint := Color(0.2, 0.36, 0.75, 0.85) if str(teams[i][0]) == "cop" else Color(0.72, 0.22, 0.18, 0.85)
 		draw_rect(Rect2(x0, y, side_w, h), Color(0.05, 0.05, 0.06, 0.65))
 		var score_w := 44.0 * k
 		var sx := x0 + side_w - score_w if left else x0
 		draw_rect(Rect2(sx, y, score_w, h), tint)
 		draw_string(f2, Vector2(sx, y + h * 0.76), str(n), HORIZONTAL_ALIGNMENT_CENTER, score_w, int(23 * k), Color.WHITE)
 		var name_x := x0 + 10 * k if left else x0 + score_w + 10 * k
-		var nm := Net.player_name(id).to_upper()
-		var me := player != null and id == player.peer_id
+		var first: int = team[0]
+		var nm := Net.player_name(first).to_upper()
+		if team.size() > 1 and Net.is_bot(first):
+			nm = "%d × %s" % [team.size(), str(Data.tables.get("bots", {}).get("names", {}).get(str(Net.players.get(first, {}).get("bot", "")), "Bot")).to_upper()]
+		var me := player != null and team.has(player.peer_id)
 		draw_string(_font, Vector2(name_x, y + h * 0.7), nm, HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT,
 			side_w - score_w - 20 * k, int(16 * k), UI.LIME if me else Color(1, 1, 1, 0.9))
+		# Who's still up on a side with several people.
+		if team.size() > 1 and combat:
+			var r := 4.0 * k
+			for j in team.size():
+				var up: bool = combat.health.has(team[j]) and not (combat.health[team[j]] as HealthState).is_dead()
+				var px := (x0 + side_w - score_w - 10 * k - j * 12 * k) if left else (x0 + score_w + 10 * k + j * 12 * k)
+				var c := Vector2(px, y + h + 8 * k)
+				if up:
+					draw_circle(c, r, tint.lightened(0.3))
+				else:
+					draw_arc(c, r, 0, TAU, 12, Color(1, 1, 1, 0.35), 1.5 * k)
 	if mode == "rounds":
 		var goal := int(MatchManager.settings.get("rounds_to_win", 3))
 		_text(Vector2(cx - 200 * k, y + h + 18 * k), "FIRST TO %d" % goal, int(13 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 400 * k)

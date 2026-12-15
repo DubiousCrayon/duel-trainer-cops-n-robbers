@@ -8,6 +8,7 @@ signal open_settings
 var status_message := ""
 var _name: LineEdit
 var _ai_level: OptionButton
+var _ai_count: OptionButton
 var _host_port: SpinBox
 var _address: LineEdit
 var _join_port: SpinBox
@@ -70,6 +71,14 @@ func _ready() -> void:
 	_ai_level.size_flags_horizontal = SIZE_SHRINK_END
 	_ai_level.tooltip_text = "How good the AI is. Expert also chases and rams you with its car."
 	ai_row.add_child(_ai_level)
+	var counts := []
+	for n in range(1, Net.MAX_BOTS + 1):
+		counts.append([str(n), "1 bot" if n == 1 else "%d bots" % n])
+	_ai_count = UI.options(counts, str(Settings.bot_count))
+	_ai_count.custom_minimum_size = Vector2(110, 54)
+	_ai_count.size_flags_horizontal = SIZE_SHRINK_END
+	_ai_count.tooltip_text = "How many AIs you fight at once (all on the other side)."
+	ai_row.add_child(_ai_count)
 	col.add_child(ai_row)
 	col.add_child(_gap(8))
 
@@ -163,7 +172,7 @@ func _on_host() -> void:
 func _on_practice() -> void:
 	_on_host()
 	if Net.is_host():
-		Net.set_bot(UI.selected_id(_ai_level))
+		Net.set_bot(UI.selected_id(_ai_level), int(UI.selected_id(_ai_count)))
 
 
 func _on_join() -> void:

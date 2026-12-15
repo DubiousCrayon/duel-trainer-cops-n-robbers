@@ -117,7 +117,20 @@ guns' full speed.
 
 ## Practising alone: the AI opponent
 Click **Practice vs AI** on the main menu, or pick *AI opponent* in the lobby while you're
-hosting and nobody has joined. Difficulties:
+hosting and nobody has joined.
+
+**How many:** pick 1 to 5 bots (next to the difficulty on the main menu or in the lobby).
+They all sit on the other side, with the same difficulty and the same *AI loadout* choice.
+- In Rounds mode a round ends when a whole side is down: you have to drop every bot,
+  and they need to drop you once. Each round they all respawn.
+- In Kills mode their kills add up toward the goal.
+- No friendly fire: the bots' bullets and gas don't hurt each other.
+- The scoreboard shows "3 × BOT (HARD)", with a dot for each bot still up. After the match
+  the bots appear as one card, with their stats added up.
+- The extra bots spawn fanned out beside their side's corner, each with its own car.
+- With someone else in the lobby it's always a 1v1 duel, so bots are off.
+
+Difficulties:
 
 - **Easy:** slow to react, loose aim, hip-fires up close, runs and guns. No headshots,
   no grenades.

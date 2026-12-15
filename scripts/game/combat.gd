@@ -375,6 +375,8 @@ func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool,
 	var hs: HealthState = health[victim]
 	if hs.is_dead():
 		return
+	if attacker != 0 and attacker != victim and Net.side_of(attacker) != "" and Net.side_of(attacker) == Net.side_of(victim):
+		return                       # no friendly fire (you against several AIs)
 	var res := hs.apply_damage(amount, ignores_armor)
 	MatchManager.stats.damage(attacker, victim, int(res.hp_lost) + int(res.armor_lost), weapon, headshot, distance)
 	print("Combat: %s -> %s  %d dmg%s  (hp %d, armor %d)" % [Net.player_name(attacker) if attacker else "world", Net.player_name(victim), amount, " HEAD" if headshot else "", hs.hp, hs.armor])

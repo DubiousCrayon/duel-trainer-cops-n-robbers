@@ -50,6 +50,7 @@ var custom_kit: Dictionary = {}    # the kit you build in the lobby ("Custom" ca
 var last_kit: Dictionary = {}      # side ("cop"/"robber") -> kit id you picked last
 var last_side := "cop"             # the seat you take when you host
 var bot_kit: Dictionary = {}       # AI's side -> kit id you chose for it ("" = random each round)
+var bot_count := 1                 # how many AI opponents (1-5), all on the other side
 
 
 func _ready() -> void:
@@ -94,6 +95,7 @@ func save() -> void:
 	cf.set_value("kits", "last", last_kit)
 	cf.set_value("kits", "side", last_side)
 	cf.set_value("kits", "bot", bot_kit)
+	cf.set_value("kits", "bot_count", bot_count)
 	cf.save(PATH)
 	_apply_audio()
 	changed.emit()
@@ -108,6 +110,7 @@ func _load() -> void:
 	last_kit = cf.get_value("kits", "last", {})
 	last_side = str(cf.get_value("kits", "side", "cop"))
 	bot_kit = cf.get_value("kits", "bot", {})
+	bot_count = clampi(int(cf.get_value("kits", "bot_count", 1)), 1, 5)
 	last_address = cf.get_value("net", "address", last_address)
 	last_port = cf.get_value("net", "port", last_port)
 	mouse_sensitivity = cf.get_value("input", "mouse_sensitivity", mouse_sensitivity)

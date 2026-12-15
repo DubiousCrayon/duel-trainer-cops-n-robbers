@@ -132,6 +132,18 @@ An occupancy map (Damián Isla's technique) on 2.5 m cells:
   away from you, so it steps out behind the car. If you're watching from 9–45 m and it
   carries smoke, it throws smoke between you as soon as it's out.
 
+## Several AIs (1–5)
+- All the AIs sit on one side with the same difficulty (`Net.set_bot(level, count)`; ids
+  `BOT_ID`, `BOT_ID + 1`, ...). Each runs its own brain: its own eyes, reaction delay,
+  search map and aim. They don't share what they see; the aggro radius already brings
+  them all toward you.
+- Each one fights the enemy it's already on while they're up, else the nearest one
+  (`_opponent()`).
+- `MatchRules` keeps a side for everyone: a round ends when a whole side is down, rounds
+  go to every member of the winning side, and Kills mode adds the side's kills up. With one
+  player a side it's the plain duel.
+- No friendly fire between same-side players (`Combat._apply_damage`).
+
 ## Difficulty levels
 Competence (reaction, aim) and personality (aggression) are separate knobs, as in the
 CS bot profiles.
