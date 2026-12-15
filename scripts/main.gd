@@ -79,6 +79,7 @@ func _on_match_state(s: int) -> void:
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 #         --bot=easy|normal|hard|expert  (host: add the AI opponent)
 #         --side=cop|robber  (host: your seat; a joiner with --auto-ready takes the open one)
+#         --bot-kit=<kit id>|random  (host: the AI's loadout)
 
 func _parse_dev_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -101,6 +102,8 @@ func _parse_dev_args() -> void:
 					MatchManager.set_setting(p[0], p[1] if not p[1].is_valid_float() else float(p[1]))
 		if _dev.has("bot"):
 			Net.set_bot(str(_dev.bot))
+			if _dev.has("bot-kit"):         # the AI's kit id ("random" = a new one each round)
+				Net.set_bot_kit("" if str(_dev["bot-kit"]) == "random" else str(_dev["bot-kit"]))
 	elif _dev.has("join"):
 		Net.join(str(_dev.join), port, name)
 	if _dev.has("auto-ready"):

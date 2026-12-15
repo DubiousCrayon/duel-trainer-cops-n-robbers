@@ -80,11 +80,43 @@ func set_bot(difficulty: String) -> void:
 		p.loadout = Loadout.sanitize(bot_loadout(), Data, MatchManager.settings)
 		p.side = side_of(BOT_ID) if has_bot() else other_side(side_of(1))
 		players[BOT_ID] = p
+		_restore_bot_kit()
 	_broadcast_players()
 
 
 func bot_difficulty() -> String:
 	return str(players.get(BOT_ID, {}).get("bot", ""))
+
+
+## Host, bot matches only: the AI's kit. "" = a random kit for its side every round,
+## else a kit id from data/kits.json for the side it sits on. Remembered per side.
+func set_bot_kit(kit: String) -> void:
+	if not is_host() or not has_bot():
+		return
+	var side := side_of(BOT_ID)
+	Settings.bot_kit[side] = kit
+	Settings.save()
+	_restore_bot_kit()
+	_broadcast_players()
+
+
+func bot_kit() -> String:
+	return str(players.get(BOT_ID, {}).get("bot_kit", ""))
+
+
+## Put the remembered kit for the bot's current side on it (after adding it or a seat swap).
+func _restore_bot_kit() -> void:
+	if not has_bot():
+		return
+	var side := side_of(BOT_ID)
+	var kit := str(Settings.bot_kit.get(side, ""))
+	var found := {}
+	for k: Dictionary in Data.kits(side):
+		if str(k.id) == kit:
+			found = k
+	players[BOT_ID].bot_kit = kit if not found.is_empty() else ""
+	if not found.is_empty():
+		players[BOT_ID].loadout = Loadout.sanitize(Data.kit_loadout(found), Data, MatchManager.settings)
 
 
 ## The bot carries a random main gun each time it's added.
@@ -159,6 +191,7 @@ func _apply_side(id: int, side: String) -> void:
 		players[holder].side = was if was != "" else other_side(side)
 	players[id].side = side
 	players[id].ready = is_bot(id)
+	_restore_bot_kit()     # the bot may have changed sides: its kit list is the other side's
 	_broadcast_players()
 
 

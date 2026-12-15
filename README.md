@@ -81,6 +81,8 @@ Then add your brother to your tailnet, or share your machine with him. This give
   a seat.
 - Against the AI, the AI takes whichever seat you leave open. Click its seat (*Swap sides*) to
   trade places.
+- **AI loadout** (bot matches only): under the AI difficulty, pick which kit the AI uses
+  (any of its side's five kits) or *Random kit each round*. It's remembered per side.
 
 ## Picking your equipment
 Before every round both of you get the countdown (10 seconds by default) to gear up. When

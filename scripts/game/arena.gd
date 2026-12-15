@@ -379,6 +379,11 @@ func _bot_picks_kit() -> void:
 	for id in players:
 		if Net.is_bot(id):
 			var kits := Data.kits(Net.side_of(id))
+			var chosen := Net.bot_kit()     # the host picked one in the lobby
+			for k: Dictionary in kits:
+				if str(k.id) == chosen:
+					Net._apply_loadout(id, Data.kit_loadout(k))
+					return
 			if not kits.is_empty():
 				Net._apply_loadout(id, Data.kit_loadout(kits[randi() % kits.size()]))
 

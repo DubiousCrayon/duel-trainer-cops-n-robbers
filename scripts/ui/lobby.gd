@@ -9,6 +9,9 @@ var _ready_btn: Button
 var _start_btn: Button
 var _bot_row: HBoxContainer
 var _bot_pick: OptionButton
+var _bot_kit_row: HBoxContainer
+var _bot_kit_pick: OptionButton
+var _bot_kit_side := ""          # which side's kits the list holds
 var _info: Label
 var _loadout: Dictionary = {}
 var _my_side := ""
@@ -50,6 +53,14 @@ func _ready() -> void:
 	_bot_pick.item_selected.connect(func(_i): Net.set_bot(UI.selected_id(_bot_pick)))
 	_bot_row.add_child(_bot_pick)
 	left.add_child(_bot_row)
+	# The AI's gear (bot matches only; a real opponent picks their own).
+	_bot_kit_row = UI.hbox(8)
+	_bot_kit_row.add_child(UI.caption("AI loadout"))
+	_bot_kit_pick = OptionButton.new()
+	_bot_kit_pick.size_flags_horizontal = SIZE_EXPAND_FILL
+	_bot_kit_pick.item_selected.connect(func(i): Net.set_bot_kit(str(_bot_kit_pick.get_item_metadata(i))))
+	_bot_kit_row.add_child(_bot_kit_pick)
+	left.add_child(_bot_kit_row)
 	var left_panel := UI.titled_panel("Players", left)
 	left_panel.custom_minimum_size = Vector2(430, 0)
 	cols.add_child(left_panel)
@@ -134,11 +145,32 @@ func _refresh_players() -> void:
 	for i in _bot_pick.item_count:
 		if str(_bot_pick.get_item_metadata(i)) == Net.bot_difficulty():
 			_bot_pick.select(i)
+	_refresh_bot_kit()
 	_start_btn.disabled = not MatchManager.can_start()
 	_start_btn.text = "START MATCH" if Net.players.size() >= 2 else "START SOLO (TEST)"
 	_info.text = "%s  ·  data %s%s  ·  pick a side, get ready, then the host starts" % [
 		"You are hosting" if Net.is_host() else "Connected to the host",
 		Data.fingerprint(), " (host's numbers)" if Data.using_host_tables else ""]
+
+
+## The AI loadout list: "Random each round" plus the kits for the AI's side.
+func _refresh_bot_kit() -> void:
+	_bot_kit_row.visible = Net.is_host() and Net.has_bot()
+	if not _bot_kit_row.visible:
+		return
+	var side := Net.side_of(Net.BOT_ID)
+	if side != _bot_kit_side:
+		_bot_kit_side = side
+		_bot_kit_pick.clear()
+		_bot_kit_pick.add_item("Random kit each round")
+		_bot_kit_pick.set_item_metadata(0, "")
+		for k: Dictionary in Data.kits(side):
+			var tier := {"common": "", "rare": "  (rare)", "legendary": "  (legendary)"}
+			_bot_kit_pick.add_item("%s%s" % [k.name, tier.get(str(k.get("rarity", "")), "")])
+			_bot_kit_pick.set_item_metadata(_bot_kit_pick.item_count - 1, str(k.id))
+	for i in _bot_kit_pick.item_count:
+		if str(_bot_kit_pick.get_item_metadata(i)) == Net.bot_kit():
+			_bot_kit_pick.select(i)
 
 
 ## Until the first round's pick: the cop's last police kit, or the robber's saved build.
