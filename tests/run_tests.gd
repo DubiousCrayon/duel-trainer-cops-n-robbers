@@ -107,7 +107,8 @@ func _test_armor() -> void:
 	h.apply_damage(200)
 	h.setup(data.tables.armor, "light")
 	h.apply_damage(25)
-	eq(h.plate_block_reason(), "Vest is broken", "broken vest can't be plated (unverified rule)")
+	eq(h.plate_block_reason(), "", "a broken vest can be plated")
+	check(h.restore_plate(1) and h.armor == 25, "plating a broken vest gives +25")
 
 
 func _test_items() -> void:
@@ -135,7 +136,7 @@ func _test_items() -> void:
 	check(h.hp >= 90 and h.hp <= 92, "legendary injector ~16/s (hp %d)" % h.hp)
 	_run(u, 5.0, true, false, false)
 	eq(h.hp, 100, "injector caps at max")
-	eq(u.block_reason("plate", true, false), "Vest is broken", "plate blocked on broken vest")
+	eq(u.block_reason("plate", true, false), "", "plate works on a broken vest")
 	h.setup(data.tables.armor, "heavy")
 	h.apply_damage(30)
 	check(u.start("plate", true, false), "plate while moving")

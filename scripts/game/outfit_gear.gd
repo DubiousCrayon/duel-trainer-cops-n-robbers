@@ -6,7 +6,7 @@ extends RefCounted
 ## along +Z, the head spans y 1.60..1.81) and pinned to a bone, so it moves with the
 ## animation. The cop gets a light blue shirt, navy trousers, a black vest with pouches and
 ## a badge, a cap and a headset; the robber gets a hoodie in the player's colour with
-## the hood down, a beanie, a face mask and a backpack. Both wear dark shoes.
+## the hood down, a beanie, a face mask and a duffel bag slung across the body. Both wear dark shoes.
 
 const COP_SHIRT := Color(0.42, 0.55, 0.74)
 const COP_PANTS := Color(0.1, 0.12, 0.2)
@@ -18,7 +18,8 @@ const ROBBER_PANTS := Color(0.15, 0.15, 0.17)
 const ROBBER_SHOES := Color(0.2, 0.2, 0.22)
 const ROBBER_BEANIE := Color(0.1, 0.1, 0.11)
 const ROBBER_MASK := Color(0.05, 0.05, 0.06)
-const ROBBER_PACK := Color(0.24, 0.27, 0.2)
+const ROBBER_BAG := Color(0.13, 0.2, 0.42)
+const ROBBER_BAG_TRIM := Color(0.06, 0.06, 0.07)
 
 
 ## Shirt, trousers and shoe colours for the painted-on clothes.
@@ -90,14 +91,40 @@ func _robber(color: Color) -> void:
 	# Face mask over the nose, mouth and chin.
 	var mask := _mat(ROBBER_MASK, 0.9)
 	_cyl("Head", 0.094, 0.1, 0.085, Vector3(0, 1.638, 0.012), Vector3(1, 1, 1.12), mask)
-	# Backpack and its shoulder straps.
-	var pack := _mat(ROBBER_PACK, 0.85)
-	_box("spine_03", Vector3(0.28, 0.34, 0.13), Vector3(0, 1.3, -0.225), pack)
-	_box("spine_03", Vector3(0.22, 0.11, 0.05), Vector3(0, 1.2, -0.31), pack)
-	var strap := _mat(Color(0.08, 0.08, 0.08), 0.8)
-	for x: float in [-0.1, 0.1]:
-		_box("spine_03", Vector3(0.045, 0.3, 0.012), Vector3(x, 1.3, 0.132), strap)
-		_box("spine_03", Vector3(0.045, 0.012, 0.3), Vector3(x, 1.465, -0.02), strap)
+	_duffel()
+
+
+## A duffel bag slung across the body (as in the reference clips): it lies sideways
+## low on the back at the right hip, the strap runs from it up over the left shoulder
+## and down across the chest. It stays below the over-the-shoulder camera's view.
+## (Model space: the face looks along +Z, so the right side is -X.)
+func _duffel() -> void:
+	var bag := _mat(ROBBER_BAG, 0.8)
+	var trim := _mat(ROBBER_BAG_TRIM, 0.7)
+	var hip := "pelvis" if _skel.find_bone("pelvis") >= 0 else "spine_01"
+	# Body: a cylinder on its side, tilted a little (the left end rides higher).
+	var tilt := Basis(Vector3.BACK, deg_to_rad(-90.0 + 12.0))
+	var centre := Vector3(-0.1, 0.98, -0.21)
+	_add(hip, _cyl_mesh(0.12, 0.12, 0.46), Transform3D(tilt.scaled(Vector3(1.0, 1.0, 0.85)), centre), bag)
+	# End caps and two trim bands.
+	var axis := tilt * Vector3.UP
+	for e: float in [-0.235, 0.235]:
+		_add(hip, _cyl_mesh(0.105, 0.105, 0.02), Transform3D(tilt.scaled(Vector3(1.0, 1.0, 0.85)), centre + axis * e), trim)
+	for b: float in [-0.11, 0.11]:
+		_add(hip, _cyl_mesh(0.123, 0.123, 0.025), Transform3D(tilt.scaled(Vector3(1.0, 1.0, 0.85)), centre + axis * b), trim)
+	# Strap: from the bag's left end up the back, over the left shoulder, down the chest
+	# to the right hip.
+	var strap := _mat(Color(0.07, 0.07, 0.08), 0.8)
+	var left_end := centre + axis * 0.2 + Vector3(0, 0.08, 0.0)
+	var pts := [left_end, Vector3(0.12, 1.3, -0.155), Vector3(0.13, 1.48, -0.1), Vector3(0.12, 1.53, 0.02),
+		Vector3(0.07, 1.4, 0.15), Vector3(-0.08, 1.18, 0.16), Vector3(-0.17, 1.02, 0.06), centre + axis * -0.2 + Vector3(0, 0.06, 0.05)]
+	for i in range(1, pts.size()):
+		var a: Vector3 = pts[i - 1]
+		var b: Vector3 = pts[i]
+		var bone := hip if a.y < 1.12 and b.y < 1.12 else "spine_02"
+		var d := b - a
+		var t := Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.BACK), (a + b) * 0.5)
+		_add(bone, _box_mesh(Vector3(0.045, 0.012, d.length() + 0.02)), t, strap)
 
 
 # --- building blocks ---------------------------------------------------------

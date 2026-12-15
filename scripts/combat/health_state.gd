@@ -14,14 +14,12 @@ var armor := 0
 var armor_max := 0
 var segment_size := 25
 var armor_damage_mult := 1.0
-var plates_require_unbroken_vest := true
 var _heal_carry := 0.0
 
 
 func setup(armor_table: Dictionary, vest: String, full_armor := true) -> void:
 	max_hp = int(armor_table.get("max_health", 100))
 	segment_size = int(armor_table.get("segment_size", 25))
-	plates_require_unbroken_vest = bool(armor_table.get("plates_require_unbroken_vest", true))
 	var vests: Dictionary = armor_table.get("vests", {})
 	vest_id = vest if vests.has(vest) else "none"
 	var v: Dictionary = vests.get(vest_id, {"protection": 0, "damage_taken_mult": 1.0})
@@ -81,8 +79,6 @@ func plate_block_reason() -> String:
 		return "No vest"
 	if armor >= armor_max:
 		return "Armor is full"
-	if plates_require_unbroken_vest and armor <= 0:
-		return "Vest is broken"
 	return ""
 
 
