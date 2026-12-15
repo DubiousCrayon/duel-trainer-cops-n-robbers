@@ -68,8 +68,16 @@ static func sanitize(l: Dictionary, data, settings: Dictionary) -> Dictionary:
 		var id := str(asked[i])
 		if utility_kind(id, data) != "" and not slots.has(id) and int(want.call(id)) > 0:
 			slots[i] = id
-	# Anything counted but not placed fills the free slots (kits list items, then grenades).
-	for id: String in data.item_ids() + data.grenade_ids():
+	# Anything counted but not placed fills the free slots, in the order the kit lists
+	# them (items, then grenades).
+	var order: Array = wanted.keys() + wanted_g.keys()
+	for id in data.item_ids() + data.grenade_ids():
+		if not order.has(id):
+			order.append(id)
+	for id_v in order:
+		var id := str(id_v)
+		if utility_kind(id, data) == "":
+			continue
 		if not slots.has(id) and int(want.call(id)) > 0 and slots.has(""):
 			slots[slots.find("")] = id
 	var left := {"heal": int(settings.get("max_heal_items", 8)), "plate": int(settings.get("max_plates", 8)),

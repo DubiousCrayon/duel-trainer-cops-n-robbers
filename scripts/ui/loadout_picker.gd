@@ -76,7 +76,7 @@ func _ready() -> void:
 
 func _build_cards() -> void:
 	for k: Dictionary in Data.kits(side):
-		_cards.append({id = str(k.id), name = str(k.name), rarity = str(k.get("rarity", "common")), loadout = Data.kit_loadout(k)})
+		_cards.append({id = str(k.id), name = str(k.name), rarity = str(k.get("rarity", "common")), loadout = Loadout.sanitize(Data.kit_loadout(k), Data, MatchManager.settings)})
 
 
 ## Start on the kit you picked last time (else the first card). In automated tests that
@@ -191,27 +191,23 @@ func _card(i: int) -> Control:
 	car.tooltip_text = "%s\nspeed %s  accel %s  handling %s" % [v.get("name", car_id), v.get("top_speed", "?"), v.get("acceleration", "?"), v.get("handling", "?")]
 	pair.add_child(car)
 	col.add_child(pair)
-	# Items: up to four tiles with counts (heals and plates first, then grenades).
+	# The pouch: four tiles in slot order, numbered with their keys (3-6).
 	var items := UI.hbox(6)
-	var entries := []
-	for id in lo.get("items", {}):
-		if int(lo.items[id]) > 0:
-			entries.append(["items", id, int(lo.items[id])])
-	for id in lo.get("grenades", {}):
-		if int(lo.grenades[id]) > 0:
-			entries.append(["grenades", id, int(lo.grenades[id])])
+	var slots: Array = lo.get("slots", [])
 	var tw := (w - 18) / 4.0
 	for k in 4:
-		if k < entries.size():
-			var e: Array = entries[k]
-			var t := UI.tile(Icons.item(e[1]), _item_rarity(e[1], rarity), Vector2(tw, tw), str(e[2]))
-			t.tooltip_text = "%s x%d" % [Data.display_name(e[0], e[1]), e[2]]
-			items.add_child(t)
+		var id := str(slots[k]) if k < slots.size() else ""
+		var t: UI.Tile
+		if id != "":
+			var kind := Loadout.utility_kind(id, Data)
+			var n := int(lo.get(kind, {}).get(id, 0))
+			t = UI.tile(Icons.item(id), _item_rarity(id, rarity), Vector2(tw, tw), str(n)) as UI.Tile
+			t.tooltip_text = "Key %d: %s x%d" % [k + 3, Data.display_name(kind, id), n]
 		else:
-			items.add_child(UI.tile(null, "none", Vector2(tw, tw)))
+			t = UI.tile(null, "none", Vector2(tw, tw)) as UI.Tile
+		t.key = str(k + 3)
+		items.add_child(t)
 	col.add_child(items)
-	if entries.size() > 4:
-		col.add_child(UI.label("+ " + ", ".join(entries.slice(4).map(func(e): return "%s x%d" % [Data.display_name(e[0], e[1]), e[2]])), 13, UI.DIM))
 	var price := UI.label("Free", 16, UI.TEXT)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(price)

@@ -55,9 +55,8 @@ with a brighter line every 5 m.
 | Aim / first-person sights | Right mouse / B while aiming |
 | Swap shoulder | X |
 | Holster | Z |
-| Use healing item / next healing item | 3 / T |
-| Steel plates (keep going until the vest is full) | 4 |
-| Grenade in hand / throw / next grenade | 5 / left mouse / G |
+| Pouch slots: use what's in that box (heal, plate, or grenade in hand; press again to put a grenade away) | 3 / 4 / 5 / 6 |
+| Throw the grenade in hand | left mouse |
 | Get in a car (at the driver door) / get out (hold) | E / hold E |
 | Drive / handbrake | WASD / Space |
 | Pause | Esc |
@@ -93,9 +92,9 @@ round and the next match.
   Sergeant II, Lieutenant I, Captain. Click a card or press 1-5. Card colour is the tier:
   green, purple, gold.
 - **Robber:** a **Gear up** screen to build your own loadout. Click a slot on the left
-  (primary, sidearm, vest, getaway car, or one of the **4 utility slots**) and pick from the
-  stash on the right; Mk buttons set the gun tier. Each utility slot takes any healing item,
-  plate or grenade, so you can run e.g. two grenade types plus plates and one heal;
+  (primary, sidearm, vest, getaway car, or one of the 4 **pouch** boxes) and pick from the
+  stash on the right; Mk buttons set the gun tier. The pouch boxes are numbered 3-6: those
+  are their keys in a fight. Each takes any healing item, plate or grenade, so you can run e.g. two grenade types plus plates and one heal;
   +/- (or left/right click) sets the count. Totals per kind still follow the match limits
   (8 healing, 8 plates, 3 grenades by default).
   *Quick presets* (Street Thief ... Kingpin) fill everything in one click.

@@ -274,7 +274,7 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 			var rarity: String = MK_RARITY.get(int(wpn.stats.mk), "common") if slot == "primary" else "common"
 			draw_texture_rect(UI.tile_texture(rarity), r, false)
 			_icon(Icons.gun(str(wpn.stats.id), int(wpn.stats.mk)), Rect2(r.position + Vector2(sw * 0.08, sh * 0.12), Vector2(sw * 0.62, sh * 0.76)))
-			_text(Vector2(x + 6 * k, y0 + 14 * k), str(wpn.stats.name), int(11 * k), Color(1, 1, 1, 0.8))
+			_text(Vector2(x + 17 * k, y0 + 11 * k), str(wpn.stats.name), int(11 * k), Color(1, 1, 1, 0.8))
 			var ammo := "%d|%s" % [wpn.mag, "∞" if wpn.infinite_reserve else str(wpn.reserve)]
 			_text(Vector2(x, y0 + sh - 6 * k), ammo, int(15 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, sw - 4 * k)
 			if wpn.is_reloading():
@@ -287,7 +287,7 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 		if not big:
 			var it: Array = item_slots[i - 2]
 			if not it.is_empty() and it.size() > 4:
-				draw_texture_rect(UI.tile_texture("none"), r, false)
+				draw_texture_rect(UI.tile_texture(_rarity(str(it[4]))), r, false)
 				_icon(Icons.item(str(it[4])), Rect2(r.position + Vector2(sw * 0.12, sh * 0.1), Vector2(sw * 0.76, sh * 0.62)))
 			if it.size() > 2 and bool(it[2]):
 				var f := _item_progress()
@@ -300,29 +300,40 @@ func _draw_slots(vp: Vector2, k: float) -> void:
 				draw_line(r.position + Vector2(sw * 0.7, sh * 0.3), r.position + Vector2(sw * 0.3, sh * 0.7), Color(1, 1, 1, 0.25), 1.5 * k)
 			else:
 				_text(Vector2(x, y0 + sh - 5 * k), str(it[1]), int(13 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, sw - 4 * k)
-		_text(Vector2(x, vp.y * 0.977), str(i + 1), int(13 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, sw)
+		# The key for this box, top left (1-2 guns, 3-6 the pouch slots).
+		var tag := Rect2(x, y0, 13 * k, 13 * k)
+		draw_rect(tag, Color(0, 0, 0, 0.55))
+		_text(Vector2(x, y0 + 10.5 * k), str(i + 1), int(11 * k), Color(1, 1, 1, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 13 * k)
 		x += sw + vp.x * 0.0035
 
 
-## Slots 3-6: healing, plates, grenades, spare. Each is [short name, count, in use] or [].
+## Slots 3-6: the 4 pouch slots in the order you put them in your loadout. Each is
+## [short name, count, in use, grenade in hand, id] or [] (empty slot).
 func _item_slots(lo: Dictionary) -> Array:
-	var counts: Dictionary = player._item_counts()
 	var st: Dictionary = combat.items_of(player.peer_id) if combat else {}
 	var using := str(st.get("active", ""))
 	if using == "":
 		using = str(st.get("chain", ""))
-	var heal := []
-	if player.selected_heal != "":
-		heal = [_short_item(player.selected_heal), int(counts.get(player.selected_heal, 0)), using == player.selected_heal, false, player.selected_heal]
-	var plate := []
-	var plates := int(counts.get("plate", 0)) + int(counts.get("plate_legendary", 0))
-	if plates > 0 or using.begins_with("plate"):
-		plate = ["Plate", plates, using.begins_with("plate"), false, "plate_legendary" if int(counts.get("plate_legendary", 0)) > 0 else "plate"]
-	var nade := []
-	if player.selected_grenade != "":
-		nade = [Data.display_name("grenades", player.selected_grenade).split(" ")[0],
-			int(player.grenade_counts.get(player.selected_grenade, 0)), false, player.grenade_ready, player.selected_grenade]
-	return [heal, plate, nade, []]
+	var out := []
+	var slots: Array = lo.get("slots", [])
+	for k in 4:
+		var id := str(slots[k]) if k < slots.size() else ""
+		if id == "":
+			out.append([])
+			continue
+		var nade := Loadout.utility_kind(id, Data) == "grenades"
+		var short := Data.display_name("grenades", id).split(" ")[0] if nade else _short_item(id)
+		out.append([short, player.util_count(id), using == id,
+			nade and player.grenade_ready and player.selected_grenade == id, id])
+	return out
+
+
+func _rarity(id: String) -> String:
+	if id.ends_with("_legendary"):
+		return "legendary"
+	if id.ends_with("_epic"):
+		return "rare"
+	return "common"
 
 
 ## A picture fitted inside a rect, keeping its shape.

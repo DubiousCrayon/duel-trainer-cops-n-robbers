@@ -213,9 +213,13 @@ func _build_gear() -> void:
 	_gear.add_child(_utility_row())
 
 
-## The utility slots: any healing item, plate or grenade in each, with its count.
+## The pouch: 4 utility slots (keys 3-6 in a fight), any healing item, plate or grenade
+## in each, with its count. Laid out 2 x 2 like the game's pouch.
 func _utility_row() -> Control:
-	var row := UI.hbox(8)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
 	var slots: Array = _loadout.get("slots", [])
 	for k in slots.size():
 		var id := str(slots[k])
@@ -223,11 +227,12 @@ func _utility_row() -> Control:
 		if id != "":
 			var kind := Loadout.utility_kind(id, Data)
 			var n := int(_loadout[kind].get(id, 0))
-			t = UI.tile(Icons.item(id), _item_rarity(id), Vector2(96, 96), str(n), Data.display_name(kind, id)) as UI.Tile
-			t.tooltip_text = "Slot %d: %s x%d" % [k + 1, Data.display_name(kind, id), n]
+			t = UI.tile(Icons.item(id), _item_rarity(id), Vector2(128, 82), str(n)) as UI.Tile
+			t.tooltip_text = "Key %d: %s x%d" % [k + 3, Data.display_name(kind, id), n]
 		else:
-			t = UI.tile(null, "none", Vector2(96, 96), "", "Empty") as UI.Tile
-			t.tooltip_text = "Slot %d: empty" % (k + 1)
+			t = UI.tile(null, "none", Vector2(128, 82)) as UI.Tile
+			t.tooltip_text = "Key %d: empty" % (k + 3)
+		t.key = str(k + 3)
 		t.selected = _slot == "util" and _util == k
 		var slot_i := k
 		t.mouse_filter = MOUSE_FILTER_STOP
@@ -236,8 +241,16 @@ func _utility_row() -> Control:
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 				_util = slot_i
 				_select_slot("util"))
-		row.add_child(t)
-	return _labelled("Utility  •  %d slots, mix and match healing, plates and grenades" % slots.size(), row)
+		grid.add_child(t)
+	var row := UI.hbox(14)
+	row.add_child(grid)
+	var note := UI.label("Keys 3-6 in a fight use what's in each box. Mix healing, plates and grenades any way you like.", 14, UI.DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	note.custom_minimum_size = Vector2(180, 0)
+	note.size_flags_horizontal = SIZE_EXPAND_FILL
+	note.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(note)
+	return _labelled("Pouch", row)
 
 
 func _slot_tile(slot: String, tex: Texture2D, rarity: String, sz: Vector2, count := "", text := "") -> UI.Tile:
@@ -290,7 +303,7 @@ func _build_stash() -> void:
 				cell.add_child(UI.label("Speed %s  •  Accel %s  •  Handling %s" % [v.top_speed, v.acceleration, v.handling], 13, UI.DIM))
 				g.add_child(cell)
 		"util":
-			_stash_title.text = "UTILITY SLOT %d" % (_util + 1)
+			_stash_title.text = "POUCH SLOT %d" % (_util + 3)
 			var heal := 0
 			var plates := 0
 			for id in _loadout.items:
@@ -367,7 +380,7 @@ func _utility_cell(id: String, slots: Array, here: String) -> Control:
 	var count := str(n) if id == here else ""
 	var text := Data.display_name(kind, id)
 	if other >= 0 and id != here:
-		text += "  (slot %d)" % (other + 1)
+		text += "  · key %d" % (other + 3)
 	var t := UI.tile(Icons.item(id), _item_rarity(id), Vector2(150, 96), count, text) as UI.Tile
 	t.selected = id == here
 	t.mouse_filter = MOUSE_FILTER_STOP
@@ -378,7 +391,7 @@ func _utility_cell(id: String, slots: Array, here: String) -> Control:
 				_change(func(): _put(id))
 			elif ev.button_index == MOUSE_BUTTON_RIGHT and id == here:
 				_change(func(): _set_count(id, n - 1)))
-	t.tooltip_text = "Left click: put in slot %d / add one  •  Right click: remove one" % (_util + 1)
+	t.tooltip_text = "Left click: put in slot %d / add one  •  Right click: remove one" % (_util + 3)
 	cell.add_child(t)
 	var pm := UI.hbox(4)
 	var minus := UI.button("−", func(): _change(func(): _set_count(id, n - 1)))

@@ -474,10 +474,25 @@ func muzzle_world() -> Vector3:
 
 # ---------------------------------------------------------------- local control
 
-## The buttons a person (or the AI) can press, in the order they're checked.
-const ACTIONS := ["interact", "shoulder_swap", "crouch", "slot_heal", "slot_plate", "cycle_heal",
-	"cycle_grenade", "slot_grenade", "fire", "holster", "weapon_primary", "weapon_secondary",
-	"reload", "first_person_aim"]
+## The buttons a person can press, in the order they're checked. util_1-4 are the pouch
+## (keys 3-6): whatever you put in that utility slot. The AI also presses slot_heal,
+## slot_plate, cycle_heal, cycle_grenade and slot_grenade (by kind, not by slot).
+const ACTIONS := ["interact", "shoulder_swap", "crouch", "util_1", "util_2", "util_3", "util_4",
+	"fire", "holster", "weapon_primary", "weapon_secondary", "reload", "first_person_aim"]
+const UTIL_ACTIONS := ["util_1", "util_2", "util_3", "util_4"]
+
+
+## The item in utility slot k (0-3: keys 3-6), or "".
+func util_slot(k: int) -> String:
+	var slots: Array = Net.players.get(peer_id, {}).get("loadout", {}).get("slots", [])
+	return str(slots[k]) if k < slots.size() else ""
+
+
+## How many of an item or grenade you have left.
+func util_count(id: String) -> int:
+	if Loadout.utility_kind(id, Data) == "grenades":
+		return int(grenade_counts.get(id, 0))
+	return int(_item_counts().get(id, 0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -531,11 +546,18 @@ func press(a: Array) -> void:
 		if c:
 			arena.request_enter(c, peer_id)
 		return
+	var util := -1
+	for k in UTIL_ACTIONS.size():
+		if a.has(UTIL_ACTIONS[k]):
+			util = k
 	if car:
-		# In a car: only healing (3 / 4 / T) works.
-		if not (a.has("slot_heal") or a.has("slot_plate") or a.has("cycle_heal")):
+		# In a car: only healing and plates work.
+		var item_slot := util >= 0 and Loadout.utility_kind(util_slot(util), Data) == "items"
+		if not (item_slot or a.has("slot_heal") or a.has("slot_plate") or a.has("cycle_heal")):
 			return
-	if a.has("shoulder_swap"):
+	if util >= 0:
+		_use_util(util)
+	elif a.has("shoulder_swap"):
 		cam.swap_shoulder()
 	elif a.has("crouch") and not frozen and not _crouch_hold():
 		crouching = not crouching
@@ -583,6 +605,33 @@ func press(a: Array) -> void:
 	elif a.has("first_person_aim") and aiming and current_weapon() \
 			and bool(current_weapon().stats.get("first_person_ads", false)):
 		cam.first_person = not cam.first_person
+
+
+## Keys 3-6: use the healing item or plate in that slot, or take out its grenade (press
+## again to put it away).
+func _use_util(k: int) -> void:
+	var id := util_slot(k)
+	if id == "":
+		_deny("Slot %d is empty" % (k + 3))
+		return
+	var kind := Loadout.utility_kind(id, Data)
+	if util_count(id) <= 0:
+		_deny("No %s left" % Data.display_name(kind, id))
+		return
+	if kind == "items":
+		combat.request_item(id, peer_id)
+		return
+	if items_busy():
+		return
+	if grenade_ready and selected_grenade == id:
+		grenade_ready = false
+		if current_weapon():
+			current_weapon().on_draw()
+		return
+	selected_grenade = id
+	grenade_ready = true
+	if current_weapon():
+		current_weapon().cancel_reload()
 
 
 func _equip(slot: String) -> void:

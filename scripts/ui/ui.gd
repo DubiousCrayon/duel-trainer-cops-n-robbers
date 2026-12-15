@@ -415,9 +415,17 @@ class Tile extends Control:
 	var selected := false
 	var ammo := false                # count is a magazine: draw a little cartridge after it
 	var bar := Vector2(-1, 0)        # armour: x = filled segments, y = total (shown under)
+	var key := ""                    # the key it's on (pouch slots 3-6): a badge top left
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
+		_draw_body(r)
+		if key != "":
+			var bs := 20.0 if size.y > 60 else 16.0
+			draw_rect(Rect2(0, 0, bs, bs), Color(0, 0, 0, 0.6))
+			draw_string(UI.font(700, true), Vector2(0, bs * 0.78), key, HORIZONTAL_ALIGNMENT_CENTER, bs, int(bs * 0.75), Color.WHITE)
+
+	func _draw_body(r: Rect2) -> void:
 		if tex == null and text == "" and rarity == "none":
 			draw_rect(r, Color(0.16, 0.16, 0.17, 0.85))
 			var c := size * 0.5
@@ -438,7 +446,8 @@ class Tile extends Control:
 				draw_texture_rect(tex, Rect2(pad + (avail - ds) * 0.5, ds), false)
 		if text != "":
 			var f := UI.font(600)
-			draw_string(f, Vector2(6, 18), text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 13, Color(1, 1, 1, 0.85))
+			var tx := 26.0 if key != "" else 6.0
+			draw_string(f, Vector2(tx, 18), text, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 6, 13, Color(1, 1, 1, 0.85))
 		if count_text != "":
 			var f2 := UI.font(600)
 			var fs := 15 if size.y > 60 else 13
