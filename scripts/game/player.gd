@@ -311,7 +311,7 @@ var RIGHT_HAND_TURN := _hand_basis(Vector3(-0.15, -0.45, -1.0), Vector3(1.0, 0.0
 func _hands_on_wheel() -> void:
 	var b := Basis(Vector3.UP, body_yaw)
 	var tilt := Basis(Vector3.RIGHT, -CarShape.STEERING_TILT)
-	var centre := global_position + b * (CarShape.STEERING_WHEEL - CarShape.SEAT)
+	var centre := global_position + b * CarShape.WHEEL_FROM_SEAT
 	var r := CarShape.STEERING_RADIUS
 	for side in [-1.0, 1.0]:
 		var grip := centre + b * (tilt * Vector3(side * r * 0.85, r * 0.5, 0.0)) + b * Vector3(0, 0, 0.04)
@@ -970,8 +970,8 @@ func _leave_car(hurt: bool) -> void:
 	arena.request_exit(c)
 	if not hurt:
 		return
-	var spots := [c.door_position(), c.global_transform * Vector3(-Car.DOOR.x, 0, Car.DOOR.z),
-		c.global_position + Vector3(0, Car.SIZE.y + 0.1, 0)]
+	var spots := [c.door_position(), c.global_transform * Vector3(-c.shape.door.x, 0, c.shape.door.z),
+		c.global_position + Vector3(0, c.shape.height + 0.1, 0)]
 	var space := get_world_3d().direct_space_state
 	for spot in spots:
 		var q := PhysicsShapeQueryParameters3D.new()

@@ -45,7 +45,7 @@ numbers only: no code, art, sound or branding from ROB RUN. All assets are free 
   Healing items are instant or heal over time. There's no health regeneration.
 - **Grenades:** smoke and gas.
 - **Cars:**
-  - Eight cars with arcade drifting.
+  - Eight cars with arcade drifting, each with its own body, size and engine sound.
   - Getting out at speed hurts, and ramming people knocks them down.
   - Car bodies stop bullets, so cars are cover, but the windows are open and you can
     shoot drivers through them.
@@ -249,16 +249,26 @@ number. Set 100 for full speed.
 
 ## Cars
 
-| Car | Top speed | Acceleration | Handling |
-|---|---|---|---|
-| Fukurou Spark (rental) | 27 | 38 | 40 |
-| Fukurou Tensa | 30 | 40 | 30 |
-| Longhorn Van | 30 | 20 | 30 |
-| Longhorn Titan | 55 | 45 | 60 |
-| Royal E | 62 | 70 | 50 |
-| Royal J | 65 | 85 | 60 |
-| Longhorn Wild | 75 | 90 | 20 |
-| Buletti Soltempra | 90 | 95 | 40 |
+| Car | Top speed | Acceleration | Handling | Body | Engine |
+|---|---|---|---|---|---|
+| Fukurou Spark (rental) | 27 | 38 | 40 | 3-door hatchback, 4.0 m | buzzy 3-cylinder |
+| Fukurou Tensa | 30 | 40 | 30 | small 4-door sedan, 4.4 m, silver-blue | 4-cylinder |
+| Longhorn Van | 30 | 20 | 30 | panel van, 4.9 m long, 2.1 m tall, roof rack | clattery diesel |
+| Longhorn Titan | 55 | 45 | 60 | crew-cab pickup with a bed cover, 5.3 m, green | deep truck V8 |
+| Royal E | 62 | 70 | 50 | the hatchback body (the usual police car) | V6 |
+| Royal J | 65 | 85 | 60 | big 4-door sedan, 4.8 m, spotlight | V8 interceptor |
+| Longhorn Wild | 75 | 90 | 20 | fastback muscle car, orange, hood scoop | lumpy V8 |
+| Buletti Soltempra | 90 | 95 | 40 | low mid-engined supercar, red, rear wing | screaming V12 |
+
+- **Looks:** a cop's car always wears the black-and-white police paint with a light bar
+  and push bar. Robber cars wear the model's own colour, with the owner's colour as an
+  accent: the rental's roof strip, the sedans' pinstripe, the van's side band, the
+  pickup's stripe, the muscle car's racing stripes, the supercar's mirrors and wing ends.
+  Seats are fabric (leather in the muscle car and supercar), the pickup's running boards
+  and the van's step are diamond plate, and tyres have a tread.
+- **Engine sound:** each car has its own engine loop. The pitch climbs through the gears
+  and drops at each shift (4 gears in the van and the muscle car, 7 in the supercar), and
+  it gets louder on the throttle.
 
 - **Spawning:** everyone starts each round in their own car (match setting), parked at
   their corner. Cop cars are police cars.
@@ -271,9 +281,11 @@ number. Set 100 for full speed.
   can't move or shoot). Cars push each other around; car-on-car hits don't hurt the
   people inside.
 - **Cover:** the body, roof, pillars and wheels stop bullets. The windshield, side
-  windows and rear window are open, so you can shoot drivers through them. Jump onto a
-  car (hood ~0.9 m, roof ~1.4 m; jumping at it gives you a climb boost) to shoot over
-  hedges.
+  windows and rear window are open, so you can shoot drivers through them. Each car's
+  bullet boxes follow its own body: the van has no rear glass and a solid cargo box (big
+  cover), the pickup's bed cover is solid at window height, and the supercar is only
+  1.14 m tall (easy to shoot over, poor cover). Jump onto a car (the rental's hood is
+  ~0.9 m, its roof ~1.4 m; jumping at it gives you a climb boost) to shoot over hedges.
 
 ## The map
 **Gas station block:** one city block with a gas station in the middle, a two-lane road
@@ -500,6 +512,7 @@ All art and sound is free public-domain (CC0):
 - sky and textures from Poly Haven
 - gun, car and footstep sounds from OpenGameArt
 
-A few small sounds (hit marker, impacts, tyre squeal) are synthesised for this project.
+A few small sounds (hit marker, impacts, tyre squeal) and every car's engine are
+synthesised for this project (`tools/synth_fx_sounds.py`, `tools/engine_synth.py`).
 The cars, outfits (including the robber's duffel bag) and icons are built in code. Nothing
 comes from ROB RUN. See [assets/CREDITS.md](assets/CREDITS.md).

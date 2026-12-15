@@ -95,7 +95,7 @@ func _car(root: Node3D, police: bool, at: Vector3, yaw: float) -> void:
 	body.rotation.y = yaw
 	root.add_child(body)
 	var col := Color(0.25, 0.45, 0.9) if police else Color(0.85, 0.3, 0.25)
-	var look := CarLook.build(body, col.lerp(Color(0.85, 0.85, 0.85), 0.35), police)
+	var look := CarLook.build(body, col.lerp(Color(0.85, 0.85, 0.85), 0.35), police, "royal_e" if police else "fukurou_spark")
 	look.update(0.016, 0.0, police, 0.0)
 
 

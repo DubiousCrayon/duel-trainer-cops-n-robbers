@@ -98,7 +98,7 @@ func drive(delta: float, opp: Player) -> void:
 	var their_kmh := their_car.speed_kmh() if their_car else 0.0
 	# Landed a hit on their car: close to it and we just lost a lot of speed.
 	_hit_cd -= delta
-	if their_car and _hit_cd <= 0.0 and dist < CarShape.LENGTH * 0.5 + CarShape.WIDTH * 0.5 + 0.8 \
+	if their_car and _hit_cd <= 0.0 and dist < their_car.shape.length * 0.5 + their_car.shape.width * 0.5 + 0.8 \
 			and _prev_kmh > 18.0 and kmh < _prev_kmh - 10.0:
 		_car_hits += 1
 		_hit_cd = 1.5
@@ -272,7 +272,7 @@ func _watching_us(opp: Player, pos: Vector3) -> bool:
 
 func _clear_run(a: Vector3, b: Vector3) -> bool:
 	var space := brain.player.get_world_3d().direct_space_state
-	var side := (b - a).cross(Vector3.UP).normalized() * (CarShape.WIDTH * 0.5)
+	var side := (b - a).cross(Vector3.UP).normalized() * 1.0    # half the widest car
 	for off: Vector3 in [side, -side]:
 		var q := PhysicsRayQueryParameters3D.create(a + off + Vector3(0, 0.6, 0), b + off + Vector3(0, 0.6, 0), 1)
 		if not space.intersect_ray(q).is_empty():

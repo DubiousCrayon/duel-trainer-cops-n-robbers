@@ -197,10 +197,11 @@ func _vehicle_cam(delta: float) -> void:
 		pitch = lerpf(pitch, deg_to_rad(float(vc.get("pitch_deg", -5.0))), clampf(delta * 2.0, 0.0, 1.0))
 	# Measured distances are to the rear bumper; the pivot is the car's centre.
 	var dist := lerpf(float(vc.get("distance_stopped_m", 5.4)), float(vc.get("distance_top_speed_m", 8.0)), clampf(spd / top, 0.0, 1.0)) \
-		+ Car.SIZE.z * 0.5
+		+ ((vehicle as Car).shape.length if vehicle is Car else CarShape.LENGTH) * 0.5
 	rotation = Vector3(0, yaw, 0)
 	_pitch_node.rotation = Vector3(clampf(pitch, -1.2, 0.6), 0, 0)
-	global_position = vehicle.global_position + Vector3(0, float(vc.get("height_m", 2.4)) - 0.45, 0)
+	var taller := maxf(0.0, ((vehicle as Car).shape.height if vehicle is Car else CarShape.HEIGHT) - CarShape.HEIGHT)
+	global_position = vehicle.global_position + Vector3(0, float(vc.get("height_m", 2.4)) - 0.45 + taller * 0.8, 0)
 	_arm.position = Vector3.ZERO
 	_arm.spring_length = lerpf(_arm.spring_length, dist, clampf(delta * 4.0, 0.0, 1.0))
 	camera.fov = horizontal_to_vertical_fov(Settings.fov, _aspect())

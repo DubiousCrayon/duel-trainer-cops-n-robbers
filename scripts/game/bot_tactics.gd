@@ -136,7 +136,7 @@ func _car_spots(threat: Vector3, me: Vector3, reach: float) -> Array[Vector3]:
 		side.y = 0.0
 		var along := Vector3(b.z.x, 0, b.z.z).normalized()
 		for k: float in [0.0, -1.0, 1.0]:
-			var spot := car.global_position + side.normalized() * (CarShape.WIDTH * 0.5 + 0.6) + along * k * CarShape.LENGTH * 0.38
+			var spot := car.global_position + side.normalized() * (car.shape.width * 0.5 + 0.6) + along * k * car.shape.length * 0.38
 			spot.y = me.y
 			out.append(spot)
 	return out

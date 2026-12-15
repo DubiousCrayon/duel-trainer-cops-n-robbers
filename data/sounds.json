@@ -58,7 +58,58 @@
       "idle_pitch": 0.75,
       "top_pitch": 1.9,
       "squeal_db": -9.0,
-      "crash_dv": 3.5
+      "crash_dv": 3.5,
+      "_engines_note": "Per car: engine_<id>.ogg (made by tools/engine_synth.py, recorded mid-revs). Pitch runs idle_pitch..top_pitch through each gear; db is the base volume.",
+      "engines": {
+        "fukurou_spark": {
+          "gears": 5,
+          "idle_pitch": 0.62,
+          "top_pitch": 1.55,
+          "db": -18.0
+        },
+        "fukurou_tensa": {
+          "gears": 5,
+          "idle_pitch": 0.6,
+          "top_pitch": 1.5,
+          "db": -18.0
+        },
+        "longhorn_van": {
+          "gears": 4,
+          "idle_pitch": 0.55,
+          "top_pitch": 1.35,
+          "db": -16.0
+        },
+        "longhorn_titan": {
+          "gears": 5,
+          "idle_pitch": 0.55,
+          "top_pitch": 1.45,
+          "db": -15.0
+        },
+        "royal_e": {
+          "gears": 6,
+          "idle_pitch": 0.55,
+          "top_pitch": 1.55,
+          "db": -16.0
+        },
+        "royal_j": {
+          "gears": 6,
+          "idle_pitch": 0.55,
+          "top_pitch": 1.6,
+          "db": -15.0
+        },
+        "longhorn_wild": {
+          "gears": 4,
+          "idle_pitch": 0.5,
+          "top_pitch": 1.65,
+          "db": -13.0
+        },
+        "buletti_soltempra": {
+          "gears": 7,
+          "idle_pitch": 0.5,
+          "top_pitch": 1.7,
+          "db": -14.0
+        }
+      }
     }
   }
 }

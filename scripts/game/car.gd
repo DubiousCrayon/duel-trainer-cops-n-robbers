@@ -1,7 +1,7 @@
 class_name Car
 extends RigidBody3D
-## A drivable car: a small hatchback like the rental. It looks rounded (CarLook) but
-## physics and bullets use the boxes in CarShape.
+## A drivable car. Each model has its own body (CarLook) and its own boxes for physics
+## and bullets (CarShape.of(vehicle_id)), and its own engine sound.
 ## Bullets pass through the windows (which never break) and under the car; the body,
 ## roof, pillars and wheels stop them. You can stand on it to shoot over things.
 ##
@@ -13,9 +13,6 @@ extends RigidBody3D
 ## Ramming: the driver's game checks for players in the car's path and knocks them down.
 
 const INTERP_DELAY := 0.1
-const SIZE := Vector3(CarShape.WIDTH, CarShape.HEIGHT, CarShape.LENGTH)
-const SEAT := CarShape.SEAT                   # driver seat (left-hand drive), local
-const DOOR := CarShape.DOOR                   # where you stand to get in / land when getting out
 
 var owner_id := 1
 var vehicle_id := "fukurou_spark"
@@ -23,6 +20,7 @@ var driver := 0                     # peer id in the driver seat, 0 = empty
 var throttle := 0.0                 # set by the driver's Player each frame
 var steer := 0.0
 var police := false                 # the cop's car: police paint and light bar
+var shape: CarShape = CarShape.spark()   # this model's size, seat, door and bullet boxes
 var _look: CarLook                  # the body you see (CarLook); physics uses boxes
 var handbrake := false
 var arena: Node
@@ -37,18 +35,23 @@ var _last_vel := Vector3.ZERO
 var _engine: AudioStreamPlayer3D
 var _squeal: AudioStreamPlayer3D
 var _slide := 0.0
+var _rear_wheels: Array[Vector3] = []
+var _gear := 0
+var _shift_dip := 0.0
 
 ## Tyres: sliding sideways faster than this (m/s) smokes and leaves marks.
 const SLIDE_SMOKE_MS := 2.6
 ## A change in speed this big in one physics step (m/s) counts as a crash.
 const CRASH_DV := 3.5
-const REAR_WHEELS := [Vector3(-CarShape.WIDTH * 0.5 + 0.13, 0.05, 1.3), Vector3(CarShape.WIDTH * 0.5 - 0.13, 0.05, 1.3)]
 
 
 func setup(owner_peer: int, vid: String, color: Color, is_police := false) -> void:
 	police = is_police
 	owner_id = owner_peer
 	vehicle_id = vid if Data.tables.vehicles.vehicles.has(vid) else Data.vehicle_ids()[0]
+	shape = CarShape.of(vehicle_id)
+	var hw := shape.width * 0.5
+	_rear_wheels = [Vector3(-hw + 0.13, 0.05, shape.wheel_z), Vector3(hw - 0.13, 0.05, shape.wheel_z)]
 	name = "Car%d" % owner_peer
 	add_to_group(SoundCues.GROUP)
 	set_multiplayer_authority(Net.sim_peer(owner_peer))
@@ -67,13 +70,14 @@ func setup(owner_peer: int, vid: String, color: Color, is_police := false) -> vo
 	pm.bounce = 0.05
 	physics_material_override = pm
 	_build(color)
-	for w in REAR_WHEELS:
+	for w in _rear_wheels:
 		var sm := Effects.make_tyre_smoke()
 		sm.position = w
 		add_child(sm)
 		_smoke.append(sm)
 	var ecfg: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
-	_engine = GameAudio.make_loop("car/engine_loop", self, float(ecfg.get("max_m", 70.0)))
+	var key := "car/engine_" + vehicle_id
+	_engine = GameAudio.make_loop(key if GameAudio.stream(key) else "car/engine_loop", self, float(ecfg.get("max_m", 70.0)))
 	_squeal = GameAudio.make_loop("fx/tyre_squeal_loop", self, 60.0)
 
 
@@ -99,11 +103,11 @@ func speed_kmh() -> float:
 
 
 func seat_position() -> Vector3:
-	return global_transform * SEAT
+	return global_transform * shape.seat
 
 
 func door_position() -> Vector3:
-	return global_transform * DOOR
+	return global_transform * shape.door
 
 
 func yaw() -> float:
@@ -140,20 +144,23 @@ func set_driver(peer: int) -> void:
 
 func _build(color: Color) -> void:
 	# Physics: lower body, a narrower cabin on top, and wheel spheres it rides on.
+	var sz := shape.size()
+	var bottom := maxf(0.22, shape.clearance)
 	var lower := CollisionShape3D.new()
 	var lb := BoxShape3D.new()
-	lb.size = Vector3(SIZE.x, CarShape.BELT - 0.22, SIZE.z)
+	lb.size = Vector3(sz.x, shape.belt - bottom, sz.z)
 	lower.shape = lb
-	lower.position.y = (CarShape.BELT + 0.22) * 0.5
+	lower.position.y = (shape.belt + bottom) * 0.5
 	add_child(lower)
 	var cabin := CollisionShape3D.new()
 	var cb := BoxShape3D.new()
-	cb.size = Vector3(SIZE.x - 0.12, SIZE.y - CarShape.BELT, CarShape.REAR_GLASS_BASE_Z - CarShape.WINDSHIELD_BASE_Z - 0.3)
+	var back := shape.rear_glass_base_z if shape.rear_glass else sz.z * 0.5 + 0.15
+	cb.size = Vector3(sz.x - 0.12, sz.y - shape.belt, back - shape.windshield_base_z - 0.3)
 	cabin.shape = cb
-	cabin.position = Vector3(0, (SIZE.y + CarShape.BELT) * 0.5, (CarShape.REAR_GLASS_BASE_Z + CarShape.WINDSHIELD_BASE_Z) * 0.5)
+	cabin.position = Vector3(0, (sz.y + shape.belt) * 0.5, (back + shape.windshield_base_z) * 0.5)
 	add_child(cabin)
-	for x in [-0.7, 0.7]:
-		for z in [-1.3, 1.3]:
+	for x in [-sz.x * 0.5 + 0.16, sz.x * 0.5 - 0.16]:
+		for z in [-shape.wheel_z, shape.wheel_z]:
 			var ws := CollisionShape3D.new()
 			var sp := SphereShape3D.new()
 			sp.radius = 0.3
@@ -161,13 +168,13 @@ func _build(color: Color) -> void:
 			ws.position = Vector3(x, 0.3, z)
 			add_child(ws)
 
-	_look = CarLook.build(self, color, police)
+	_look = CarLook.build(self, color, police, vehicle_id)
 
 
 ## Does a bullet path hit the car's solid parts? Windows and the gap underneath are open.
 func bullet_hit(from: Vector3, to: Vector3) -> Dictionary:
 	var inv := global_transform.affine_inverse()
-	var h := CarShape.bullet_hit_local(inv * from, inv * to)
+	var h := shape.hit_local(inv * from, inv * to)
 	if h.is_empty():
 		return {}
 	var p: Vector3 = global_transform * (h.point as Vector3)
@@ -271,8 +278,15 @@ func _process(_delta: float) -> void:
 			var kmh := speed_kmh()
 			var top := float(_p.get("vmax", 30.0)) * CarModel.KMH
 			var f := clampf(kmh / maxf(1.0, top), 0.0, 1.0)
-			_engine.pitch_scale = lerpf(float(cfg.get("idle_pitch", 0.75)), float(cfg.get("top_pitch", 1.9)), f)
-			_engine.volume_db = float(cfg.get("engine_db", -17.0)) + f * 4.0
+			var eng: Dictionary = cfg.get("engines", {}).get(vehicle_id, {})
+			var rev := CarModel.engine_rev(f, int(eng.get("gears", 1)))
+			if int(rev.y) > _gear:
+				_shift_dip = 1.0            # a short lift at each upshift
+			_gear = int(rev.y)
+			_shift_dip = maxf(0.0, _shift_dip - _delta * 6.0)
+			var load := clampf(absf(throttle), 0.0, 1.0)
+			_engine.pitch_scale = lerpf(float(eng.get("idle_pitch", cfg.get("idle_pitch", 0.75))), float(eng.get("top_pitch", cfg.get("top_pitch", 1.9))), rev.x)
+			_engine.volume_db = float(eng.get("db", cfg.get("engine_db", -17.0))) + rev.x * 3.0 + load * 2.0 - _shift_dip * 3.0
 			_engine.max_distance = minf(float(src.get("max_m", 70.0)), float(src.get("idle_m", 25.0)) + float(src.get("per_kmh_m", 0.3)) * kmh)
 	if _squeal and _squeal.stream:
 		if _slide > 0.0 and not _squeal.playing:
@@ -294,14 +308,14 @@ func _tyre_fx() -> void:
 	var on_ground := _grounded if is_sim() else absf(v.y) < 1.5
 	var slide := clampf((lat - SLIDE_SMOKE_MS) / 6.0, 0.0, 1.0) if on_ground else 0.0
 	_slide = slide
-	for i in REAR_WHEELS.size():
+	for i in _rear_wheels.size():
 		var sm := _smoke[i]
 		sm.emitting = slide > 0.0
 		if fx == null:
 			continue
 		var key := "%s:%d" % [name, i]
 		if slide > 0.0:
-			var at: Vector3 = global_transform * (REAR_WHEELS[i] as Vector3)
+			var at: Vector3 = global_transform * _rear_wheels[i]
 			at.y = global_position.y
 			fx.skid(key, at, slide)
 		else:
@@ -378,7 +392,7 @@ func _check_rams(delta: float) -> void:
 			continue
 		var local := inv * (p.global_position + Vector3(0, 0.9, 0))
 		var pad := 0.35
-		if absf(local.x) < SIZE.x * 0.5 + pad and absf(local.z) < SIZE.z * 0.5 + pad and local.y < SIZE.y + 0.5:
+		if absf(local.x) < shape.width * 0.5 + pad and absf(local.z) < shape.length * 0.5 + pad and local.y < shape.height + 0.5:
 			# Only if the car is moving into them, not them walking into a slow car's side.
 			var to_p := p.global_position - global_position
 			to_p.y = 0

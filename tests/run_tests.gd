@@ -391,6 +391,26 @@ func _test_car_shape() -> void:
 	eq(str(CarShape.bullet_hit_local(Vector3(-10, 1.1, 0.56), Vector3(10, 1.1, 0.56)).get("part", "")), "pillar", "door pillar stops bullets")
 	eq(CarShape.bullet_hit_local(Vector3(-10, 0.15, 0), Vector3(10, 0.15, 0)).is_empty(), true, "shoot under the car")
 	eq(str(CarShape.bullet_hit_local(Vector3(-10, 0.2, 1.3), Vector3(10, 0.2, 1.3)).get("part", "")), "wheel", "wheels stop bullets")
+	# Every model: the driver can be shot through the windscreen and the side window, the
+	# doors and roof stop bullets, the seat is inside and the door spot is outside.
+	for vid: String in CarShape.PROFILES:
+		var sh := CarShape.of(vid)
+		var h := sh.seat + Vector3(0, 0.83, 0)
+		check(h.y > sh.belt + 0.08 and h.y < sh.roof_y - 0.05, "%s: driver's head is between window line and roof" % vid)
+		check(sh.hit_local(Vector3(sh.seat.x, h.y + 0.1, -20), h).is_empty(), "%s: shoot the driver through the windscreen" % vid)
+		check(sh.hit_local(Vector3(-20, h.y, h.z), h).is_empty(), "%s: shoot the driver through the side window" % vid)
+		eq(str(sh.hit_local(Vector3(-20, (sh.belt + sh.clearance) * 0.5, h.z), Vector3(0, (sh.belt + sh.clearance) * 0.5, h.z)).get("part", "")), "body", "%s: doors stop bullets" % vid)
+		eq(str(sh.hit_local(Vector3(0, 20, h.z + 0.2), Vector3(0, 0, h.z + 0.2)).get("part", "")), "roof", "%s: roof over the driver" % vid)
+		check(absf(sh.seat.x) < sh.width * 0.5 - 0.2 and absf(sh.seat.z) < sh.length * 0.5, "%s: seat inside the car" % vid)
+		check(absf(sh.door.x) > sh.width * 0.5 + 0.3, "%s: door spot outside the body" % vid)
+		check(sh.windshield_base_z < sh.roof_front_z and sh.roof_front_z < sh.roof_back_z and sh.b_pillar_z < sh.c_pillar_z, "%s: glass in order" % vid)
+	check(CarShape.of("longhorn_van").hit_local(Vector3(0, 1.5, 20), Vector3(0, 1.5, 0)).size() > 0, "van: solid back doors")
+	check(CarShape.of("longhorn_titan").height > CarShape.of("buletti_soltempra").height + 0.6, "pickup stands far taller than the supercar")
+	# Engine revs climb through each gear and drop at a shift.
+	var r1 := CarModel.engine_rev(0.13, 5)
+	var r2 := CarModel.engine_rev(0.14, 5)
+	check(r2.y == r1.y + 1.0 and r2.x < r1.x, "engine revs drop when it shifts up")
+	check(CarModel.engine_rev(1.0, 5).x > 0.95 and int(CarModel.engine_rev(1.0, 5).y) == 4, "top speed: top gear, near the redline")
 
 
 func _test_sound_cues() -> void:
@@ -431,6 +451,9 @@ func _test_audio_files() -> void:
 			"fx/impact_concrete", "fx/impact_metal", "fx/impact_body", "fx/tyre_squeal_loop",
 			"car/engine_loop", "car/door_open", "car/door_close", "car/crash"]:
 		check(GameAudio.stream(k) != null, "sound %s exists" % k)
+	for vid in data.vehicle_ids():
+		check(GameAudio.stream("car/engine_" + str(vid)) != null, "%s has its own engine sound" % vid)
+		check(CarShape.PROFILES.has(vid), "%s has its own body shape" % vid)
 	for i in range(1, GameAudio.STEP_SOUNDS + 1):
 		check(GameAudio.stream("steps/step_%d" % i) != null, "footstep %d exists" % i)
 

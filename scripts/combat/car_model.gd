@@ -89,3 +89,25 @@ static func step(p: Dictionary, s: Dictionary, throttle: float, steer: float, ha
 		fwd += signf(fwd) * (removed * float(p.slide_keep) - drag)
 	lat = new_lat
 	return {"fwd": fwd, "lat": lat, "yaw_rate": yaw_rate}
+
+
+## Engine revs from road speed (0..1 of top speed) through `gears` gears:
+## x = revs 0..1 (pitch), y = gear index. One gear just follows the speed.
+static func engine_rev(speed_frac: float, gears: int) -> Vector2:
+	var f := clampf(speed_frac, 0.0, 1.0)
+	if gears <= 1:
+		return Vector2(f, 0)
+	# Lower gears are shorter: gear k ends at (k+1)/gears of top speed, squared a little.
+	var g := 0
+	var lo := 0.0
+	var hi := 0.0
+	for k in gears:
+		hi = pow(float(k + 1) / gears, 1.25)
+		if f <= hi or k == gears - 1:
+			g = k
+			break
+		lo = hi
+	var p := clampf((f - lo) / maxf(0.001, hi - lo), 0.0, 1.0)
+	# First gear revs from idle; higher gears drop back to ~55% revs after a shift.
+	var start := 0.0 if g == 0 else 0.55
+	return Vector2(lerpf(start, 1.0, p) * lerpf(0.82, 1.0, f), g)

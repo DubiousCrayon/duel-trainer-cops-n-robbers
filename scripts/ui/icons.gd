@@ -35,7 +35,7 @@ func car(vehicle_id: String, police: bool) -> Texture2D:
 		var body := Node3D.new()
 		root.add_child(body)
 		var col := Color(0.25, 0.45, 0.9) if police else Color(0.85, 0.3, 0.25)
-		CarLook.build(body, col.lerp(Color(0.85, 0.85, 0.85), 0.35), police)
+		CarLook.build(body, col.lerp(Color(0.85, 0.85, 0.85), 0.35), police, vehicle_id)
 		_cache[key] = _render(root, Vector2i(256, 160), Vector3(-1, 0.45, -0.85))
 	return _cache[key]
 

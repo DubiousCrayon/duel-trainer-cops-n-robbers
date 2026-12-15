@@ -18,7 +18,8 @@ scripts/
     health_state.gd  Health + armor (armor first, gas bypass, plates, Bastion reduction).
     item_user.gd     Using heals/plates: use time, move/jump cancel, cooldowns, heal-over-time.
     exit_damage.gd   Damage for bailing out of a moving car.
-    car_model.gd     Arcade driving model (acceleration, brakes, grip and drift).
+    car_model.gd     Arcade driving model (acceleration, brakes, grip and drift), engine gears for sound.
+    car_shape.gd     Each car's size, seat, door and bullet boxes (CarShape.of(vehicle_id)).
     weapon_state.gd  Magazine, reloads, fire rate, bloom and recoil pattern for one gun.
     hit_test.gd      Bullet vs player hit volumes (head sphere + body cylinder).
     loadout.gd       Loadout format + host-side validation against match limits.
@@ -39,8 +40,9 @@ scripts/
     player.gd        On-foot character, driving input, item/grenade keys, knockdowns.
     player_camera.gd Over-the-shoulder camera, plus the orbit camera while driving.
     car.gd           A car (physics body), its network sync, pushing and ramming.
-    car_look.gd      How a car looks: rounded lofted body, rimmed wheels that roll and steer,
-                     mirrors, lights; rental or police paint (light bar) for the cop.
+    car_look.gd      How a car looks: a body style per model (hatchback, sedan, van, pickup,
+                     muscle car, supercar), lofted body, rimmed wheels that roll and steer,
+                     mirrors, lights, textured seats/tyres; rental, model or police paint.
     combat.gd        Bullets, hits, health, healing items (host decides).
     grenades.gd      Smoke and gas grenades.
     sound_cues.gd    Sound visualisation: noise sources -> HUD direction icons (data/sounds.json).
