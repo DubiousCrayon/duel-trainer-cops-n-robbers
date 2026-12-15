@@ -433,3 +433,8 @@ func _check_rams(delta: float) -> void:
 				p.knock_down(fling)        # you, or the AI on the host
 			else:
 				p.knock_down_remote.rpc_id(id, fling)
+
+
+## Its handling (CarModel.params): what the AI driver plans with.
+func model_params() -> Dictionary:
+	return _p

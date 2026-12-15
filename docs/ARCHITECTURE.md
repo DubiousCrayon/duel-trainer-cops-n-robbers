@@ -20,6 +20,7 @@ scripts/
     exit_damage.gd   Damage for bailing out of a moving car.
     car_model.gd     Arcade driving model (acceleration, brakes, grip and drift), engine gears for sound.
     car_shape.gd     Each car's size, seat, door and bullet boxes (CarShape.of(vehicle_id)).
+    drive_math.gd    The AI driver's maths: intercept, proportional navigation, steering, dodge reach.
     weapon_state.gd  Magazine, reloads, fire rate, bloom and recoil pattern for one gun.
     hit_test.gd      Bullet vs player hit volumes (head sphere + body cylinder).
     loadout.gd       Loadout format + host-side validation against match limits.
@@ -62,7 +63,9 @@ scripts/
                      recoil pull-down.
     bot_tactics.gd   Where to fight from (cover/peek spot scoring), where to hide, grenade arcs.
     bot_search.gd    Occupancy map: where you might be when it can't see you.
-    bot_driver.gd    The expert AI's driving: chase on the car navmesh, ram, unstick, brake and bail.
+    bot_driver.gd    Every AI's driving (skill per difficulty): chase on the car navmesh with
+                     obstacle avoidance, predictive rams, recovery after a miss, unstick, bail.
+    dev_dodger.gd    Test only (--dev-dodger): your character dodges the AI's car and counts rams.
     bot_nav.gd       Walkable map for the AI, baked from the map's static colliders + floor;
                      a wider one on its own map for driving.
     bush_mesh.gd     The one bush shape, built per size.

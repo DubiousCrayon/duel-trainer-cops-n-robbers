@@ -28,7 +28,7 @@ extends Node
 ##     search  - lost you: holds the angle where you vanished for a moment, then hunts
 ##               the likeliest spots on its search map (BotSearch). Gas to flush you
 ##               out of a spot it's sure you're hiding in.
-## - Expert only ("drives"): chases you in its car, rams you, gets out slow enough to
+## - Every level drives ("driving" in data/bots.json): chases you in its car, rams you, gets out slow enough to
 ##   take no damage and fights on foot (BotDriver).
 
 var player: Player

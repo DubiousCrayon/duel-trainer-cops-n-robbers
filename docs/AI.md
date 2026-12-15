@@ -114,23 +114,88 @@ An occupancy map (Damián Isla's technique) on 2.5 m cells:
 - `grenades` 2: it gases a spot you vanished into 0.8–8 s ago if it's sure you're still
   there (≥ 40 % of the map's chance within 5 m), at 8–26 m, with a 7–11 s cooldown.
 
-## Cars (Expert, `bot_driver.gd`)
-- **Chase:** follows the navmesh to where it thinks you are.
+## Driving (every level, `bot_driver.gd`, `drive_math.gd`)
+Every level drives the same cars with the same keys and physics as you (throttle,
+steering, handbrake, hold E). How well it drives comes from the `driving` block of each
+difficulty in `data/bots.json`. The design follows the research summarised in Sources:
+missile guidance, racing AI, pursuit-evasion games and commercial chase AI.
+
+- **What it sees:** your position and movement as they were `perceive_s` ago, carried
+  forward. Your movement is smoothed over `vel_smooth_s`, so a quick juke takes it a
+  moment to notice, and it only trusts that movement `lead_cap_s` ahead.
+- **Its hands:** the wheel follows its intent `steer_lag_s` late, with a slow wander of
+  ±`noise_deg`. A damped heading controller asks for a turn rate in proportion to the
+  error, minus the turn already under way, so it lines up without swinging past.
+- **The route:** it follows the navmesh, looking further ahead the faster it goes. It
+  slows for the next bends (cornering grip `a_lat`) and picks a clear heading among up to
+  16 swept boxes across ±112° (context steering), plus whiskers off the nose. That keeps
+  it off light poles, pumps, medians and hedges, and it brakes for anything dead ahead.
+- **Ramming you on foot:**
+  1. It works out when it can reach you: the time to swing round plus the time to drive
+     there, re-solved as your predicted spot moves.
+  2. While far out (Hard, Expert: `minimax`) it aims at the middle of the gap you could
+     sidestep into by then. Walls, cars and pumps close a side, and it leans the way
+     you're already moving, but never so far off that standing still saves you.
+  3. Inside `neutral_s` it follows what you actually do. Inside `commit_s` its line is
+     locked except for `late_gain` of a correction.
+  4. It slows to `ram_kmh` for the final run, and also enough to make the turn onto you
+     (`plan_turns`). Slower can follow a dodge: the car's 5.5 m turn circle grows with
+     speed. Expert lifts off for a moment when you change direction (`lift_on_flip`).
+  5. You're inside its turning circle: it opens up room first, or backs into you.
+  - Easy and Normal only ram when you're not looking its way, standing still or very
+    close (`ram_when_watched`). Otherwise they drive up and get out to fight.
+- **Ramming your car:** it aims where your car will be. Near the end it blends in
+  proportional navigation (turn N × as fast as the line of sight turns), which holds a
+  collision course. On Hard and Expert it aims a little behind your middle, so a miss
+  goes behind you.
+- **After a miss:** it opens up room, then comes round (`recovery`):
+  - loop: a wide turn;
+  - uturn: a handbrake U-turn;
+  - reverse: as uturn, but it backs straight into you when you're right behind it and
+    it's slow.
+- **Unsticking:** pressing on but not moving (or nose to a wall), it reverses with the
+  wheel turned the other way, then avoids that direction for a few seconds.
+- **Bail out:** it brakes below the no-damage speed and gets out when any of these happen:
+  - it rams you;
+  - Easy and Normal (`bail_when_watched`): you're watching it within 40 m;
+  - it's shot for 30+ health and armour behind the wheel;
+  - it misses `ram_tries` passes;
+  - it gets nowhere for 8 s;
+  - you're in a car within 22 m and it has rammed you twice with your car slowed, or once
+    with your car stopped (or `ram_tries` + 1 hits whatever).
+- **Getting out:** before stopping it swings the car so its door (driver side, left) faces
+  away from you, so it steps out behind the car (all but Easy: `safe_side`). If you're
+  watching from 9–45 m and it carries smoke, it throws smoke between you as soon as it's
+  out.
 - **Seeing a car:** every level sees you in a car from any direction if the car itself is
   in its line of sight (roof, nose or tail).
-- **Ram:** on foot, only when you're not looking at its car (or it's already within 12 m).
-  In a car, always: it T-bones your car, aiming where your car will be.
-- **Bail out:** brakes below the no-damage speed and gets out when any of these happen:
-  - you spot it within 40 m;
-  - it rams you;
-  - it's shot for 30+ health and armour behind the wheel;
-  - it misses 2 passes;
-  - it gets stuck;
-  - you're in a car within 22 m and it has rammed you twice with your car slowed, or once
-    with your car stopped (or 4 hits whatever).
-- **Getting out:** before stopping it swings the car so its door (driver side, left) faces
-  away from you, so it steps out behind the car. If you're watching from 9–45 m and it
-  carries smoke, it throws smoke between you as soon as it's out.
+
+| driving | Easy | Normal | Hard | Expert |
+|---|---|---|---|---|
+| sees your moves (perceive_s) | 0.6 s late | 0.4 s | 0.25 s | 0.18 s |
+| trusts your movement ahead (lead_cap_s) | 0 s | 0.5 s | 1.0 s | 1.5 s |
+| steering lag / wander | 0.25 s / ±8° | 0.15 s / ±5° | 0.1 s / ±2.5° | 0.05 s / ±1° |
+| final ram speed | 70 km/h | 55 km/h | 45 km/h | 38 km/h |
+| aims at your escape gap | no | no | yes | yes |
+| locks its line before impact | 0.8 s | 0.5 s | 0.35 s | 0.2 s |
+| rams you while you watch | no | no | yes | yes |
+| after a miss | loop | loop | handbrake U-turn | U-turn or reverse ram |
+| missed passes before getting out | 1 | 2 | 3 | 4 |
+| fumbled passes (too hot or off line) | 30 % | 15 % | 7 % | 2 % |
+
+Ram test, hits per minute (4 × 2 minutes each, `--bot-ram-test`, see Testing it):
+
+| You... | Easy | Normal | Hard | Expert | old Expert |
+|---|---|---|---|---|---|
+| stand still | 2.8 | 2.3 | 2.3 | 3.3 | 3.0 |
+| wander about | 1.5 | 3.8 | 4.0 | 5.9 | 5.5 |
+| sprint across its path, changing direction | 0.6 | 2.4 | 2.9 | 3.5 | 3.1 |
+| sidestep late as it arrives | 1.6 | 0.9 | 1.6 | 2.1 | 4.1 |
+
+The old Expert read your movement instantly, with no reaction time, which is why it
+caught late sidesteps more often. The new driving only uses what it saw `perceive_s` ago.
+Easy's fast approach still catches some late sidesteppers, but in a real game it rarely
+rams: it only rams when you're not looking, and gets out once you watch it.
 
 ## Several AIs (1–5)
 - All the AIs sit on one side with the same difficulty (`Net.set_bot(level, count)`; ids
@@ -153,7 +218,8 @@ CS bot profiles.
 | reaction | 0.40 s | 0.24 s | 0.18 s | 0.15 s |
 | aim drift (start → steady) | 6° → 2.2° | 3.2° → 0.9° | 2.6° → 0.6° | 2.0° → 0.45° |
 | recoil pulled down | 30 % | 70 % | 85 % | 90 % |
-| tactics | run and gun | cover, peeks, search map, sneaks | + chases | + drives |
+| tactics | run and gun | cover, peeks, search map, sneaks | + chases | + chases |
+| drives | yes, sloppily | yes | yes, well | yes, best (see Driving) |
 | grenades | none | smoke | smoke + gas | smoke + gas |
 
 AI-vs-AI results (rounds to win 3, both sides and many kits, each setup played twice with
@@ -179,7 +245,17 @@ the brains swapped):
   ```bash
   godot --headless --path . --fixed-fps 60 --disable-vsync -- --host --bot=A --dev-self-bot=B --auto-ready --auto-start --quit-on-match-end --dev-kit=<kit> --bot-kit=<kit> --side=cop
   ```
-  It prints `DEV: summary {...}` (kills, shots, hits, damage) at the end. 30–40 matches
+  It prints `DEV: summary {...}` (kills, shots, hits, damage) at the end.
+- Ram test: your character dodges the AI's car by itself and counts the hits:
+  ```bash
+  godot --headless --path . --fixed-fps 60 --disable-vsync -- --host --bot=expert --auto-ready --auto-start --set=start_in_vehicle:true --dev-dodger=juke --dev-dodger-time=120 --dev-dodger-home=-6,18 --bot-ram-test
+  ```
+  - Styles: still, walk, strafe (sprints across the car's path, changing direction now
+    and then) and juke (wanders, then sprints out of the way as the car arrives).
+  - `--bot-ram-test` keeps the AI ramming instead of getting out.
+  - `--drive-debug` prints the driver's state 5 times a second.
+  - `--drive-set=key:value,...` overrides its driving settings.
+  - It prints `RAMTEST ... hits H passes P`. 30–40 matches
   tell a 65/35 difference from noise; 55/45 needs about 400 rounds.
 
 ## Sources

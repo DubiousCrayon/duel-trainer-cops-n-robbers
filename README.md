@@ -362,7 +362,7 @@ Pick **1 to 5**. They all sit on the other side, with the same difficulty and th
 | Senses you behind it within | 22 m | 30 m | 36 m | 42 m |
 | Headshots | no | some | yes | yes |
 | Grenades | none | smoke | smoke + gas | smoke + gas |
-| Drives | no | no | no | yes |
+| Drives (rams you on foot) | sloppily, only when you're not looking | yes, only when you're not looking | well, even while you watch | best, even while you watch |
 
 - **Easy:** slow to react and loose aim. It hip-fires up close and runs and guns.
 - **Normal:** a decent player.
@@ -376,13 +376,28 @@ Pick **1 to 5**. They all sit on the other side, with the same difficulty and th
   - Fights from behind parked cars.
   - Gasses you when you sit still healing, plating or crouched behind low cover in its
     view.
-- **Expert:** the sharpest aim, and it drives.
-  - It chases you in its car and rams you on foot when you're not looking its way.
-  - It T-bones your car if you're driving.
-  - It gets out when you spot it, after a ram, or when it's shot up behind the wheel.
-    First it slows below 25 km/h and swings its driver door away from you, then steps
-    out behind the car and smokes the exit if it has smoke.
-  - If you get far away on foot, it walks back to a car and chases again.
+- **Expert:** the sharpest aim and the best driver.
+
+**Driving (every level).** Every AI drives the same cars as you, with the same keys and
+physics. What changes with difficulty is how well:
+- **Easy** sees your moves 0.6 s late, comes in fast (70 km/h) and locks its line early,
+  so a late sidestep beats it. It gives up after one miss and gets out once you're
+  watching it.
+- **Normal** is a little sharper and also gets out once you're watching it.
+- **Hard** predicts where you're going, slows to about 45 km/h so it can follow a dodge,
+  aims at the middle of the gap you could dodge into (walls and pumps close a side) and
+  rams you even while you watch. After a miss it handbrakes round.
+- **Expert** sees your moves 0.18 s late, keeps correcting until 0.2 s before impact,
+  slows to about 38 km/h and lifts off when you change direction. After a miss it backs
+  straight into you if you're right behind it.
+
+All levels:
+- They steer round poles, pumps and hedges and unstick themselves.
+- They T-bone your car if you're driving.
+- They get out after a ram, after a few missed passes, or when shot up behind the wheel.
+  First they slow below 25 km/h and swing the driver door away from you, then step out
+  behind the car and smoke the exit if they have smoke.
+- If you get far away on foot, they walk back to a car and chase again.
 
 ### It plays fair
 It uses the same guns, recoil, spread, movement, items and grenades as you, and it turns

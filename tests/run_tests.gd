@@ -488,7 +488,43 @@ func _test_bots() -> void:
 		check(float(lo.reaction_s) > float(hi.reaction_s), "%s reacts slower than %s" % [order[i - 1], order[i]])
 		check(float(lo.spread_min_deg) > float(hi.spread_min_deg), "%s aims looser than %s" % [order[i - 1], order[i]])
 		check(float(lo.fitts_b) > float(hi.fitts_b), "%s flicks slower than %s" % [order[i - 1], order[i]])
-	check(bool(bots.difficulties.expert.drives) and not bool(bots.difficulties.hard.drives), "only the expert drives")
+	# Every level drives; better drivers see you sooner, aim further ahead, slow down
+	# more for the final run at you and keep correcting later.
+	for d in order:
+		var dc: Dictionary = bots.difficulties[d].get("driving", {})
+		check(bool(bots.difficulties[d].drives) and not dc.is_empty(), "bot %s drives" % d)
+	for i in range(1, order.size()):
+		var lo: Dictionary = bots.difficulties[order[i - 1]].driving
+		var hi: Dictionary = bots.difficulties[order[i]].driving
+		check(float(lo.perceive_s) > float(hi.perceive_s), "%s sees your moves later at the wheel" % order[i - 1])
+		check(float(lo.lead_cap_s) < float(hi.lead_cap_s), "%s predicts less far ahead" % order[i - 1])
+		check(float(lo.ram_kmh) > float(hi.ram_kmh), "%s rams faster (can't follow a dodge)" % order[i - 1])
+		check(float(lo.commit_s) > float(hi.commit_s), "%s locks its line earlier" % order[i - 1])
+		check(float(lo.noise_deg) > float(hi.noise_deg), "%s steers sloppier" % order[i - 1])
+		check(float(lo.mistake) > float(hi.mistake), "%s fumbles more passes" % order[i - 1])
+		check(int(lo.ram_tries) <= int(hi.ram_tries), "%s gives up ramming sooner" % order[i - 1])
+
+	# Driving maths.
+	check(absf(DriveMath.angle_right(Vector2(0, -1), Vector2(1, 0)) - PI / 2) < 0.001, "angle_right: +x is to the right of -z")
+	check(DriveMath.los_rate(Vector2(0, -10), Vector2(1, 0)) > 0.0, "line of sight turns right when the target crosses to the right")
+	check(absf(DriveMath.los_rate(Vector2(0, -10), Vector2(0, 3))) < 0.001, "no line-of-sight turn for a target coming straight at us")
+	var cpm := {"min_radius": 5.5, "max_yaw": deg_to_rad(95.0)}
+	check(absf(DriveMath.turn_reach(cpm, 5.5) - 1.0) < 0.001 and absf(DriveMath.turn_reach(cpm, 30.0) - deg_to_rad(95.0)) < 0.001, "turn reach: v/r, capped")
+	check(DriveMath.steer_for(0.5, 0.0, 15.0, cpm) > 0.0 and DriveMath.steer_for(-0.5, 0.0, 15.0, cpm) < 0.0, "steers toward the error")
+	check(DriveMath.steer_for(0.1, 1.5, 15.0, cpm) < DriveMath.steer_for(0.1, 0.0, 15.0, cpm), "already turning: steers less (no overshoot)")
+	check(absf(DriveMath.brake_distance(20.0, 0.0, 10.0) - 20.0) < 0.001, "brake distance v^2/2a")
+	check(DriveMath.corner_speed(10.0, 0.0, 10.0) == INF and DriveMath.corner_speed(5.0, 5.0, 10.0) < 8.0, "corner speed: straight is unlimited, tight bend is slow")
+	check(DriveMath.dodge_reach(0.2, 0.2) == 0.0 and absf(DriveMath.dodge_reach(1.2, 0.2) - (0.5 * 30 * pow(6.13 / 30, 2) + 6.13 * (1.0 - 6.13 / 30))) < 0.01, "dodge reach: nothing before reacting, then sprint")
+	var ic := DriveMath.intercept(Vector2.ZERO, Vector2(0, -1), 10.0, 10.0, 1.6, Vector2(0, -20), Vector2(5, 0), 1.5)
+	check(ic.y > 1.0 and absf(ic.z + 20.0) < 0.01 and ic.x > 1.5, "intercept leads a crossing target")
+	var ic0 := DriveMath.intercept(Vector2.ZERO, Vector2(0, -1), 10.0, 10.0, 1.6, Vector2(0, -20), Vector2(5, 0), 0.0)
+	check(absf(ic0.y) < 0.001, "no lead when it doesn't trust your movement")
+	var behind := DriveMath.intercept(Vector2.ZERO, Vector2(0, -1), 10.0, 10.0, 1.6, Vector2(0, 20), Vector2.ZERO, 1.0)
+	check(behind.x > DriveMath.intercept(Vector2.ZERO, Vector2(0, -1), 10.0, 10.0, 1.6, Vector2(0, -20), Vector2.ZERO, 1.0).x + 1.0, "turning round costs time")
+	var wmax := 0.0
+	for k in 200:
+		wmax = maxf(wmax, absf(DriveMath.wobble(k * 0.05, 3.0)))
+	check(wmax <= 1.0 and wmax > 0.2, "steering wander stays in -1..1")
 	for cls in ["rifle", "lmg", "smg", "shotgun", "pistol", "sniper"]:
 		check(bots.get("preferred_range_m", {}).has(cls), "bot knows its range with a %s" % cls)
 	_test_bot_aim(bots.difficulties.hard)
