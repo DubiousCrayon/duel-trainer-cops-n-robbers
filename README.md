@@ -131,7 +131,8 @@ The AI plays by your rules. It uses the same guns, recoil, spread, movement, ite
 grenades, and it only knows what its eyes and ears tell it:
 - It sees you only with a clear line; walls, car bodies, bushes and smoke block it.
 - It hears gunshots and footsteps (sprint, walk and crouch carry different distances).
-- When it loses you, it guesses where you went. It never reads your real position.
+- When it loses you, it guesses where you went, except within its aggro radius (35–80 m by
+  difficulty), where it knows roughly where you are even through walls and comes for you.
 
 Its reactions stay in the human range, and its aim swings onto you and then settles; it
 doesn't snap. A sharp strafe change makes it miss for a moment, like a person.

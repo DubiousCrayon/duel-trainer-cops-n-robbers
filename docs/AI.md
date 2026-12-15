@@ -8,13 +8,16 @@ in `data/bots.json`.
   turns its own camera. Guns, recoil, spread, movement, items, grenade arcs and car
   physics are the same code as yours.
 - It only sees you with a clear line from its eyes: walls, car bodies, bushes and smoke
-  all block it. Its view cone is `view_deg` wide (240° Easy up to 340° Expert), with no
-  distance limit, and it senses you within `feel_m` (6–12 m) in any direction if there's a
-  clear line.
+  all block it. Its view cone is `view_deg` wide (300° on Easy, a full 360° on Hard and
+  Expert), with no distance limit. It senses you within `feel_m` (15–30 m) in any direction
+  if there's a clear line.
+- **Aggro radius (`aggro_m`, 35/50/65/80 m):** inside it, the AI knows roughly where you
+  are (±2 m, refreshed twice a second), even through walls, and comes for you. This is the
+  one place it knows more than a person would, on purpose.
 - It hears gunshots (far) and footsteps by how you move: sprint 24 m, walk 14 m and crouch
-  5 m, each × `hearing` (0.9 Easy up to 1.8 Expert).
-- It never reads your real position while you're hidden. When it loses you, it guesses
-  (see Searching).
+  5 m, each × `hearing` (2.0 Easy up to 3.5 Expert).
+- Outside its aggro radius it never reads your real position while you're hidden. When it
+  loses you, it guesses (see Searching).
 - Its reaction times stay in the human range (≥ 0.2 s; skilled players measure about
   0.22 s in studies).
 
@@ -64,7 +67,7 @@ there are short commitments, so it doesn't dither.
 | Option | Scored by |
 |---|---|
 | fight | who wins the trade: (your time to kill it) / (its time to kill you), from health + armour, gun damage × fire rate × range falloff × a hit-chance guess (`skill` for itself, 0.5 for you). Passed through a logistic curve; `aggression` moves the curve's centre. Also used to hold the angle for 0.5–1.5 s after losing you. |
-| push | you're reloading, healing, plating or knocked down (as it saw it), or nearly dead while it has the edge. Also the chase: after you break line of sight it goes straight after you for `chase_s` (5–12 s) before searching. |
+| push | you're reloading, healing, plating or knocked down (as it saw it), or nearly dead while it has the edge. Also the chase: after you break line of sight it goes straight after you for `chase_s` (12–25 s) before searching, sprinting while it's more than 22 m away. |
 | retreat | losing the trade *and* already hurt, or below `heal_below` with healing to use, or empty with spare ammo. At full health it never runs; it closes to its gun's range instead. |
 | heal | needs it and has been out of sight long enough (or reached cover). Not interrupted unless you show up within 18 m or it gets shot. |
 | search | lost you. |

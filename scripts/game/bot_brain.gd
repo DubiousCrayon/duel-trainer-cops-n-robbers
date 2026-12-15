@@ -442,6 +442,7 @@ func _perceive(delta: float, opp: Player) -> void:
 		_hurt_t += delta
 	_my_ehp_last = ehp
 	_hear(delta, opp, dist, raw)
+	_aggro(delta, opp, dist, raw)
 
 
 func _notice_time(opp: Player, view: Vector3, flat: Vector3) -> float:
@@ -468,6 +469,27 @@ func _reversal_check(delta: float) -> void:
 	if v.length() > 1.5 and _rev_vel.length() > 1.5 and v.normalized().dot(_rev_vel.normalized()) < -0.3:
 		aim.on_reversal()
 	_rev_vel = v
+
+
+## Aggro radius: inside aggro_m it knows roughly where you are, even through walls
+## (refreshed twice a second, a couple of metres off).
+var _aggro_t := 0.0
+
+
+func _aggro(delta: float, opp: Player, dist: float, seen: bool) -> void:
+	_aggro_t -= delta
+	if seen or opp.dead or _aggro_t > 0.0 or dist > cfg_f("aggro_m", 0.0):
+		return
+	_aggro_t = 0.5
+	_known = true
+	var fuzz := 2.0
+	var at := opp.global_position + Vector3(rng.randf_range(-fuzz, fuzz), 0, rng.randf_range(-fuzz, fuzz))
+	_last_known = at
+	_heard_at = at
+	_heard_t = 0.0
+	if _unseen_t > 0.5:
+		_unseen_t = minf(_unseen_t, 1.0)    # keeps it in chase mode
+	search.heard_at(at, 3.0, 0.8)
 
 
 ## Ears: gunshots carry far, footsteps by how you move (scaled by "hearing").
@@ -735,10 +757,11 @@ func _fight(delta: float, opp: Player, push: bool) -> void:
 		if _crouch and _phase != "peek":
 			_hold("crouch")
 	else:
-		# Pre-aim where you were last seen, at head height: it reacts fast if you show there.
-		_pre_aim(delta, _last_known)
-		if cls != "shotgun":
-			_hold("aim")
+		# Close: pre-aim where you were last seen, sights up. Far: sprint after you.
+		if dist < 22.0 or not push:
+			_pre_aim(delta, _last_known)
+			if cls != "shotgun":
+				_hold("aim")
 		_maybe_gas(opp)
 	if _dodge_t > 0.0:
 		return
