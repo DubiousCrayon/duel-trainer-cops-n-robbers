@@ -12,8 +12,12 @@ extends RefCounted
 ##   shot up behind the wheel (30 health+armour), or when
 ##   stuck, it brakes below the speed where getting out hurts (25 km/h, from
 ##   tuning.vehicle.exit_damage) and holds E, so it lands unhurt and fights on foot.
-##   A car after you: it stops at gun range and gets out rather than trading bumps.
 ##   Also when it's got no closer for 8 s with you in range.
+## - You in a car: it rams your car (T-bone, aiming where your car will be), again and
+##   again; it gets out once it's landed 2 hits and your car is slowed, or yours stops.
+## - Getting out: it swings the car so its door (driver side) faces away from you and
+##   gets out behind the car (cover), popping smoke first if it has some and you're
+##   watching.
 ## - Unsticks itself by reversing with the wheel turned the other way.
 ## - Back on foot, if you get far away it walks back to its car and chases again.
 
@@ -46,6 +50,11 @@ var _extend_t := 0.0
 var _best_dist := INF
 var _no_progress_t := 0.0
 var _ehp_start := -1.0
+var _car_hits := 0
+var _hit_cd := 0.0
+var _prev_kmh := 0.0
+var _turn_t := 0.0
+var _smoked := false
 var state := ""                    # for debug prints
 
 
@@ -68,6 +77,11 @@ func reset() -> void:
 	_path = PackedVector3Array()
 	_hit_seen = false
 	_ehp_start = brain.my_ehp()
+	_car_hits = 0
+	_hit_cd = 0.0
+	_prev_kmh = 0.0
+	_turn_t = 0.0
+	_smoked = false
 
 
 func drive(delta: float, opp: Player) -> void:
@@ -80,6 +94,15 @@ func drive(delta: float, opp: Player) -> void:
 	var kmh := c.speed_kmh()
 	var dist := pos.distance_to(opp.global_position)
 	var known := brain.knows_where()
+	var their_car := brain.car_of(opp.peer_id) if opp.in_vehicle else null
+	var their_kmh := their_car.speed_kmh() if their_car else 0.0
+	# Landed a hit on their car: close to it and we just lost a lot of speed.
+	_hit_cd -= delta
+	if their_car and _hit_cd <= 0.0 and dist < CarShape.LENGTH * 0.5 + CarShape.WIDTH * 0.5 + 0.8 \
+			and _prev_kmh > 18.0 and kmh < _prev_kmh - 10.0:
+		_car_hits += 1
+		_hit_cd = 1.5
+	_prev_kmh = kmh
 	# Heal on the move if hurt (allowed in cars).
 	_heal_cd -= delta
 	if brain.wants_heal() and not p.items_busy() and _heal_cd <= 0.0:
@@ -102,8 +125,10 @@ func drive(delta: float, opp: Player) -> void:
 			_bail = true; state = "bail: spotted"
 		elif _ehp_start - brain.my_ehp() > HURT_BAIL and dist < 35.0:
 			_bail = true; state = "bail: under fire"
-		elif opp.in_vehicle and dist < STAND_OFF_M:
-			_bail = true; state = "bail: their car"
+		elif their_car and dist < STAND_OFF_M and (_car_hits >= 2 and their_kmh < 20.0 or _car_hits >= 1 and their_kmh < 6.0):
+			_bail = true; state = "bail: rammed their car"
+		elif their_car and _car_hits >= 4:
+			_bail = true; state = "bail: rammed their car"
 		elif _passes >= PASSES_BEFORE_BAIL and dist < 35.0:
 			_bail = true; state = "bail: missed"
 		elif _no_progress_t > 8.0 and dist < 40.0:
@@ -113,7 +138,7 @@ func drive(delta: float, opp: Player) -> void:
 		elif not opp.in_vehicle and dist < 6.0 and kmh < 15.0:
 			_bail = true; state = "bail: close"
 	if _bail:
-		_brake_and_exit(c, fwd, vel, kmh)
+		_brake_and_exit(delta, c, fwd, vel, kmh, opp)
 		return
 
 	# Unstick: pressing on but not moving.
@@ -141,7 +166,14 @@ func drive(delta: float, opp: Player) -> void:
 	# Where to go: straight at them when the run is clear, else along the path.
 	var target: Vector3
 	var ramming := false
-	if known and not opp.in_vehicle and not opp.dead and dist < RAM_RANGE_M and _clear_run(pos, opp.global_position) \
+	if their_car and known and dist < RAM_RANGE_M * 1.5 and _clear_run(pos, their_car.global_position):
+		# T-bone their car: aim at where it'll be (cars are hard to dodge).
+		var lead := clampf(dist / maxf(10.0, vel.length()), 0.0, 1.5)
+		var cv := Vector3(their_car.linear_velocity.x, 0, their_car.linear_velocity.z)
+		target = their_car.global_position + cv * lead
+		ramming = true
+		state = "ram car (%d hits)" % _car_hits
+	elif known and not opp.in_vehicle and not opp.dead and dist < RAM_RANGE_M and _clear_run(pos, opp.global_position) \
 			and (not _watching_us(opp, pos) or dist < 12.0 or opp.knocked):
 		var lead := clampf(dist / maxf(8.0, vel.length()), 0.0, 1.2)
 		var ov := Vector3(opp.velocity.x, 0, opp.velocity.z)
@@ -162,10 +194,7 @@ func drive(delta: float, opp: Player) -> void:
 		_closing = false
 		_passes += 1
 
-	# Their car: stop at gun range.
 	var throttle := 1.0
-	if opp.in_vehicle and dist < STAND_OFF_M + 12.0:
-		throttle = 0.4
 	var steer := _steer_to(c, target)
 	var ang := absf(steer)
 	# Missed and they're beside or behind us, inside our turning circle: drive on
@@ -174,7 +203,7 @@ func drive(delta: float, opp: Player) -> void:
 		_extend_t -= delta
 		brain.move = Vector2(0.0, -1.0)
 		return
-	if ramming and ang > 1.3 and dist < 12.0 and kmh > 12.0:
+	if ramming and ang > 1.3 and dist < 12.0 and kmh > 12.0 and not their_car:
 		_extend_t = 1.1
 		brain.move = Vector2(0.0, -1.0)
 		return
@@ -196,12 +225,34 @@ func _steer_to(c: Car, target: Vector3) -> float:
 	return atan2(local.x, -local.z)
 
 
-func _brake_and_exit(c: Car, fwd: Vector3, vel: Vector3, kmh: float) -> void:
+## Slow down enough to get out unhurt, turning so the driver door ends up on the far
+## side from you (we get out into the car's cover), then hold E.
+func _brake_and_exit(delta: float, c: Car, fwd: Vector3, vel: Vector3, kmh: float, opp: Player) -> void:
 	state = state.get_slice(" (", 0) + " (%d km/h)" % int(kmh)
 	var safe := float(Data.tables.tuning.vehicle.exit_damage.get("min_speed_kmh", 25.0)) - BAIL_KMH_MARGIN
+	var to := opp.global_position - c.global_position
+	to.y = 0.0
+	to = to.normalized()
+	var door_dir := -c.global_transform.basis.x          # the door is on the left
+	var door_safe := door_dir.dot(to) < -0.2
+	# Heading that puts you square on our right (passenger) side.
+	var want := Vector3.UP.cross(to)
+	var lw := c.global_transform.basis.inverse() * want
+	var turn := clampf(atan2(lw.x, -lw.z) * 2.0, -1.0, 1.0)
+	var forward_moving := vel.dot(fwd) > 0.0
+	if not forward_moving:
+		turn = -turn                                        # reversing steers the other way
+	_turn_t += delta
+	if not door_safe and kmh > 10.0 and _turn_t < 1.6:
+		# Still rolling: swing round first (handbrake helps it rotate).
+		brain.move = Vector2(turn, 0.0)
+		if kmh > 30.0 and absf(turn) > 0.5:
+			brain.hold("jump")
+		return
+	if not _smoked and brain.smoke_cover(opp, c.global_position):
+		_smoked = true
 	if kmh > safe * 0.5:
-		var forward_moving := vel.dot(fwd) > 0.0
-		brain.move = Vector2(0, 1.0 if forward_moving else -1.0)
+		brain.move = Vector2(turn, 1.0 if forward_moving else -1.0)
 		if kmh > 40.0:
 			brain.hold("jump")
 	# Start holding E early enough that the ring fills as the car gets slow; the

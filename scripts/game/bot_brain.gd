@@ -113,6 +113,8 @@ var _search_stuck := 0
 var _nade := {}                    # {kind, target, t, step}
 var _nade_cd := 0.0
 var _smoke_cd := 0.0
+var _smoke_exit := Vector3.INF     # throw smoke here right after getting out of the car
+var _still_t := 0.0                # how long you've stood still in its view (gas bait)
 
 var _debug := _debug_every() > 0.0
 
@@ -206,6 +208,10 @@ func _physics_process(delta: float) -> void:
 	if _was_in_car:
 		_was_in_car = false
 		_path = PackedVector3Array()
+		if _smoke_exit != Vector3.INF and _has_nade("smoke"):
+			_start_throw("smoke", _smoke_exit)
+			_smoke_cd = 6.0
+		_smoke_exit = Vector3.INF
 	if player.knocked:
 		return
 	_perceive(delta, opp)
@@ -232,6 +238,8 @@ func _new_life() -> void:
 	_spot = {}
 	_phase = ""
 	_nade = {}
+	_smoke_exit = Vector3.INF
+	_still_t = 0.0
 	_snaps.clear()
 	_my_ehp_last = -1.0
 	_their_ehp = 1.0
@@ -320,13 +328,22 @@ func _body_point(p: Player, head: bool) -> Vector3:
 
 
 ## A clear line for eyes or bullets: no wall, no car body, no bush, no smoke.
-func clear_line(a: Vector3, b: Vector3, opp: Player) -> bool:
+## `through` is a car to ignore (the one you're sitting in: we look at the car itself).
+func clear_line(a: Vector3, b: Vector3, opp: Player, through: Car = null) -> bool:
 	var space := player.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
 	q.exclude = [player.get_rid(), opp.get_rid()]
 	if not space.intersect_ray(q).is_empty():
 		return false
-	return _soft_clear(a, b)
+	return _soft_clear(a, b, through)
+
+
+## The car someone is driving, or null.
+func car_of(peer_id: int) -> Car:
+	for c in arena.cars.values():
+		if (c as Car).driver == peer_id:
+			return c
+	return null
 
 
 ## Same, between two points in the world (no people in the way).
@@ -338,8 +355,10 @@ func clear_view(a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D) -> boo
 	return _soft_clear(a, b)
 
 
-func _soft_clear(a: Vector3, b: Vector3) -> bool:
+func _soft_clear(a: Vector3, b: Vector3, through: Car = null) -> bool:
 	for c in arena.cars.values():
+		if c == through or (player.in_vehicle and (c as Car).driver == player.peer_id):
+			continue                 # the car you're in / our own car around our eyes
 		if not (c as Car).bullet_hit(a, b).is_empty():
 			return false
 	if a.distance_to(b) > 2.5 and arena.world.hides_nameplate(a, b):
@@ -381,12 +400,22 @@ func _perceive(delta: float, opp: Player) -> void:
 	var dist := to.length()
 	var view := player.cam.forward_flat()
 	var flat := Vector3(to.x, 0, to.z).normalized()
-	# Its view cone (view_deg wide) and how close it simply feels you (feel_m).
-	var in_view := dist < cfg_f("feel_m", 8.0) or player.in_vehicle \
+	# Its view cone (view_deg wide) and how close it simply feels you (feel_m). A car
+	# is big and loud: it's noticed from any direction.
+	var their_car := car_of(opp.peer_id) if opp.in_vehicle else null
+	var in_view := dist < cfg_f("feel_m", 8.0) or player.in_vehicle or their_car != null \
 		or view.dot(flat) > cos(deg_to_rad(cfg_f("view_deg", 280.0) * 0.5))
 	var raw := false
 	if in_view and not opp.dead:
-		raw = clear_line(eye, _body_point(opp, false), opp) or clear_line(eye, _body_point(opp, true), opp)
+		if their_car:
+			# You're in a car: seeing the car (roof, nose, tail) is seeing you.
+			var cb := their_car.global_transform.basis
+			for off: Vector3 in [Vector3(0, 1.2, 0), cb.z * -1.8 + Vector3(0, 0.8, 0), cb.z * 1.8 + Vector3(0, 0.8, 0)]:
+				if clear_line(eye, their_car.global_position + off, opp, their_car):
+					raw = true
+					break
+		else:
+			raw = clear_line(eye, _body_point(opp, false), opp) or clear_line(eye, _body_point(opp, true), opp)
 	_raw = raw
 	# What its eyes take in this frame (only used once its reaction time has passed).
 	_snaps.append([_t, opp.global_position, opp.velocity, opp.reloading, opp.items_busy(), opp.knocked,
@@ -688,6 +717,7 @@ func _act(delta: float, opp: Player) -> void:
 	if player.equipped == "" and not player.items_busy() and _nade.is_empty():
 		_press("weapon_primary")
 	_manage_weapons(opp)
+	_maybe_gas_seen(delta, opp)
 	if not _nade.is_empty():
 		_throwing(delta)
 		return
@@ -1071,6 +1101,36 @@ func _has_nade(kind: String) -> bool:
 	return int(player.grenade_counts.get(kind, 0)) > 0
 
 
+## Getting out of the car with you watching: plan a smoke between us for the moment it's
+## out (Hard and up, if it carries smoke). Returns true if it will.
+func smoke_cover(opp: Player, car_at: Vector3) -> bool:
+	if _nade_level() < 1 or not _has_nade("smoke") or _smoke_cd > 0.0:
+		return false
+	var d := car_at.distance_to(opp.global_position)
+	if d < 9.0 or d > 45.0 or not (_sees or _hurt_t < 2.0):
+		return false
+	_smoke_exit = car_at.lerp(opp.global_position, clampf(5.0 / d, 0.15, 0.5))
+	return true
+
+
+## Gas you out: you've sat still healing, plating or crouched behind low cover where
+## it can see you for over a second, at throwing range. Hard and up.
+func _maybe_gas_seen(delta: float, opp: Player) -> void:
+	var r := _snap(cfg_f("reaction_s", 0.3))     # what it saw a reaction time ago
+	if _sees and not opp.in_vehicle and not r.is_empty() and (r[2] as Vector3).length() < 1.2 and (bool(r[4]) or bool(r[7])):
+		_still_t += delta
+	else:
+		_still_t = maxf(0.0, _still_t - delta * 2.0)
+	if _nade_level() < 2 or _nade_cd > 0.0 or not _has_nade("gas") or not _nade.is_empty() or player.items_busy():
+		return
+	var d := player.global_position.distance_to(opp.global_position)
+	if _still_t < 1.2 or d < 8.0 or d > 26.0:
+		return
+	_start_throw("gas", _last_known)
+	_nade_cd = rng.randf_range(7.0, 11.0)
+	_still_t = 0.0
+
+
 ## Gas the spot you're hiding in: you vanished there a moment ago, it's sure you're
 ## still there (search map), and it's in throwing range.
 func _maybe_gas(_opp: Player) -> void:
@@ -1084,7 +1144,7 @@ func _maybe_gas(_opp: Player) -> void:
 	if search.ready() and search.chance_near(_last_known, 5.0) < 0.4:
 		return
 	_start_throw("gas", _last_known)
-	_nade_cd = rng.randf_range(10.0, 16.0)
+	_nade_cd = rng.randf_range(7.0, 11.0)
 
 
 func _start_throw(kind: String, target: Vector3) -> void:

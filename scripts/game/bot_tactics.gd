@@ -79,6 +79,8 @@ func fight_spot(threat: Vector3, pref_range: float, current: Vector3, last_peek:
 				continue
 			cands.append(c)
 	var tflat := Vector3(threat.x, 0, threat.z)
+	var car_spots := _car_spots(threat, me, 6.0 if under_fire else 18.0)
+	cands.append_array(car_spots)
 	for c in cands:
 		var d := Vector3(c.x, 0, c.z).distance_to(tflat)
 		if d < 4.0 or brain.in_gas(c):
@@ -111,10 +113,33 @@ func fight_spot(threat: Vector3, pref_range: float, current: Vector3, last_peek:
 			score += 10.0
 		if current != Vector3.INF and c.distance_to(current) < 0.8:
 			score += 8.0
+		if car_spots.has(c) and (covered or peek != Vector3.INF):
+			score += float(brain.cfg_f("car_cover_bonus", 0.0))   # a car is solid, wide cover
 		score += brain.rng.randf() * float(brain.cfg_f("position_noise", 4.0))
 		if score > float(best.score):
 			best = {"pos": c, "peek": peek, "side": side, "score": score}
 	return best
+
+
+## Spots tucked behind parked cars (the side away from the threat): middle, and by
+## the nose and the tail for peeking round. Only cars within `reach` of us.
+func _car_spots(threat: Vector3, me: Vector3, reach: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if brain.cfg_f("car_cover_bonus", 0.0) <= 0.0:
+		return out
+	for cc in brain.arena.cars.values():
+		var car: Car = cc
+		if car.driver != 0 or car.global_transform.basis.y.y < 0.7 or car.global_position.distance_to(me) > reach:
+			continue
+		var b := car.global_transform.basis
+		var side := b.x if b.x.dot(car.global_position - threat) > 0.0 else -b.x
+		side.y = 0.0
+		var along := Vector3(b.z.x, 0, b.z.z).normalized()
+		for k: float in [0.0, -1.0, 1.0]:
+			var spot := car.global_position + side.normalized() * (CarShape.WIDTH * 0.5 + 0.6) + along * k * CarShape.LENGTH * 0.38
+			spot.y = me.y
+			out.append(spot)
+	return out
 
 
 ## Share of the walk from a to b that the threat can see (3 samples).

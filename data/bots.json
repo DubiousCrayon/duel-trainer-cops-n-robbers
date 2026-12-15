@@ -24,7 +24,10 @@
     "AGGRO view_deg: width of its view cone. feel_m: senses you this close in any direction",
     "  (with a clear line). hearing: x footstep/gunshot radius. chase_s: after losing you it",
     "  goes straight after you this long before searching.",
-    "  aggro_m: inside this it knows roughly where you are even through walls (aggro radius)."
+    "  aggro_m: inside this it knows roughly where you are even through walls (aggro radius).",
+    "CARS car_cover_bonus: extra score for fighting from behind a parked car (Hard+; 0 = no",
+    "  car spots). It sees you in a car from any direction. Expert rams your car and gets out",
+    "  with its door away from you, smoking the exit if it can."
   ],
   "names": {
     "easy": "Bot (Easy)",
@@ -68,9 +71,9 @@
       "ads_min_m": 12,
       "fire_tol_mult": 3.0,
       "view_deg": 300,
-      "feel_m": 15,
+      "feel_m": 22,
       "chase_s": 12,
-      "aggro_m": 35
+      "aggro_m": 60
     },
     "normal": {
       "corrections": 2,
@@ -108,9 +111,9 @@
       "ads_min_m": 4,
       "fire_tol_mult": 1.4,
       "view_deg": 330,
-      "feel_m": 20,
+      "feel_m": 30,
       "chase_s": 16,
-      "aggro_m": 50
+      "aggro_m": 90
     },
     "hard": {
       "corrections": 2,
@@ -144,10 +147,11 @@
       "drives": false,
       "throw_error_deg": 2.0,
       "position_noise": 4,
+      "car_cover_bonus": 15,
       "view_deg": 360,
-      "feel_m": 25,
+      "feel_m": 36,
       "chase_s": 20,
-      "aggro_m": 65
+      "aggro_m": 110
     },
     "expert": {
       "corrections": 2,
@@ -181,10 +185,11 @@
       "drives": true,
       "throw_error_deg": 1.5,
       "position_noise": 3,
+      "car_cover_bonus": 18,
       "view_deg": 360,
-      "feel_m": 30,
+      "feel_m": 42,
       "chase_s": 25,
-      "aggro_m": 80
+      "aggro_m": 130
     }
   },
   "preferred_range_m": {

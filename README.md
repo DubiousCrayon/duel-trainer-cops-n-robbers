@@ -127,14 +127,18 @@ hosting and nobody has joined. Difficulties:
 - **Hard:** quick reactions and flicks, tight tracking, strong recoil control, headshots
   once its aim settles. It chases you when you run hurt and gasses you out of hiding.
 - **Expert:** the sharpest aim, and it drives. It chases you in its car and rams you when
-  you're not looking its way. If you spot it, get rammed, or shoot it up behind the wheel,
-  it slows below 25 km/h and gets out (no bail-out damage) to fight on foot.
+  you're not looking its way, and rams your car if you're driving. If you spot it, get
+  rammed, or shoot it up behind the wheel, it slows below 25 km/h, swings its door away
+  from you and gets out (no bail-out damage) to fight from behind its car, smoking the
+  exit if it has smoke.
+- Hard and Expert fight from behind parked cars, and gas you when you sit still healing
+  or crouched behind low cover. Bots only throw what their kit carries.
 
 The AI plays by your rules. It uses the same guns, recoil, spread, movement, items and
 grenades, and it only knows what its eyes and ears tell it:
 - It sees you only with a clear line; walls, car bodies, bushes and smoke block it.
 - It hears gunshots and footsteps (sprint, walk and crouch carry different distances).
-- When it loses you, it guesses where you went, except within its aggro radius (35–80 m by
+- When it loses you, it guesses where you went, except within its aggro radius (60–130 m by
   difficulty), where it knows roughly where you are even through walls and comes for you.
 
 Its reactions are fast (0.40 s on Easy down to 0.15 s on Expert), but it never snaps:

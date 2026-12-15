@@ -9,9 +9,9 @@ in `data/bots.json`.
   physics are the same code as yours.
 - It only sees you with a clear line from its eyes: walls, car bodies, bushes and smoke
   all block it. Its view cone is `view_deg` wide (300° on Easy, a full 360° on Hard and
-  Expert), with no distance limit. It senses you within `feel_m` (15–30 m) in any direction
+  Expert), with no distance limit. It senses you within `feel_m` (22–42 m) in any direction
   if there's a clear line.
-- **Aggro radius (`aggro_m`, 35/50/65/80 m):** inside it, the AI knows roughly where you
+- **Aggro radius (`aggro_m`, 60/90/110/130 m):** inside it, the AI knows roughly where you
   are (±2 m, refreshed twice a second), even through walls, and comes for you. This is the
   one place it knows more than a person would, on purpose.
 - It hears gunshots (far) and footsteps by how you move: sprint 24 m, walk 14 m and crouch
@@ -95,7 +95,12 @@ there are short commitments, so it doesn't dither.
   (`crouch_chance`).
 - **Retreat spot.** Hidden standing (or at least crouched), close, away from you, without
   walking through your view. No cover at all: smoke between you (`grenades` ≥ 1).
-- **Gas.** It always walks out of gas clouds.
+- **Behind cars (Hard+, `car_cover_bonus`).** Parked cars nearby add spots on their far
+  side (middle, by the nose, by the tail) and those score +15/+18 when they hide it. It
+  crouches behind the car and stands or leans round the end to shoot.
+- **Gas.** It always walks out of gas clouds. With `grenades` 2 it also gases you when it
+  can see you sitting still healing, plating or crouched behind low cover for over a
+  second (8–26 m, 7–11 s cooldown).
 
 ## Searching (`bot_search.gd`)
 An occupancy map (Damián Isla's technique) on 2.5 m cells:
@@ -107,18 +112,25 @@ An occupancy map (Damián Isla's technique) on 2.5 m cells:
   cell, empties that area.
 - `tactics` ≥ 2 (`sneak`): near where it expects you, it walks (quieter) with sights up.
 - `grenades` 2: it gases a spot you vanished into 0.8–8 s ago if it's sure you're still
-  there (≥ 40 % of the map's chance within 5 m), at 8–26 m, with a 10–16 s cooldown.
+  there (≥ 40 % of the map's chance within 5 m), at 8–26 m, with a 7–11 s cooldown.
 
 ## Cars (Expert, `bot_driver.gd`)
 - **Chase:** follows the navmesh to where it thinks you are.
-- **Ram:** only when you're not looking at its car (or it's already within 12 m).
+- **Seeing a car:** every level sees you in a car from any direction if the car itself is
+  in its line of sight (roof, nose or tail).
+- **Ram:** on foot, only when you're not looking at its car (or it's already within 12 m).
+  In a car, always: it T-bones your car, aiming where your car will be.
 - **Bail out:** brakes below the no-damage speed and gets out when any of these happen:
   - you spot it within 40 m;
   - it rams you;
   - it's shot for 30+ health and armour behind the wheel;
   - it misses 2 passes;
   - it gets stuck;
-  - you're in a car within 22 m.
+  - you're in a car within 22 m and it has rammed you twice with your car slowed, or once
+    with your car stopped (or 4 hits whatever).
+- **Getting out:** before stopping it swings the car so its door (driver side, left) faces
+  away from you, so it steps out behind the car. If you're watching from 9–45 m and it
+  carries smoke, it throws smoke between you as soon as it's out.
 
 ## Difficulty levels
 Competence (reaction, aim) and personality (aggression) are separate knobs, as in the
