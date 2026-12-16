@@ -46,7 +46,7 @@ func _ready() -> void:
 	col.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	col.size_flags_vertical = SIZE_SHRINK_BEGIN
 	col.add_child(UI.heading("Duel Trainer", 86))
-	var tag := UI.heading("Cops & Robbers  ·  1v1 online or vs up to 5 AI", 22, UI.LIME)
+	var tag := UI.heading("Cops & Robbers  ·  1v1 online or vs AI", 22, UI.LIME)
 	col.add_child(tag)
 	col.add_child(_gap(18))
 
