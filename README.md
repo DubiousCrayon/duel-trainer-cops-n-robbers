@@ -1,4 +1,4 @@
-# Duel Trainer
+# Cops & Robbers Duel Trainer
 
 A private cops-and-robbers practice arena for sharpening car positioning and
 third-person gunfights. You play one city block with a gas station in the middle,
@@ -435,7 +435,7 @@ The host clicks *Back to lobby* to go again.
 
 ## Settings
 Settings and keybinds are on the main menu and in the pause menu (Esc). They save to
-`%APPDATA%\Godot\app_userdata\Duel Trainer\settings.cfg` and persist between sessions.
+`%APPDATA%\Godot\app_userdata\Duel Trainer\settings.cfg` (the project's short name) and persist between sessions.
 - **Mouse sensitivity** goes down to 0.001 degrees per mouse dot (for high-DPI mice).
   Type an exact value in the box, and enter your mouse DPI to see the cm-per-360 readout.
 - **Other settings:** aim (ADS) sensitivity multiplier, field of view (horizontal,

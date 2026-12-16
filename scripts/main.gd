@@ -14,6 +14,8 @@ var _dev := {}
 
 
 func _ready() -> void:
+	# The project stays "Duel Trainer" so saved settings keep their folder; the window shows the full name.
+	get_window().title = "Cops & Robbers Duel Trainer"
 	GameAudio.add_limiter()
 	Net.session_started.connect(func(): _go("lobby"))
 	Net.session_ended.connect(func(reason): _go("menu", reason))

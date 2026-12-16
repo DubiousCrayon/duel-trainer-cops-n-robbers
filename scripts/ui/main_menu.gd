@@ -45,9 +45,11 @@ func _ready() -> void:
 	col.custom_minimum_size = Vector2(480, 0)
 	col.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	col.size_flags_vertical = SIZE_SHRINK_BEGIN
-	col.add_child(UI.heading("Duel Trainer", 86))
-	col.add_child(UI.heading("Cops & Robbers", 22, UI.LIME))
-	col.add_child(_gap(8))
+	var title := UI.vbox(-22)
+	title.add_child(UI.heading("Cops & Robbers", 80))
+	title.add_child(UI.heading("Duel Trainer", 40, UI.LIME))
+	col.add_child(title)
+	col.add_child(_gap(14))
 	col.add_child(_modes_tag())
 	col.add_child(_gap(18))
 
