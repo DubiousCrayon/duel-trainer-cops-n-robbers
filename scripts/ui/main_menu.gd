@@ -66,7 +66,7 @@ func _ready() -> void:
 	practice.custom_minimum_size = Vector2(0, 54)
 	practice.add_theme_font_size_override("font_size", 24)
 	ai_row.add_child(practice)
-	_ai_level = UI.options([["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["expert", "Expert (drives)"]], "normal")
+	_ai_level = UI.options([["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["expert", "Expert"]], "normal")
 	_ai_level.custom_minimum_size = Vector2(150, 54)
 	_ai_level.size_flags_horizontal = SIZE_SHRINK_END
 	_ai_level.tooltip_text = "How good the AI is. Expert also chases and rams you with its car."

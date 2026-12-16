@@ -49,7 +49,7 @@ func _ready() -> void:
 	_bot_row = UI.hbox(8)
 	_bot_row.add_child(UI.caption("AI opponent"))
 	_bot_pick = UI.options([["", "Off"], ["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"],
-		["expert", "Expert (drives)"]], Net.bot_difficulty())
+		["expert", "Expert"]], Net.bot_difficulty())
 	_bot_pick.size_flags_horizontal = SIZE_EXPAND_FILL
 	_bot_pick.item_selected.connect(func(_i): Net.set_bot(UI.selected_id(_bot_pick)))
 	_bot_row.add_child(_bot_pick)
