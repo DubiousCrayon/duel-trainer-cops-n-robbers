@@ -525,6 +525,21 @@ func _test_bots() -> void:
 	for k in 200:
 		wmax = maxf(wmax, absf(DriveMath.wobble(k * 0.05, 3.0)))
 	check(wmax <= 1.0 and wmax > 0.2, "steering wander stays in -1..1")
+	# Ram planner: tries fixed controls with the real car physics.
+	var rp := CarModel.params({"top_speed_kmh": 115.0, "zero_to_100_s": 9.0, "steer_grip": 0.5}, {})
+	var still := [DriveMath.person_path(Vector2(0, -12), Vector2.ZERO, Vector2.ZERO, 0.2, 0.05, 24)]
+	var one := PackedFloat32Array([1.0])
+	var ahead := DriveMath.plan_ram(rp, Vector2.ZERO, 0.0, 10.0, 0.0, 0.0, still, one, 1.25, 2.55, false, 0.05, 24)
+	check(absf(ahead.x) <= 0.31 and ahead.z <= 0.0, "planner: straight at someone standing ahead, and hits")
+	var right := [DriveMath.person_path(Vector2(4, -12), Vector2.ZERO, Vector2.ZERO, 0.2, 0.05, 24)]
+	var pr := DriveMath.plan_ram(rp, Vector2.ZERO, 0.0, 10.0, 0.0, 0.0, right, one, 1.25, 2.55, false, 0.05, 24)
+	check(pr.x > 0.0 and pr.z <= 0.0, "planner: steers right to hit someone ahead and to the right")
+	var runner := [DriveMath.person_path(Vector2(0, -10), Vector2(6, 0), Vector2(6, 0), 0.0, 0.05, 24)]
+	var prun := DriveMath.plan_ram(rp, Vector2.ZERO, 0.0, 10.0, 0.0, 0.0, runner, one, 1.25, 2.55, false, 0.05, 24)
+	check(prun.x > 0.0, "planner: leads someone sprinting to the right")
+	var walled := DriveMath.person_path(Vector2(0, -10), Vector2.ZERO, Vector2(-6, 0), 0.0, 0.05, 24, 1.0)
+	check(walled[23].distance_to(Vector2(0, -10)) <= 1.001, "a wall stops the escape")
+	check(DriveMath.box_miss(Vector2.ZERO, 0.0, Vector2(1.0, -2.0), 1.25, 2.55) <= 0.0 and DriveMath.box_miss(Vector2.ZERO, 0.0, Vector2(2.0, 0.0), 1.25, 2.55) > 0.0, "ram box: inside hits, beside misses")
 	for cls in ["rifle", "lmg", "smg", "shotgun", "pistol", "sniper"]:
 		check(bots.get("preferred_range_m", {}).has(cls), "bot knows its range with a %s" % cls)
 	_test_bot_aim(bots.difficulties.hard)

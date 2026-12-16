@@ -110,3 +110,91 @@ static func _vnoise(x: float) -> float:
 static func _hash(n: float) -> float:
 	var h := sin(n * 127.1 + 311.7) * 43758.5453
 	return (h - floorf(h)) * 2.0 - 1.0
+
+
+# ---------------------------------------------------------------- ram planner
+# The AI tries a handful of fixed steering/throttle choices for about a second with the
+# game's own car physics (CarModel.step) and keeps the one that comes closest to hitting
+# you, whatever you do next (the escapes it considers: carry on, stop, sprint left or right,
+# each stopped by walls). Replanned several times a second, so it adapts as you commit.
+
+const PLAN_STEERS := [-1.0, -0.6, -0.3, 0.0, 0.3, 0.6, 1.0]
+const PLAN_THROTTLES := [1.0, 0.2, -1.0]
+
+
+## Car flat state after `steps` steps of `dt` with fixed controls, as two arrays:
+## positions (Vector2 x,z) and yaws, one per step.
+static func rollout(p: Dictionary, pos: Vector2, yaw: float, fwd: float, lat: float, yaw_rate: float,
+		throttle: float, steer: float, dt: float, steps: int) -> Array:
+	var ps := PackedVector2Array()
+	var ys := PackedFloat32Array()
+	var s := {"fwd": fwd, "lat": lat, "yaw_rate": yaw_rate}
+	for i in steps:
+		s = CarModel.step(p, s, throttle, steer, false, true, true, dt)
+		yaw += float(s.yaw_rate) * dt
+		var f := Vector2(-sin(yaw), -cos(yaw))
+		var r := Vector2(cos(yaw), -sin(yaw))
+		pos += (f * float(s.fwd) + r * float(s.lat)) * dt
+		ps.append(pos)
+		ys.append(yaw)
+	return [ps, ys]
+
+
+## How far a point is outside the car's ram box (half width hw, half length hl): <= 0 is a hit.
+static func box_miss(car_pos: Vector2, car_yaw: float, q: Vector2, hw: float, hl: float) -> float:
+	var d := q - car_pos
+	var f := Vector2(-sin(car_yaw), -cos(car_yaw))
+	var r := Vector2(cos(car_yaw), -sin(car_yaw))
+	return maxf(absf(d.dot(r)) - hw, absf(d.dot(f)) - hl)
+
+
+## Where someone on foot goes over `steps` steps of `dt`: they keep velocity v0 for
+## `react` seconds, then change it toward vd at `accel` m/s², and can't go further than
+## `max_travel` metres (a wall).
+static func person_path(p0: Vector2, v0: Vector2, vd: Vector2, react: float, dt: float, steps: int,
+		max_travel := INF, accel := 30.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var q := p0
+	var v := v0
+	for i in steps:
+		if (i + 1) * dt > react:
+			v = v.move_toward(vd, accel * dt)
+		q += v * dt
+		if q.distance_to(p0) > max_travel:
+			q = p0 + (q - p0).normalized() * max_travel
+		out.append(q)
+	return out
+
+
+## How well one fixed control does against the escapes `paths` (weights `w`): the miss
+## (metres, <= 0 a hit) against the worst escape if `minimax`, else the weighted average.
+static func ram_value(car_path: Array, paths: Array, w: PackedFloat32Array, hw: float, hl: float, minimax: bool) -> float:
+	var ps: PackedVector2Array = car_path[0]
+	var ys: PackedFloat32Array = car_path[1]
+	var worst := -INF
+	var mean := 0.0
+	var depth := 0.0
+	for k in paths.size():
+		var path: PackedVector2Array = paths[k]
+		var best := INF
+		for i in mini(ps.size(), path.size()):
+			best = minf(best, box_miss(ps[i], ys[i], path[i], hw, hl))
+		worst = maxf(worst, best)
+		mean += w[k] * maxf(best, 0.0)          # a hit is a hit, however deep
+		depth += w[k] * minf(best, 0.0)
+	# Hit as many of your options as it can; then shrink the escape that's left. A small
+	# reward for hitting square (so a dodge late doesn't slip off the corner).
+	return (mean + 0.3 * maxf(worst, 0.0) + 0.1 * depth) if minimax else (mean + 0.1 * depth)
+
+
+## The best fixed control. Returns Vector3(steer, throttle, value) (lower value = better).
+static func plan_ram(p: Dictionary, pos: Vector2, yaw: float, fwd: float, lat: float, yaw_rate: float,
+		paths: Array, w: PackedFloat32Array, hw: float, hl: float, minimax: bool, dt: float, steps: int) -> Vector3:
+	var best := Vector3(0, 1, INF)
+	for th: float in PLAN_THROTTLES:
+		for st: float in PLAN_STEERS:
+			var cp := rollout(p, pos, yaw, fwd, lat, yaw_rate, th, st, dt, steps)
+			var v := ram_value(cp, paths, w, hw, hl, minimax)
+			if v < best.z - 0.001:
+				best = Vector3(st, th, v)
+	return best

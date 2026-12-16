@@ -92,6 +92,9 @@ var _recover_turning := false
 var _recover_min := 0.0
 var _extend_to := 0.0
 var _scanned := false
+var _planning := false
+var _plan_cd := 0.0
+var _plan_ctl := Vector2(0, 1)          # steer, throttle
 # avoidance
 var _danger := PackedFloat32Array()
 var _raw_hit := PackedFloat32Array()  # metres to the first hit along each heading (INF clear)
@@ -346,6 +349,13 @@ func drive(delta: float, opp: Player) -> void:
 		_hb_t = clampf(absf(err) / PI * 0.8, 0.25, 0.6)     # pulse the handbrake into it
 	if _flip_t > 0.0 and mode == "ram":
 		throttle = minf(throttle, 0.2)
+	# Close in, the planner (Expert) has already tried the controls out: use its pick.
+	if mode == "ram" and _planning:
+		steer = _plan_ctl.x
+		throttle = _plan_ctl.y
+		_hb_t = minf(_hb_t, 0.0)
+	else:
+		_planning = false
 	# Its hands: the wheel follows a beat late.
 	var lag := _f("steer_lag_s", 0.05)
 	_steer_out = steer if lag <= 0.0 else _steer_out + (steer - _steer_out) * minf(1.0, delta / lag)
@@ -451,6 +461,7 @@ func _ram_person(c: Car, cp: Dictionary, me: Vector2, my_fwd: Vector2, speed: fl
 			_flip_t = 0.3
 		_lat_sign = sgn
 	var phase := "far"
+	var d_now := me.distance_to(tp)
 	if _b("minimax", false) and t_go < 2.5:
 		# Where could you get to by the time we arrive? Aim at the middle of that gap,
 		# leaning the way you're already going and toward the open side.
@@ -469,6 +480,15 @@ func _ram_person(c: Car, cp: Dictionary, me: Vector2, my_fwd: Vector2, speed: fl
 		# Close: follow what you actually do (the raw movement it saw).
 		aim = tp + rv * minf(t_go, lead)
 		phase = "track"
+	# Once planning, keep at it even if your dodge pushes the impact time out a little.
+	var plan_t := _f("plan_t", 1.3)
+	var was := _planning
+	_planning = false
+	if _b("planner", false) and d_now < 25.0 and (t_go < plan_t or (was and t_go < plan_t + _f("plan_hold", 0.9))):
+		_planning = was
+		_plan_ram(c, cp, me, my_fwd, tp, rv)
+		_planning = true
+		phase = "plan"
 	if t_go < _f("commit_s", 0.2):
 		if not _locked:
 			_locked = true
@@ -490,6 +510,52 @@ func _ram_person(c: Car, cp: Dictionary, me: Vector2, my_fwd: Vector2, speed: fl
 			v = minf(v, maxf(6.0, need_r * float(cp.max_yaw) * 0.9))
 	state = "ram %s t%.1f" % [phase, t_go]
 	return Vector3(aim.x, aim.y, v)
+
+
+## Try the controls out for the next 1.2 s against where you could go (DriveMath.plan_ram),
+## up to every frame (plan_hz), sticking with its last pick unless another is plan_stick better.
+func _plan_ram(c: Car, cp: Dictionary, me: Vector2, my_fwd: Vector2, tp: Vector2, rv: Vector2) -> void:
+	_plan_cd -= brain.get_physics_process_delta_time()
+	if _plan_cd > 0.0 and _planning:
+		return
+	_plan_cd = 1.0 / _f("plan_hz", 60.0)
+	const DT := 0.05
+	const STEPS := 24
+	var vel := _flat(c.linear_velocity)
+	var dir := vel.normalized() if vel.length() > 2.0 else my_fwd
+	var side := Vector2(-dir.y, dir.x)
+	var v0 := rv.limit_length(6.5)
+	var paths: Array = []
+	var w := PackedFloat32Array()
+	var minimax := true
+	if absf(v0.dot(side)) > 2.0:
+		# You've picked a way to go: expect you to keep going (maybe a late fake back).
+		var go := v0.normalized() * 6.13
+		paths.append(DriveMath.person_path(tp, v0, go, 0.0, DT, STEPS, _clip_reach(tp, go.normalized(), 8.0)))
+		paths.append(DriveMath.person_path(tp, v0, -go, 0.15, DT, STEPS, _clip_reach(tp, -go.normalized(), 8.0)))
+		w.append_array([0.75, 0.25])
+		minimax = false
+	else:
+		# Not yet: cover whatever you do (carry on, stop, sprint either way), walls blocking.
+		paths.append(DriveMath.person_path(tp, v0, v0, PERSON_REACT_S, DT, STEPS))
+		paths.append(DriveMath.person_path(tp, v0, Vector2.ZERO, PERSON_REACT_S, DT, STEPS))
+		for sgn: float in [1.0, -1.0]:
+			paths.append(DriveMath.person_path(tp, v0, side * 6.13 * sgn, PERSON_REACT_S, DT, STEPS, _clip_reach(tp, side * sgn, 8.0)))
+		w.append_array([0.25, 0.25, 0.25, 0.25])
+	var yaw := DriveMath.yaw_of(my_fwd)
+	var f3 := -c.global_transform.basis.z
+	var r3 := c.global_transform.basis.x
+	var fwd := c.linear_velocity.dot(f3)
+	var lat := c.linear_velocity.dot(r3)
+	var yr := c.angular_velocity.y
+	var hw := c.shape.width * 0.5 + 0.35
+	var hl := c.shape.length * 0.5 + 0.35
+	var pick := DriveMath.plan_ram(cp, me, yaw, fwd, lat, yr, paths, w, hw, hl, minimax, DT, STEPS)
+	if _planning:
+		var cur := DriveMath.rollout(cp, me, yaw, fwd, lat, yr, _plan_ctl.y, _plan_ctl.x, DT, STEPS)
+		if DriveMath.ram_value(cur, paths, w, hw, hl, minimax) <= pick.z + _f("plan_stick", 0.0):
+			return
+	_plan_ctl = Vector2(pick.x, pick.y)
 
 
 ## How far you could sidestep from `at` along `dir` before a wall, car or pump.

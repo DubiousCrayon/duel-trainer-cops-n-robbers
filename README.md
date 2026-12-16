@@ -387,8 +387,9 @@ physics. What changes with difficulty is how well:
 - **Hard** predicts where you're going, slows to about 45 km/h so it can follow a dodge,
   aims at the middle of the gap you could dodge into (walls and pumps close a side) and
   rams you even while you watch. After a miss it handbrakes round.
-- **Expert** sees your moves 0.18 s late, keeps correcting until 0.2 s before impact,
-  slows to about 38 km/h and lifts off when you change direction. After a miss it backs
+- **Expert** sees your moves 0.1 s late and slows to about 38 km/h. In the last 1.3 s it
+  simulates its own car 15 times a second for 21 steering choices and picks the one
+  that leaves you the least room to dodge, whichever way you go. After a miss it backs
   straight into you if you're right behind it.
 
 All levels:

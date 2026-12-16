@@ -142,6 +142,14 @@ missile guidance, racing AI, pursuit-evasion games and commercial chase AI.
      (`plan_turns`). Slower can follow a dodge: the car's 5.5 m turn circle grows with
      speed. Expert lifts off for a moment when you change direction (`lift_on_flip`).
   5. You're inside its turning circle: it opens up room first, or backs into you.
+  6. Expert only (`planner`): in the last 1.3 s it stops aiming at a point and plans
+     instead. Every frame it tries 21 steering and throttle choices, runs the real
+     car physics 1.2 s ahead for each, and scores how close each comes to every way you
+     could still go: keep running, stop, sprint left or right (each starting after a
+     0.2 s reaction, and stopped by walls). If you're already running one way it weights
+     "keep going" 3 to 1 over "fake back". It picks the choice that leaves you the
+     smallest way out. Once it starts planning it keeps at it even if your dodge pushes
+     the impact a little further off.
   - Easy and Normal only ram when you're not looking its way, standing still or very
     close (`ram_when_watched`). Otherwise they drive up and get out to fight.
 - **Ramming your car:** it aims where your car will be. Near the end it blends in
@@ -172,28 +180,33 @@ missile guidance, racing AI, pursuit-evasion games and commercial chase AI.
 
 | driving | Easy | Normal | Hard | Expert |
 |---|---|---|---|---|
-| sees your moves (perceive_s) | 0.6 s late | 0.4 s | 0.25 s | 0.18 s |
+| sees your moves (perceive_s) | 0.6 s late | 0.4 s | 0.25 s | 0.1 s |
 | trusts your movement ahead (lead_cap_s) | 0 s | 0.5 s | 1.0 s | 1.5 s |
 | steering lag / wander | 0.25 s / ±8° | 0.15 s / ±5° | 0.1 s / ±2.5° | 0.05 s / ±1° |
 | final ram speed | 70 km/h | 55 km/h | 45 km/h | 38 km/h |
 | aims at your escape gap | no | no | yes | yes |
 | locks its line before impact | 0.8 s | 0.5 s | 0.35 s | 0.2 s |
+| plans the last 1.3 s with the car physics | no | no | no | yes |
 | rams you while you watch | no | no | yes | yes |
 | after a miss | loop | loop | handbrake U-turn | U-turn or reverse ram |
 | missed passes before getting out | 1 | 2 | 3 | 4 |
 | fumbled passes (too hot or off line) | 30 % | 15 % | 7 % | 2 % |
 
-Ram test, hits per minute (4 × 2 minutes each, `--bot-ram-test`, see Testing it):
+Ram test, hits per minute, with your character watching the car (`--bot-ram-test
+--dev-dodger-watch`, see Testing it). Expert and old Expert: 12 runs of 2 minutes on
+sprints and late sidesteps; the rest 4 runs. Runs vary a lot: treat ±0.5 as noise.
 
 | You... | Easy | Normal | Hard | Expert | old Expert |
 |---|---|---|---|---|---|
-| stand still | 2.8 | 2.3 | 2.3 | 3.3 | 3.0 |
-| wander about | 1.5 | 3.8 | 4.0 | 5.9 | 5.5 |
-| sprint across its path, changing direction | 0.6 | 2.4 | 2.9 | 3.5 | 3.1 |
-| sidestep late as it arrives | 1.6 | 0.9 | 1.6 | 2.1 | 4.1 |
+| stand still | 3.3 | 2.8 | 3.8 | 3.5 | 4.6 |
+| wander about | 1.9 | 3.8 | 5.5 | 5.6 | 5.9 |
+| sprint across its path, flipping direction at random | 1.1 | 2.1 | 2.6 | 3.9 | 4.3 |
+| sidestep late as it arrives | 1.4 | 1.8 | 2.6 | 4.1 | 4.0 |
 
-The old Expert read your movement instantly, with no reaction time, which is why it
-caught late sidesteps more often. The new driving only uses what it saw `perceive_s` ago.
+The old Expert read your movement instantly, with no reaction time at all. The new one
+sees it 0.1 s late and makes up for it with the planner, so it ends up about level with
+the old one on moving targets. "Stand still" is mostly luck: one run where the car keeps
+catching you as you get up can score 15–25 hits.
 Easy's fast approach still catches some late sidesteppers, but in a real game it rarely
 rams: it only rams when you're not looking, and gets out once you watch it.
 
