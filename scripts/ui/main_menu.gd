@@ -46,7 +46,7 @@ func _ready() -> void:
 	col.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	col.size_flags_vertical = SIZE_SHRINK_BEGIN
 	col.add_child(UI.heading("Duel Trainer", 86))
-	var tag := UI.heading("Cops & Robbers  ·  1v1 practice", 22, UI.LIME)
+	var tag := UI.heading("Cops & Robbers  ·  1v1 online or vs up to 5 AI", 22, UI.LIME)
 	col.add_child(tag)
 	col.add_child(_gap(18))
 
@@ -69,7 +69,7 @@ func _ready() -> void:
 	_ai_level = UI.options([["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["expert", "Expert"]], "normal")
 	_ai_level.custom_minimum_size = Vector2(150, 54)
 	_ai_level.size_flags_horizontal = SIZE_SHRINK_END
-	_ai_level.tooltip_text = "How good the AI is. Expert also chases and rams you with its car."
+	_ai_level.tooltip_text = "How good the AI is at shooting and driving. Every level drives and rams; higher levels predict your dodges better."
 	ai_row.add_child(_ai_level)
 	var counts := []
 	for n in range(1, Net.MAX_BOTS + 1):

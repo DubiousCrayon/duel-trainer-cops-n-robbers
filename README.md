@@ -52,7 +52,8 @@ numbers only: no code, art, sound or branding from ROB RUN. All assets are free 
 - **An AI opponent:**
   - Four difficulties, up to 5 bots at once.
   - It sees and hears like a player.
-  - Expert drives, rams and gets out behind its car.
+  - Every level drives, rams you and gets out behind its car; the higher the level,
+    the better it reads your dodges.
 - **A post-match summary** with a stats table and a round-by-round timeline.
 - **Online play** over Tailscale (no router setup).
 
@@ -64,6 +65,7 @@ numbers only: no code, art, sound or branding from ROB RUN. All assets are free 
 3. Press **F5** (Run).
 
 ### Main menu
+The tagline reads *1v1 online or vs up to 5 AI*: the two ways to play.
 - **Practice vs AI:** the big button. Next to it, pick the difficulty (Easy, Normal, Hard,
   Expert) and how many bots (1–5). It hosts a session with the bots already in it.
 - **Host a duel / Join a duel:** play your brother online (below).
