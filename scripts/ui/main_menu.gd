@@ -47,7 +47,7 @@ func _ready() -> void:
 	col.size_flags_vertical = SIZE_SHRINK_BEGIN
 	var title := UI.vbox(-22)
 	title.add_child(UI.heading("Cops & Robbers", 80))
-	title.add_child(UI.heading("Duel Trainer", 40, UI.LIME))
+	title.add_child(UI.heading("Combat Trainer", 40, UI.LIME))
 	col.add_child(title)
 	col.add_child(_gap(14))
 	col.add_child(_modes_tag())

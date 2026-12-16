@@ -1,4 +1,4 @@
-# Cops & Robbers Duel Trainer
+# Cops & Robbers Combat Trainer
 
 A private cops-and-robbers practice arena for sharpening car positioning and
 third-person gunfights. You play one city block with a gas station in the middle,
