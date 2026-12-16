@@ -46,8 +46,9 @@ func _ready() -> void:
 	col.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	col.size_flags_vertical = SIZE_SHRINK_BEGIN
 	col.add_child(UI.heading("Duel Trainer", 86))
-	var tag := UI.heading("Cops & Robbers  ·  1v1 online or vs AI", 22, UI.LIME)
-	col.add_child(tag)
+	col.add_child(UI.heading("Cops & Robbers", 22, UI.LIME))
+	col.add_child(_gap(8))
+	col.add_child(_modes_tag())
 	col.add_child(_gap(18))
 
 	col.add_child(UI.caption("Your name"))
@@ -183,3 +184,31 @@ func _on_join() -> void:
 		return
 	var err := Net.join(Settings.last_address, int(_join_port.value), Settings.player_name)
 	_status.text = "Connecting..." if err == OK else "Couldn't start connecting: %s" % error_string(err)
+
+
+## The two ways to play, stacked: ONLINE 1V1, a lime "//" rule, then VS AI set in a
+## little, like a slash cutting between them.
+func _modes_tag() -> Control:
+	var box := UI.vbox(-10)
+	box.add_child(UI.heading("Online 1v1", 30))
+	var rule := UI.hbox(8)
+	rule.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var left := ColorRect.new()
+	left.color = UI.LIME
+	left.custom_minimum_size = Vector2(28, 3)
+	left.size_flags_vertical = SIZE_SHRINK_CENTER
+	rule.add_child(left)
+	var slash := UI.heading("//", 26, UI.LIME)
+	rule.add_child(slash)
+	var right := ColorRect.new()
+	right.color = Color(UI.LIME, 0.35)
+	right.custom_minimum_size = Vector2(150, 1)
+	right.size_flags_vertical = SIZE_SHRINK_CENTER
+	rule.add_child(right)
+	box.add_child(rule)
+	var ai := UI.heading("vs AI", 30)
+	var ai_pad := MarginContainer.new()
+	ai_pad.add_theme_constant_override("margin_left", 36)
+	ai_pad.add_child(ai)
+	box.add_child(ai_pad)
+	return box

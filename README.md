@@ -65,7 +65,7 @@ numbers only: no code, art, sound or branding from ROB RUN. All assets are free 
 3. Press **F5** (Run).
 
 ### Main menu
-The tagline reads *1v1 online or vs AI*: the two ways to play.
+Under the title, *Online 1v1 // vs AI* names the two ways to play.
 - **Practice vs AI:** the big button. Next to it, pick the difficulty (Easy, Normal, Hard,
   Expert) and how many bots (1–5). It hosts a session with the bots already in it.
 - **Host a duel / Join a duel:** play your brother online (below).
