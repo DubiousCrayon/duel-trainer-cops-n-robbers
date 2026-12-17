@@ -422,7 +422,7 @@ func update(delta: float, s: Dictionary) -> void:
 	var wheel_on: bool = st == "drive" and s.get("wheel", false) and not acting
 	var stuff_on: bool = st == "alive" and s.get("stuff", false)    # right hand putting a plate in
 	left_hand_weight = move_toward(left_hand_weight, 1.0 if grip_on or wheel_on else 0.0, delta / 0.15)
-	right_hand_weight = move_toward(right_hand_weight, 1.0 if stuff_on else 0.0, delta / 0.12)
+	right_hand_weight = move_toward(right_hand_weight, 1.0 if stuff_on else 0.0, delta / (0.12 if stuff_on else 0.3))
 	_right_ik.influence = right_hand_weight
 	_right_ik.active = right_hand_weight > 0.0
 	_left_ik.influence = left_hand_weight

@@ -58,8 +58,8 @@ var _remote_hand_slot := -1        # remote players: pouch slot of what's in the
 var _stuffing := false             # both hands putting a plate into the vest
 var _snap_seen: Dictionary = {}    # the last item-use snapshot seen, and when (plate timing)
 var _snap_t := 0.0
+var _snap_left := 0.0
 var _clock := 0.0                       # game time, for the plate move
-var _stuff_from := Vector3.INF          # where the right hand hung when the plate move began
 ## --dev-front-cam[=prefix]: a camera in front of you (to look at your hands); with a
 ## prefix, saves frames through the first plate going on (prefix_0.png .. prefix_5.png).
 var _dev_front := ""
@@ -1312,7 +1312,6 @@ func _update_held() -> void:
 		return
 	if rig and _is_plate(id):
 		# Carried at the side by its top edge, hanging just outside the leg.
-		_stuff_from = Vector3.INF
 		_held.top_level = true
 		var b := Basis(Vector3.UP, body_yaw)
 		_held.global_transform = Transform3D(b, rig.hand_r.global_position + Vector3(0, -HeldItem.PLATE_H * 0.5 + 0.035, 0) + b * Vector3(0.06, 0, 0))
@@ -1329,8 +1328,9 @@ func _is_plate(id: String) -> bool:
 	return str(Data.tables.consumables.items.get(id, {}).get("kind", "")) == "plate"
 
 
-## 0..1 through putting the current plate on (1 between plates of a chain), or -1 when
-## no plate is going on. Timed here from when the use started, so every game sees it.
+## 0..1 through putting the current plate on (the armour lands at 1), 1..2 through the
+## gap before the next plate of a chain, or -1 when no plate is going on. Timed here
+## (game time) from when the use started, so every game sees it in step with the bar.
 func _plate_phase() -> float:
 	if combat == null:
 		return -1.0
@@ -1341,13 +1341,18 @@ func _plate_phase() -> float:
 		return -1.0
 	var now := _clock
 	if not is_same(st, _snap_seen):
+		# A new use. Remember how long it had left when we first saw it: the host's
+		# copy counts down by itself, the others' don't, so time it from here.
 		_snap_seen = st
 		_snap_t = now
-	if active == "":
-		return 1.0
-	var total := maxf(0.01, float(st.get("total", 1.0)))
-	var left := float(st.get("left", total)) - (now - _snap_t)
-	return clampf(1.0 - left / total, 0.0, 1.0)
+		_snap_left = float(st.get("left", 0.0)) if active != "" else 0.0
+	var it: Dictionary = Data.tables.consumables.items[id]
+	var total := maxf(0.01, float(st.get("total", it.get("use_time", 1.0))))
+	var e := now - _snap_t
+	if e < _snap_left:
+		return clampf(1.0 - (_snap_left - e) / total, 0.0, 1.0)
+	# The armour is on; the gap before the next plate of a chain.
+	return 1.0 + clampf((e - _snap_left) / maxf(0.01, float(it.get("chain_gap_s", 0.3))), 0.0, 1.0)
 
 
 func _bone_pos(bone: String) -> Vector3:
@@ -1355,34 +1360,30 @@ func _bone_pos(bone: String) -> Vector3:
 	return rig.skeleton.global_transform * rig.skeleton.get_bone_global_pose(i).origin
 
 
-## Putting a plate in, one-handed: the right hand lifts it by its top edge from beside
-## the leg up over the front of the vest, pushes it down
-## inside, then drops back to the side. p is 0..1 through the use.
+## Putting a plate in, one-handed, in step with the use bar: the right hand lifts it by
+## its top edge from beside the leg up over the front of the vest, then pushes it down
+## inside so it's in just as the armour lands (p = 1). Between plates of a chain
+## (p 1..2) the hand goes back down to the side for the next one.
 func _stuff_plate(p: float) -> void:
 	_held.top_level = true
 	var b := Basis(Vector3.UP, body_yaw)
 	var chest := _bone_pos("spine_03")
-	if p < 0.05 or _stuff_from == Vector3.INF:
-		_stuff_from = rig.hand_r.global_position - global_position     # where the arm hangs
-	var down := global_position + _stuff_from
+	var down := rig.shoulder_r.global_position + b * Vector3(0.06, -0.58, 0.0)
 	var up := chest + b * Vector3(0.06, 0.4, -0.24)
 	var inside := chest + b * Vector3(0.03, 0.24, -0.16)
-	var hand := down
-	var turn := 1.0                      # 1: out beside the leg, 0: in front of the chest
+	var hand := inside
+	var out := 0.0                       # 1: out beside the leg, 0: in front of the chest
 	if p < 0.4:
 		var k := smoothstep(0.0, 1.0, p / 0.4)
 		hand = down.lerp(up, k)
-		turn = 1.0 - k
-	elif p < 0.72:
-		hand = up.lerp(inside, smoothstep(0.0, 1.0, (p - 0.4) / 0.32))
-		turn = 0.0
-	elif p < 0.85:
-		hand = inside
-		turn = 0.0
-	else:
-		hand = inside.lerp(down, smoothstep(0.0, 1.0, (p - 0.85) / 0.15))
-	_held.global_transform = Transform3D(b, hand + Vector3(0, -HeldItem.PLATE_H * 0.5 + 0.035, 0) + b * Vector3(0.06 * turn, 0, 0))
-	_held.visible = p < 0.78                 # in the vest
+		out = 1.0 - k
+	elif p < 0.95:
+		hand = up.lerp(inside, smoothstep(0.0, 1.0, (p - 0.4) / 0.55))
+	elif p > 1.0:
+		hand = inside.lerp(down, smoothstep(0.0, 1.0, p - 1.0))
+		out = p - 1.0
+	_held.global_transform = Transform3D(b, hand + Vector3(0, -HeldItem.PLATE_H * 0.5 + 0.035, 0) + b * Vector3(0.06 * out, 0, 0))
+	_held.visible = p < 0.97                 # in the vest as the armour goes up
 	rig.right_target.global_position = hand
 	rig.right_pole.global_position = hand + b * Vector3(0.5, -0.3, 0.35)
 
