@@ -178,18 +178,23 @@ Defaults; rebind any of them in Settings.
 | Primary / secondary weapon | 1 / 2 |
 | Holster | Z |
 | Swap shoulder | X |
-| **Pouch boxes**: use what's in that box | **3 / 4 / 5 / 6** |
-| Throw the grenade in hand | Left mouse |
+| **Pouch boxes**: take out what's in that box | **3 / 4 / 5 / 6** |
+| Use the item or throw the grenade in hand | Left mouse |
 | Get in a car (at the driver door) / get out | E / hold E |
 | Drive / handbrake | WASD / Space |
 | Pause menu | Esc |
 | Test: "I died" | F5 |
 
 **Pouch keys:**
-- **Healing item or plate:** the key uses it.
-- **Grenade:** the key takes it out (the lime arc shows where it will land); press it
-  again to put it away.
-- In a car only healing items and plates work.
+- The key takes the item out: you hold it in your hand instead of your gun (a plate,
+  first aid kit, pill bottle, injector or grenade), and its box lights up.
+- **Left mouse** uses it: a plate goes on (and keeps going on until the vest is full),
+  a healing item is taken, a grenade is thrown (the lime arc shows where it will land).
+- With more left, you keep holding it. Use the **last one** and you move on to the next
+  box that has something, in key order 1 → 2 → 3 → 4 → 5 → 6 → 1 (1 and 2 are your guns).
+- The same key again, 1, 2 or Z puts it away and brings your gun back.
+- In a car there's no hand free: the key uses a healing item or plate straight away, and
+  grenades don't work.
 
 ## Fighting
 
@@ -510,7 +515,8 @@ godot --path . -- --host --name=A --auto-ready --auto-start --bot=hard --bots=3 
 | `--bot-debug[=seconds]` | prints what each bot sees and decides |
 | `--quit-on-match-end` | prints the summary and quits |
 | `--dev-hurt=N[:gas]` | take N damage when the fight starts |
-| `--dev-press=action@seconds,...` | press keys, e.g. `util_1@0.5` uses pouch box 3 |
+| `--dev-hand-log` | print what is in your hand whenever it changes |
+| `--dev-press=action@seconds,...` | press keys, e.g. `util_1@0.5` takes out pouch box 3 |
 | `--screenshot=out.png --screenshot-delay=S [--screenshot-state=2]` | save a screenshot |
 | `--dev-cam=x,y,z:tx,ty,tz` | a fixed camera for screenshots |
 | `--dev-open=summary [--dev-team=3]` | the post-match screen with made-up data |

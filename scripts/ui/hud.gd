@@ -324,7 +324,7 @@ func _item_slots(lo: Dictionary) -> Array:
 		var nade := Loadout.utility_kind(id, Data) == "grenades"
 		var short := Data.display_name("grenades", id).split(" ")[0] if nade else _short_item(id)
 		out.append([short, player.util_count(id), using == id,
-			nade and player.grenade_ready and player.selected_grenade == id, id])
+			(nade and player.grenade_ready and player.selected_grenade == id) or player.held_item == id, id])
 	return out
 
 

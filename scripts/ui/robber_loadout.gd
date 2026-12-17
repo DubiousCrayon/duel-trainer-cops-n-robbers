@@ -483,14 +483,7 @@ func _mk_rarity(mk: int) -> String:
 
 
 func _vest_rarity(id: String) -> String:
-	match id:
-		"none":
-			return "none"
-		"heavy", "bastion":
-			return "legendary"
-		"medium", "assault":
-			return "rare"
-	return "common"
+	return UI.vest_rarity(id)
 
 
 func _item_rarity(id: String) -> String:

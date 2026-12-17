@@ -343,7 +343,7 @@ func clear_ready() -> void:
 	if not is_host():
 		return
 	for id in players:
-		players[id].ready = false
+		players[id].ready = is_bot(id)       # the AIs are always ready
 	_broadcast_players()
 
 

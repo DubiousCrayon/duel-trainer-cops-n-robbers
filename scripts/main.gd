@@ -79,6 +79,7 @@ func _on_match_state(s: int) -> void:
 #         --dev-kit=<kit id> --dev-pick-lag=S  (pick at the last moment / send the pick late)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
+#         --dev-hand-log  (print what the local player holds whenever it changes)
 #         --bot=easy|normal|hard|expert  (host: add the AI opponent)  --bots=N  (1-5 of them)
 #         --side=cop|robber  (host: your seat; a joiner with --auto-ready takes the open one)
 #         --bot-kit=<kit id>|random  (host: the AI's loadout)

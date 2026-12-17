@@ -181,7 +181,7 @@ func _card(i: int) -> Control:
 	var pair := UI.hbox(8)
 	var vid := str(lo.get("vest", "none"))
 	var prot := int(Data.tables.armor.vests.get(vid, {}).get("protection", 0))
-	var vest := UI.tile(Icons.vest(vid), rarity if vid != "none" else "none", Vector2((w - 8) * 0.5, 104), "", Data.display_name("vests", vid)) as UI.Tile
+	var vest := UI.tile(Icons.vest(vid), UI.vest_rarity(vid), Vector2((w - 8) * 0.5, 104), "", Data.display_name("vests", vid)) as UI.Tile
 	vest.bar = Vector2(prot / 25, maxi(1, prot / 25)) if prot > 0 else Vector2(-1, 0)
 	vest.tooltip_text = "%s vest: %d armour" % [Data.display_name("vests", vid), prot]
 	pair.add_child(vest)

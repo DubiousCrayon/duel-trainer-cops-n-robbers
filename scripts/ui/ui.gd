@@ -234,6 +234,18 @@ static func _knob(c: Color) -> ImageTexture:
 
 
 ## A square-ish tile background shaded from the centre out, in a rarity's colours.
+## Tile colour for a vest by its plates: 1-2 green, 3 purple, 4-5 gold.
+static func vest_rarity(id: String) -> String:
+	match id:
+		"none", "":
+			return "none"
+		"heavy", "bastion":
+			return "legendary"
+		"assault":
+			return "rare"
+	return "common"
+
+
 static func tile_texture(rarity: String) -> Texture2D:
 	if _tile_tex.has(rarity):
 		return _tile_tex[rarity]

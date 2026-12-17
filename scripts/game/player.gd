@@ -50,6 +50,11 @@ var selected_heal := ""            # healing item on slot 3 (T cycles)
 var grenade_counts: Dictionary = {}
 var selected_grenade := ""         # slot 5 (G cycles)
 var grenade_ready := false         # grenade in hand, left mouse throws
+var held_item := ""                # healing item or plate in hand (keys 3-6), left mouse uses it
+var _held_slot := -1               # pouch slot (0-3) the item or grenade in hand came from
+var _held: Node3D                  # the item or grenade drawn in the right hand
+var _held_id := ""
+var _remote_hand_slot := -1        # remote players: pouch slot of what's in their hand
 var _arc: MeshInstance3D
 var _fire_needs_release := false   # after a throw, don't start shooting until LMB is let go
 var _was_busy := false
@@ -133,6 +138,8 @@ func reset_loadout() -> void:
 	_pick_heal(0)
 	grenade_counts = lo.get("grenades", {}).duplicate()
 	grenade_ready = false
+	held_item = ""
+	_held_slot = -1
 	selected_grenade = ""
 	_pick_grenade(0)
 
@@ -273,6 +280,13 @@ func _build_body(color: Color, outfit: String) -> void:
 		_visual.add_child(_gun)
 	_flash = Effects.make_muzzle_flash()
 	_gun.add_child(_flash)
+	_held = Node3D.new()
+	_held.name = "HeldItem"
+	_held.visible = false
+	if rig:
+		rig.hand_r.add_child(_held)
+	else:
+		_visual.add_child(_held)
 	_gun_model_id = ""
 
 	_nameplate = Label3D.new()
@@ -335,7 +349,7 @@ func _update_rig(delta: float) -> void:
 		"backwards": flat.length() > 0.3 and flat.normalized().dot(facing) < -0.3,
 		"crouch": smoothstep(0.0, 1.0, _crouch_t),
 		"airborne": airborne and not in_vehicle,
-		"holding": holding == "weapon" and not in_vehicle,
+		"holding": (holding == "weapon" or _held.visible) and not in_vehicle,
 		"aiming": aiming,
 		"pitch": aim_pitch,
 		"driving": in_vehicle,
@@ -584,12 +598,20 @@ func press(a: Array) -> void:
 			grenade_ready = not grenade_ready
 			if current_weapon():
 				current_weapon().cancel_reload()
+	elif held_item != "" and a.has("fire"):
+		if not items_busy() and not frozen:
+			combat.request_item(held_item, peer_id)
 	elif grenade_ready and a.has("fire"):
 		_throw_grenade()
-	elif grenade_ready and (a.has("holster") or a.has("weapon_primary") or a.has("weapon_secondary")):
+	elif (held_item != "" or grenade_ready) and (a.has("holster") or a.has("weapon_primary") or a.has("weapon_secondary")):
+		if items_busy():
+			combat.request_item_cancel(peer_id)
+		held_item = ""
 		grenade_ready = false
-		if current_weapon():
-			current_weapon().on_draw()
+		_held_slot = -1
+		_back_to_gun("primary" if a.has("weapon_primary") else ("secondary" if a.has("weapon_secondary") else _last_equipped))
+	elif held_item != "" and a.has("reload"):
+		pass                                   # the gun is put away
 	elif items_busy() and (a.has("holster") or a.has("weapon_primary") or a.has("weapon_secondary") \
 			or a.has("fire") or a.has("reload")):
 		# Any weapon action puts the item away.
@@ -607,8 +629,9 @@ func press(a: Array) -> void:
 		cam.first_person = not cam.first_person
 
 
-## Keys 3-6: use the healing item or plate in that slot, or take out its grenade (press
-## again to put it away).
+## Keys 3-6: take the item or grenade in that pouch slot out into your hand (left mouse
+## uses or throws it; the same key again puts it away). Driving, there's no hand free:
+## healing items and plates are used straight away.
 func _use_util(k: int) -> void:
 	var id := util_slot(k)
 	if id == "":
@@ -618,20 +641,63 @@ func _use_util(k: int) -> void:
 	if util_count(id) <= 0:
 		_deny("No %s left" % Data.display_name(kind, id))
 		return
-	if kind == "items":
-		combat.request_item(id, peer_id)
+	if car:
+		if kind == "items":
+			combat.request_item(id, peer_id)
 		return
 	if items_busy():
 		return
-	if grenade_ready and selected_grenade == id:
+	if _held_slot == k and (held_item != "" or grenade_ready):
+		held_item = ""
 		grenade_ready = false
-		if current_weapon():
-			current_weapon().on_draw()
+		_held_slot = -1
+		_back_to_gun(_last_equipped)
 		return
-	selected_grenade = id
-	grenade_ready = true
+	_hold_slot(k)
+
+
+## Hold the item or grenade in pouch slot k (0-3).
+func _hold_slot(k: int) -> void:
+	var id := util_slot(k)
 	if current_weapon():
 		current_weapon().cancel_reload()
+	_held_slot = k
+	if Loadout.utility_kind(id, Data) == "grenades":
+		held_item = ""
+		selected_grenade = id
+		grenade_ready = true
+	else:
+		held_item = id
+		grenade_ready = false
+
+
+## The last one in the hand is used up: move on to the next slot that has something,
+## 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 1 (1-2 the guns, 3-6 the pouch).
+func _advance_from(k: int) -> void:
+	held_item = ""
+	grenade_ready = false
+	_held_slot = -1
+	for step in range(1, 7):
+		var s := (k + 2 + step) % 6
+		if s < 2:
+			var slot := "primary" if s == 0 else "secondary"
+			if weapons.has(slot):
+				_back_to_gun(slot)
+				return
+		else:
+			var id := util_slot(s - 2)
+			if id != "" and util_count(id) > 0:
+				_hold_slot(s - 2)
+				return
+	_back_to_gun(_last_equipped)
+
+
+## Put the item away and bring out a gun (drawing it again if it's the one equipped).
+func _back_to_gun(slot: String) -> void:
+	if slot == equipped and current_weapon():
+		current_weapon().on_draw()
+	else:
+		_equip(slot)
 
 
 func _equip(slot: String) -> void:
@@ -670,7 +736,10 @@ func _update_holding() -> void:
 		grenade_ready = false
 		if current_weapon():
 			current_weapon().cancel_reload()
-	elif grenade_ready:
+	elif held_item != "" and _held_slot >= 0 and util_count(held_item) <= 0:
+		_advance_from(_held_slot)            # that was the last one
+		holding = "empty" if held_item != "" or grenade_ready else ("weapon" if equipped != "" else "empty")
+	elif held_item != "" or grenade_ready:
 		holding = "empty"
 	else:
 		holding = "weapon" if equipped != "" else "empty"
@@ -847,8 +916,14 @@ func _throw_grenade() -> void:
 		return
 	grenades.throw_local(peer_id, selected_grenade, _throw_origin(), _throw_velocity())
 	grenade_counts[selected_grenade] = int(grenade_counts[selected_grenade]) - 1
-	grenade_ready = false
 	_fire_needs_release = true
+	if not is_bot and _held_slot >= 0:
+		# Keep the next one in hand; after the last, move on to the next slot.
+		if int(grenade_counts[selected_grenade]) > 0:
+			return
+		_advance_from(_held_slot)
+		return
+	grenade_ready = false
 	_pick_grenade(0)
 	if current_weapon():
 		current_weapon().on_draw()
@@ -906,6 +981,8 @@ func enter_car(c: Car) -> void:
 	crouching = false
 	aiming = false
 	grenade_ready = false
+	held_item = ""
+	_held_slot = -1
 	exit_hold = 0.0
 	_exit_after = -1.0
 	velocity = Vector3.ZERO
@@ -1005,6 +1082,8 @@ func knock_down(fling: Vector3) -> void:
 	velocity = fling
 	crouching = false
 	grenade_ready = false
+	held_item = ""
+	_held_slot = -1
 	if items_busy():
 		combat.request_item_cancel(peer_id)
 	if current_weapon():
@@ -1076,7 +1155,8 @@ func sound_cues(out: Array) -> void:
 func _flags() -> int:
 	return int(aiming) | int(crouching) << 1 | int(sprinting) << 2 | int(moving) << 3 \
 		| int(holding == "weapon") << 4 | int(dead) << 5 | int(airborne) << 6 \
-		| int(in_vehicle) << 7 | int(knocked) << 8 | int(reloading) << 9 | int(equipped == "secondary") << 10
+		| int(in_vehicle) << 7 | int(knocked) << 8 | int(reloading) << 9 | int(equipped == "secondary") << 10 \
+		| (_hand_slot() + 1) << 11
 
 
 @rpc("authority", "unreliable_ordered", "call_remote")
@@ -1118,6 +1198,7 @@ func _interpolate() -> void:
 	reloading = f & 512 != 0
 	if holding == "weapon":
 		equipped = "secondary" if f & 1024 != 0 else "primary"
+	_remote_hand_slot = ((f >> 11) & 7) - 1
 	while _snapshots.size() > 2 and float(_snapshots[1][0]) < render_t:
 		_snapshots.pop_front()
 
@@ -1150,6 +1231,7 @@ func _update_visuals(delta: float) -> void:
 	# Hide your own body in first-person sights.
 	_visual.visible = not (is_local and cam and cam.first_person)
 	_gun.visible = holding == "weapon" and not dead and not in_vehicle and not knocked
+	_update_held()
 	if _gun.visible:
 		_refresh_gun_model()
 	if rig:
@@ -1160,3 +1242,55 @@ func _update_visuals(delta: float) -> void:
 	else:
 		_gun.position = Vector3(0.25, 1.0, -0.25)
 		_gun.rotation = Vector3(-0.5 if sprinting else -0.2, 0, 0)
+
+
+# ---------------------------------------------------------------- item in hand
+
+## Pouch slot (0-3) of the item or grenade in hand, or -1. Local players only.
+func _hand_slot() -> int:
+	var id := held_item if held_item != "" else (selected_grenade if grenade_ready else "")
+	if id == "":
+		return -1
+	if _held_slot >= 0 and util_slot(_held_slot) == id:
+		return _held_slot
+	for k in 4:
+		if util_slot(k) == id:
+			return k
+	return -1
+
+
+## What's in the right hand instead of a gun: the item being used, the item or grenade
+## taken out, or "".
+func _hand_id() -> String:
+	if combat:
+		var st: Dictionary = combat.items_of(peer_id)
+		var using := str(st.get("active", ""))
+		if using == "":
+			using = str(st.get("chain", ""))
+		if using != "":
+			return using
+	if is_local:
+		return held_item if held_item != "" else (selected_grenade if grenade_ready else "")
+	return util_slot(_remote_hand_slot) if _remote_hand_slot >= 0 else ""
+
+
+func _update_held() -> void:
+	var id := _hand_id() if not (dead or in_vehicle or knocked) else ""
+	if id != _held_id:
+		_held_id = id
+		if is_local and not is_bot and "--dev-hand-log" in OS.get_cmdline_user_args():
+			print("HAND %.2f '%s' slot %d gun %s counts %s" % [Time.get_ticks_msec() / 1000.0, id, _held_slot,
+				equipped if holding == "weapon" else "-", [util_count(util_slot(0)), util_count(util_slot(1)), util_count(util_slot(2)), util_count(util_slot(3))]])
+		for c in _held.get_children():
+			c.queue_free()
+		if id != "":
+			_held.add_child(HeldItem.build(id, Data))
+	_held.visible = id != "" and not _gun.visible
+	if not _held.visible:
+		return
+	if rig:
+		_held.top_level = true
+		var b := Basis.from_euler(Vector3(-0.6 if sprinting else -0.15, body_yaw, 0.0))
+		_held.global_transform = Transform3D(b, rig.hand_r.global_position + b * Vector3(-0.01, 0.03, -0.06))
+	else:
+		_held.position = Vector3(0.25, 1.0, -0.3)

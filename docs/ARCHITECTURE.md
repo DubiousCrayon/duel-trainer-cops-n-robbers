@@ -39,6 +39,7 @@ scripts/
   game/          In-match nodes, built in code:
     arena.gd         The match: world, players, cars, HUD, pause menu; car entry/exit.
     player.gd        On-foot character, driving input, item/grenade keys, knockdowns.
+    held_item.gd     Hand-held models for pouch items and grenades (primitives).
     player_camera.gd Over-the-shoulder camera, plus the orbit camera while driving.
     car.gd           A car (physics body), its network sync, pushing and ramming.
     car_look.gd      How a car looks: a body style per model (hatchback, sedan, van, pickup,

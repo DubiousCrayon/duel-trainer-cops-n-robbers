@@ -27,6 +27,7 @@ func _init() -> void:
 	_test_bots()
 	_test_kits()
 	_test_match_stats()
+	_test_vest_colours()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -627,3 +628,12 @@ func _test_match_stats() -> void:
 	check(b.deaths == 2 and b.kills == 0 and st.events[1].weapon == "Self / world", "stats: self-kill")
 	var d := st.to_dict(130.0)
 	check(is_equal_approx(float(d.duration_s), 30.0) and is_equal_approx(float(d.fight_s), 12.5), "stats: match and fight time")
+
+
+func _test_vest_colours() -> void:
+	# Tile colour follows the plates: 1-2 green, 3 purple, 4-5 gold.
+	eq(UI.vest_rarity("light"), "common", "light vest is green")
+	eq(UI.vest_rarity("medium"), "common", "2-plate vest is green")
+	eq(UI.vest_rarity("assault"), "rare", "3-plate vest is purple")
+	eq(UI.vest_rarity("heavy"), "legendary", "heavy vest is gold")
+	eq(UI.vest_rarity("none"), "none", "no vest is grey")
