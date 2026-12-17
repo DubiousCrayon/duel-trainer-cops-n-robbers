@@ -128,7 +128,8 @@ the next match.
 ### Cop: Select equipment
 Five police kits. Click a card or press 1–5. The card colour is its tier (green common,
 purple rare, gold legendary), and each card shows its pouch boxes numbered with their
-keys (3–6).
+keys (3–6). Vest boxes are coloured by plates instead: 1–2 green, 3 purple, 4 gold,
+Bastion (5) red.
 
 | Kit | Gun | Sidearm | Vest | Car | Pouch |
 |---|---|---|---|---|---|
@@ -188,6 +189,8 @@ Defaults; rebind any of them in Settings.
 **Pouch keys:**
 - The key takes the item out: you hold it in your hand instead of your gun (a plate,
   first aid kit, pill bottle, injector or grenade), and its box lights up.
+  A plate is carried by its top edge at your side; using it, you lift it one-handed
+  and slide it down into the front of your vest.
 - **Left mouse** uses it: a plate goes on (and keeps going on until the vest is full),
   a healing item is taken, a grenade is thrown (the lime arc shows where it will land).
 - With more left, you keep holding it. Use the **last one** and you move on to the next
@@ -516,6 +519,7 @@ godot --path . -- --host --name=A --auto-ready --auto-start --bot=hard --bots=3 
 | `--quit-on-match-end` | prints the summary and quits |
 | `--dev-hurt=N[:gas]` | take N damage when the fight starts |
 | `--dev-hand-log` | print what is in your hand whenever it changes |
+| `--dev-front-cam[=prefix]` | a camera facing you; with a prefix, saves frames of a plate going on (slowed down) |
 | `--dev-press=action@seconds,...` | press keys, e.g. `util_1@0.5` takes out pouch box 3 |
 | `--screenshot=out.png --screenshot-delay=S [--screenshot-state=2]` | save a screenshot |
 | `--dev-cam=x,y,z:tx,ty,tz` | a fixed camera for screenshots |

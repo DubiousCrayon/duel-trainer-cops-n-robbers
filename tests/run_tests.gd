@@ -631,9 +631,11 @@ func _test_match_stats() -> void:
 
 
 func _test_vest_colours() -> void:
-	# Tile colour follows the plates: 1-2 green, 3 purple, 4-5 gold.
+	# Tile colour follows the plates: 1-2 green, 3 purple, 4 gold, Bastion red.
 	eq(UI.vest_rarity("light"), "common", "light vest is green")
 	eq(UI.vest_rarity("medium"), "common", "2-plate vest is green")
 	eq(UI.vest_rarity("assault"), "rare", "3-plate vest is purple")
 	eq(UI.vest_rarity("heavy"), "legendary", "heavy vest is gold")
+	eq(UI.vest_rarity("bastion"), "mythic", "Bastion is red")
+	check(UI.RARITY.has("mythic"), "red mythic tile colour exists")
 	eq(UI.vest_rarity("none"), "none", "no vest is grey")

@@ -55,6 +55,9 @@ var left_hand_weight := 0.0
 var left_hand_basis := Basis.IDENTITY
 var right_hand_basis := Basis.IDENTITY
 var _left_ik: TwoBoneIK3D
+## One-handed moves (putting a plate in): only the right arm goes to right_target.
+var right_hand_weight := 0.0
+var _right_ik: TwoBoneIK3D
 var _seat_pose: SeatPose
 var _turn_weight := 0.0     # hands turned onto the gun (long guns only)
 var _seat := 0.0             # 0..1 blend into the low car-seat pose
@@ -181,6 +184,17 @@ func _add_arm_ik() -> void:
 		_left_ik.set_pole_node(i, _left_ik.get_path_to(nodes[i * 2 + 1]))
 	_left_ik.influence = 0.0
 	_left_ik.active = false
+	_right_ik = TwoBoneIK3D.new()
+	_right_ik.name = "RightArmIK"
+	skeleton.add_child(_right_ik)
+	_right_ik.setting_count = 1
+	_right_ik.set_root_bone_name(0, "upperarm_r")
+	_right_ik.set_middle_bone_name(0, "lowerarm_r")
+	_right_ik.set_end_bone_name(0, "hand_r")
+	_right_ik.set_target_node(0, _right_ik.get_path_to(right_target))
+	_right_ik.set_pole_node(0, _right_ik.get_path_to(right_pole))
+	_right_ik.influence = 0.0
+	_right_ik.active = false
 	_left_turn = _hand_turn("l")         # added after the IK, so they run after it
 	_right_turn = _hand_turn("r")
 
@@ -406,7 +420,11 @@ func update(delta: float, s: Dictionary) -> void:
 	var acting := bool(_tree.get("parameters/action/active"))
 	var grip_on: bool = st == "alive" and s.get("two_hand", false) and not acting
 	var wheel_on: bool = st == "drive" and s.get("wheel", false) and not acting
+	var stuff_on: bool = st == "alive" and s.get("stuff", false)    # right hand putting a plate in
 	left_hand_weight = move_toward(left_hand_weight, 1.0 if grip_on or wheel_on else 0.0, delta / 0.15)
+	right_hand_weight = move_toward(right_hand_weight, 1.0 if stuff_on else 0.0, delta / 0.12)
+	_right_ik.influence = right_hand_weight
+	_right_ik.active = right_hand_weight > 0.0
 	_left_ik.influence = left_hand_weight
 	_left_ik.active = left_hand_weight > 0.0
 	_turn_weight = move_toward(_turn_weight, 1.0 if grip_on else 0.0, delta / 0.15)

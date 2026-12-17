@@ -10,6 +10,7 @@ Everything in `assets/` is free to use. None of it comes from ROB RUN.
 | Gun models (Ultimate Gun Pack: 17 of the guns) | Quaternius, quaternius.com | CC0 |
 | Textures: asphalt_02, clean_asphalt, brushed_concrete, concrete_wall_008, white_stucco, coast_sand_01 (1k: diffuse, normal, roughness) | Poly Haven, polyhaven.com | CC0 |
 | Car textures: fabric_leather_02, poly_wool_herringbone, metal_plate (downscaled to 512: diffuse, normal, roughness) | Poly Haven, polyhaven.com | CC0 |
+| Armour plate texture: blue_metal_plate (cropped, greyscaled and downscaled to 512: diffuse, normal, roughness; tinted steel grey or gold in the game) | Poly Haven, polyhaven.com | CC0 |
 | Gunshots (cut from AR-15, AK-47, Tikka T3, SKS, Carl Gustav M45, PPSh-41, Benelli Nova, Winchester Model 12, CD shotgun, Walther PPQ, S&W 642, 1911 recordings) | "Free Firearm Sound Library", Ben Jaszczak and contributors, via opengameart.org | CC0 |
 | Reload sounds | "Gun reload sounds", SpringySpringo, opengameart.org | CC0 |
 | Car door open/close, old shared engine loop (fallback) | "Car Sound Effects Pack (Low Quality)", GGBotNet, opengameart.org | CC0 |

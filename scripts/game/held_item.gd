@@ -13,10 +13,7 @@ static func build(id: String, data: Node) -> Node3D:
 	if items.has(id):
 		match str(items[id].get("kind", "")):
 			"plate":
-				# A ceramic-steel plate held upright, face forward.
-				_box(root, Vector3(0.2, 0.26, 0.025), Vector3(0, 0.09, -0.02),
-					Color(0.78, 0.62, 0.2) if gold else Color(0.42, 0.44, 0.47), 0.8)
-				_box(root, Vector3(0.17, 0.22, 0.006), Vector3(0, 0.09, -0.036), Color(0.18, 0.19, 0.2), 0.2)
+				root.add_child(plate(gold))
 			"hot":
 				# Auto-injector pen: body, coloured band, cap.
 				var band := Color(0.85, 0.7, 0.15) if gold else Color(0.55, 0.3, 0.75)
@@ -50,6 +47,112 @@ static func build(id: String, data: Node) -> Node3D:
 	ring.material_override = _mat(Color(0.7, 0.7, 0.72), 0.9)
 	root.add_child(ring)
 	return root
+
+
+## Body armour plate: shooter's-cut top corners, a slight curve, a rubber edge trim.
+## Centred on its middle, face toward -Z, 25 x 30 cm. Steel is matte grey coating,
+## the legendary one gold; both wear the same scratches (Poly Haven, CC0).
+const PLATE_W := 0.25
+const PLATE_H := 0.30
+const PLATE_T := 0.022
+const PLATE_CUT := 0.065
+const PLATE_BULGE := 0.018
+const TEX := "res://assets/textures/armor_plate/"
+static var _plate_mesh: ArrayMesh
+static var _plate_mats := {}
+
+
+static func plate(gold: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Plate"
+	mi.mesh = _plate_arrays()
+	mi.set_surface_override_material(0, _plate_face(gold))
+	var edge := _mat(Color(0.07, 0.07, 0.075), 0.0)
+	edge.roughness = 0.9
+	edge.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.set_surface_override_material(1, edge)
+	return mi
+
+
+static func _plate_face(gold: bool) -> StandardMaterial3D:
+	if _plate_mats.has(gold):
+		return _plate_mats[gold]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.78, 0.34) if gold else Color(0.55, 0.56, 0.57)
+	m.metallic = 1.0 if gold else 0.25
+	m.roughness = 0.75 if gold else 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if ResourceLoader.exists(TEX + "plate_detail.png"):
+		m.albedo_texture = load(TEX + "plate_detail.png")
+		m.roughness_texture = load(TEX + "plate_rough.jpg")
+		m.normal_enabled = true
+		m.normal_texture = load(TEX + "plate_nor.jpg")
+		m.normal_scale = 1.2
+	_plate_mats[gold] = m
+	return m
+
+
+## The plate's outline, counter-clockwise seen from the front (-Z).
+static func _outline() -> PackedVector2Array:
+	var w := PLATE_W * 0.5
+	var h := PLATE_H * 0.5
+	var c := PLATE_CUT
+	return PackedVector2Array([Vector2(w, -h), Vector2(-w, -h), Vector2(-w, h - c), Vector2(-w + c, h),
+		Vector2(w - c, h), Vector2(w, h - c)])
+
+
+## Bulge toward the front (-Z) in the middle, edges back: a single-curve plate.
+static func _curve_z(x: float) -> float:
+	var u := x / (PLATE_W * 0.5)
+	return -PLATE_BULGE * (1.0 - u * u)
+
+
+static func _plate_arrays() -> ArrayMesh:
+	if _plate_mesh:
+		return _plate_mesh
+	var outline := _outline()
+	# Subdivide each edge so the curve shows on the faces and the side strip.
+	var ring := PackedVector2Array()
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var n := maxi(1, int(a.distance_to(b) / 0.025))
+		for k in n:
+			ring.append(a.lerp(b, float(k) / n))
+	var tris := Geometry2D.triangulate_polygon(ring)
+	var mesh := ArrayMesh.new()
+	# Surface 0: front and back faces.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:              # -1 front (-Z), +1 back
+		st.set_smooth_group(0 if side < 0.0 else 1)
+		for t in range(0, tris.size(), 3):
+			var order := [0, 1, 2] if side < 0.0 else [0, 2, 1]
+			for o in order:
+				var p := ring[tris[t + o]]
+				st.set_uv(Vector2(p.x / PLATE_W + 0.5, 0.5 - p.y / PLATE_H))
+				st.add_vertex(Vector3(p.x, p.y, _curve_z(p.x) + side * PLATE_T * 0.5))
+	st.generate_normals()
+	st.generate_tangents()
+	st.commit(mesh)
+	# Surface 1: the rubber edge all round.
+	var ed := SurfaceTool.new()
+	ed.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ed.set_smooth_group(-1)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var fa := Vector3(a.x, a.y, _curve_z(a.x) - PLATE_T * 0.5 - 0.002)
+		var fb := Vector3(b.x, b.y, _curve_z(b.x) - PLATE_T * 0.5 - 0.002)
+		var ba := Vector3(a.x, a.y, _curve_z(a.x) + PLATE_T * 0.5 + 0.002)
+		var bb := Vector3(b.x, b.y, _curve_z(b.x) + PLATE_T * 0.5 + 0.002)
+		for v in [fa, ba, bb, fa, bb, fb]:
+			ed.set_uv(Vector2.ZERO)
+			ed.add_vertex(v)
+	ed.generate_normals()
+	ed.commit(mesh)
+	_plate_mesh = mesh
+	return mesh
 
 
 static func _mat(c: Color, metal: float) -> StandardMaterial3D:

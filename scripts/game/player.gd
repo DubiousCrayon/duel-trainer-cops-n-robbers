@@ -55,6 +55,16 @@ var _held_slot := -1               # pouch slot (0-3) the item or grenade in han
 var _held: Node3D                  # the item or grenade drawn in the right hand
 var _held_id := ""
 var _remote_hand_slot := -1        # remote players: pouch slot of what's in their hand
+var _stuffing := false             # both hands putting a plate into the vest
+var _snap_seen: Dictionary = {}    # the last item-use snapshot seen, and when (plate timing)
+var _snap_t := 0.0
+var _clock := 0.0                       # game time, for the plate move
+var _stuff_from := Vector3.INF          # where the right hand hung when the plate move began
+## --dev-front-cam[=prefix]: a camera in front of you (to look at your hands); with a
+## prefix, saves frames through the first plate going on (prefix_0.png .. prefix_5.png).
+var _dev_front := ""
+var _dev_cam: Camera3D
+var _dev_shot_n := 0
 var _arc: MeshInstance3D
 var _fire_needs_release := false   # after a throw, don't start shooting until LMB is let go
 var _was_busy := false
@@ -88,6 +98,9 @@ var _rng := RandomNumberGenerator.new()
 
 
 func setup(id: int, local: bool, name_text: String, color: Color, bot_brain: Node = null, outfit := "robber") -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dev-front-cam"):
+			_dev_front = a.split("=", true, 1)[1] if "=" in a else "true"
 	peer_id = id
 	is_local = local
 	is_bot = bot_brain != null
@@ -349,7 +362,7 @@ func _update_rig(delta: float) -> void:
 		"backwards": flat.length() > 0.3 and flat.normalized().dot(facing) < -0.3,
 		"crouch": smoothstep(0.0, 1.0, _crouch_t),
 		"airborne": airborne and not in_vehicle,
-		"holding": (holding == "weapon" or _held.visible) and not in_vehicle,
+		"holding": (holding == "weapon" or (_held.visible and not _is_plate(_held_id))) and not in_vehicle,
 		"aiming": aiming,
 		"pitch": aim_pitch,
 		"driving": in_vehicle,
@@ -357,14 +370,15 @@ func _update_rig(delta: float) -> void:
 		"knocked": knocked,
 		"two_hand": _gun.visible and _gun_model != null and _gun_model.foregrip != null,
 		"wheel": in_vehicle,
+		"stuff": _stuffing,
 	})
 	if in_vehicle:
 		_hands_on_wheel()
 	if reloading and not _was_reloading:
 		rig.play_action("reload")
 	_was_reloading = reloading
-	if busy and not _was_busy_anim:
-		rig.play_action("heal")
+	if busy and not _was_busy_anim and combat.busy_kind(peer_id) != "plate":
+		rig.play_action("heal")             # plates get their own two-hand move (_stuff_plate)
 	_was_busy_anim = busy
 
 
@@ -1204,6 +1218,7 @@ func _interpolate() -> void:
 
 
 func _update_visuals(delta: float) -> void:
+	_clock += delta
 	_sounds()
 	if _flash_left > 0.0:
 		_flash_left -= delta
@@ -1232,6 +1247,8 @@ func _update_visuals(delta: float) -> void:
 	_visual.visible = not (is_local and cam and cam.first_person)
 	_gun.visible = holding == "weapon" and not dead and not in_vehicle and not knocked
 	_update_held()
+	if is_local and not is_bot and _dev_front != "":
+		_dev_front_cam()
 	if _gun.visible:
 		_refresh_gun_model()
 	if rig:
@@ -1286,7 +1303,19 @@ func _update_held() -> void:
 		if id != "":
 			_held.add_child(HeldItem.build(id, Data))
 	_held.visible = id != "" and not _gun.visible
+	var phase := _plate_phase() if rig and _held.visible else -1.0
+	_stuffing = phase >= 0.0
 	if not _held.visible:
+		return
+	if _stuffing:
+		_stuff_plate(phase)
+		return
+	if rig and _is_plate(id):
+		# Carried at the side by its top edge, hanging just outside the leg.
+		_stuff_from = Vector3.INF
+		_held.top_level = true
+		var b := Basis(Vector3.UP, body_yaw)
+		_held.global_transform = Transform3D(b, rig.hand_r.global_position + Vector3(0, -HeldItem.PLATE_H * 0.5 + 0.035, 0) + b * Vector3(0.06, 0, 0))
 		return
 	if rig:
 		_held.top_level = true
@@ -1294,3 +1323,89 @@ func _update_held() -> void:
 		_held.global_transform = Transform3D(b, rig.hand_r.global_position + b * Vector3(-0.01, 0.03, -0.06))
 	else:
 		_held.position = Vector3(0.25, 1.0, -0.3)
+
+
+func _is_plate(id: String) -> bool:
+	return str(Data.tables.consumables.items.get(id, {}).get("kind", "")) == "plate"
+
+
+## 0..1 through putting the current plate on (1 between plates of a chain), or -1 when
+## no plate is going on. Timed here from when the use started, so every game sees it.
+func _plate_phase() -> float:
+	if combat == null:
+		return -1.0
+	var st: Dictionary = combat.items_of(peer_id)
+	var active := str(st.get("active", ""))
+	var id := active if active != "" else str(st.get("chain", ""))
+	if id == "" or not _is_plate(id):
+		return -1.0
+	var now := _clock
+	if not is_same(st, _snap_seen):
+		_snap_seen = st
+		_snap_t = now
+	if active == "":
+		return 1.0
+	var total := maxf(0.01, float(st.get("total", 1.0)))
+	var left := float(st.get("left", total)) - (now - _snap_t)
+	return clampf(1.0 - left / total, 0.0, 1.0)
+
+
+func _bone_pos(bone: String) -> Vector3:
+	var i := rig.skeleton.find_bone(bone)
+	return rig.skeleton.global_transform * rig.skeleton.get_bone_global_pose(i).origin
+
+
+## Putting a plate in, one-handed: the right hand lifts it by its top edge from beside
+## the leg up over the front of the vest, pushes it down
+## inside, then drops back to the side. p is 0..1 through the use.
+func _stuff_plate(p: float) -> void:
+	_held.top_level = true
+	var b := Basis(Vector3.UP, body_yaw)
+	var chest := _bone_pos("spine_03")
+	if p < 0.05 or _stuff_from == Vector3.INF:
+		_stuff_from = rig.hand_r.global_position - global_position     # where the arm hangs
+	var down := global_position + _stuff_from
+	var up := chest + b * Vector3(0.06, 0.4, -0.24)
+	var inside := chest + b * Vector3(0.03, 0.24, -0.16)
+	var hand := down
+	var turn := 1.0                      # 1: out beside the leg, 0: in front of the chest
+	if p < 0.4:
+		var k := smoothstep(0.0, 1.0, p / 0.4)
+		hand = down.lerp(up, k)
+		turn = 1.0 - k
+	elif p < 0.72:
+		hand = up.lerp(inside, smoothstep(0.0, 1.0, (p - 0.4) / 0.32))
+		turn = 0.0
+	elif p < 0.85:
+		hand = inside
+		turn = 0.0
+	else:
+		hand = inside.lerp(down, smoothstep(0.0, 1.0, (p - 0.85) / 0.15))
+	_held.global_transform = Transform3D(b, hand + Vector3(0, -HeldItem.PLATE_H * 0.5 + 0.035, 0) + b * Vector3(0.06 * turn, 0, 0))
+	_held.visible = p < 0.78                 # in the vest
+	rig.right_target.global_position = hand
+	rig.right_pole.global_position = hand + b * Vector3(0.5, -0.3, 0.35)
+
+
+func _dev_front_cam() -> void:
+	if _dev_cam == null:
+		_dev_cam = Camera3D.new()
+		_dev_cam.top_level = true
+		_dev_cam.fov = 40
+		add_child(_dev_cam)
+		_dev_cam.current = true
+	var b := Basis(Vector3.UP, body_yaw)
+	var chest := global_position + Vector3(0, current_height() * 0.72, 0)
+	_dev_cam.global_position = chest + b * Vector3(-0.55, 0.15, -1.6)
+	_dev_cam.look_at(chest, Vector3.UP)
+	if _dev_front == "true" or _dev_shot_n >= 12:
+		return
+	Engine.time_scale = 0.2 if _stuffing else 1.0     # slow it down to catch the move
+	if not _stuffing:
+		return
+	var ph := _plate_phase()
+	if ph >= _dev_shot_n * 0.09:
+		get_viewport().get_texture().get_image().save_png("%s_%02d_p%03d.png" % [_dev_front, _dev_shot_n, int(ph * 100)])
+		_dev_shot_n += 1
+		if _dev_shot_n >= 12:
+			Engine.time_scale = 1.0

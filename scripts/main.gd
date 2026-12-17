@@ -80,6 +80,7 @@ func _on_match_state(s: int) -> void:
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
 #         --dev-hand-log  (print what the local player holds whenever it changes)
+#         --dev-front-cam[=prefix]  (a camera facing you; with a prefix, frames of a plate going on, slowed down)
 #         --bot=easy|normal|hard|expert  (host: add the AI opponent)  --bots=N  (1-5 of them)
 #         --side=cop|robber  (host: your seat; a joiner with --auto-ready takes the open one)
 #         --bot-kit=<kit id>|random  (host: the AI's loadout)

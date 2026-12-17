@@ -4,7 +4,7 @@ extends RefCounted
 ## files minimal and diff-friendly).
 ##
 ## Style: dark see-through panels, bold slanted condensed headings (Oswald, OFL), square
-## item tiles tinted by rarity (green common, purple rare, gold legendary) and lime for
+## item tiles tinted by rarity (green common, purple rare, gold legendary, red mythic) and lime for
 ## the selected thing and the main button.
 
 const FONT_PATH := "res://assets/fonts/Oswald.ttf"
@@ -25,6 +25,7 @@ const RARITY := {
 	"common": [Color(0.27, 0.42, 0.2), Color(0.13, 0.23, 0.11)],
 	"rare": [Color(0.42, 0.24, 0.5), Color(0.21, 0.11, 0.27)],
 	"legendary": [Color(0.78, 0.64, 0.17), Color(0.47, 0.37, 0.08)],
+	"mythic": [Color(0.66, 0.15, 0.13), Color(0.36, 0.06, 0.05)],
 	"none": [Color(0.22, 0.22, 0.23), Color(0.14, 0.14, 0.15)],
 }
 
@@ -234,12 +235,14 @@ static func _knob(c: Color) -> ImageTexture:
 
 
 ## A square-ish tile background shaded from the centre out, in a rarity's colours.
-## Tile colour for a vest by its plates: 1-2 green, 3 purple, 4-5 gold.
+## Tile colour for a vest by its plates: 1-2 green, 3 purple, 4 gold, Bastion (5) red.
 static func vest_rarity(id: String) -> String:
 	match id:
 		"none", "":
 			return "none"
-		"heavy", "bastion":
+		"bastion":
+			return "mythic"
+		"heavy":
 			return "legendary"
 		"assault":
 			return "rare"
