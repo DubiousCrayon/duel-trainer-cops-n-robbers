@@ -130,6 +130,15 @@ func _draw() -> void:
 		if player:
 			var hv := Vector2(player.velocity.x, player.velocity.z).length()
 			_text(Vector2(vp.x * 0.02, vp.y * 0.02 + 32 * k), "%.2f m/s" % hv, int(13 * k), Color(1, 1, 1, 0.8))
+	_draw_flash(vp)
+
+
+## Flashed: the whole screen goes white, then the picture comes back over the last second.
+func _draw_flash(vp: Vector2) -> void:
+	if player == null or player.blind_left <= 0.0:
+		return
+	var a := clampf(player.blind_left / 1.2, 0.0, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(1, 1, 0.97, a * a * (3.0 - 2.0 * a)))
 
 
 func _text(pos: Vector2, s: String, size: int, col := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -457,7 +466,7 @@ func _draw_sound_cues(vp: Vector2) -> void:
 	var half_arc := deg_to_rad(float(cfg.get("arc_deg", 16))) * 0.5
 	var min_a := float(cfg.get("min_alpha", 0.3))
 	var fade_s := maxf(0.01, float(cfg.get("fade_s", 0.3)))
-	for h: Dictionary in sounds.heard(ear, ignore):
+	for h: Dictionary in sounds.heard(ear, ignore, player.peer_id):
 		var a := SoundCues.screen_angle(yaw, ear, h.pos)
 		var alpha := lerpf(min_a, 1.0, float(h.strength)) * clampf(float(h.left) / fade_s, 0.0, 1.0)
 		var col := Color(1, 1, 1, alpha)
@@ -489,8 +498,45 @@ func _sound_icon(kind: String, at: Vector2, size: float, col: Color) -> void:
 			draw_rect(Rect2(at + Vector2(-0.45, -0.07) * s, Vector2(0.9, 0.27) * s), col)
 			draw_rect(Rect2(at + Vector2(-0.4, 0.2) * s, Vector2(0.16, 0.14) * s), col)
 			draw_rect(Rect2(at + Vector2(0.24, 0.2) * s, Vector2(0.16, 0.14) * s), col)
+		"tyres":
+			# A tyre with skid lines trailing off it.
+			var w := maxf(1.5, size * 0.07)
+			draw_arc(at + Vector2(0.12, 0) * size, size * 0.24, 0, TAU, 20, col, w * 1.3, true)
+			draw_circle(at + Vector2(0.12, 0) * size, size * 0.08, col)
+			for y: float in [-0.14, 0.0, 0.14]:
+				draw_line(at + Vector2(-0.46, y) * size, at + Vector2(-0.18, y) * size, col, w, true)
+		"crash":
+			# A starburst with a jagged crack through it.
+			_burst(at, size * 0.42, size * 0.2, 8, col)
+			draw_circle(at, size * 0.12, Color(0, 0, 0, col.a * 0.6))
+		"gunshot":
+			# A bullet with a muzzle burst behind it.
+			var s := size
+			draw_rect(Rect2(at + Vector2(-0.08, -0.06) * s, Vector2(0.3, 0.12) * s), col)
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0.22, -0.06) * s, at + Vector2(0.4, 0) * s,
+				at + Vector2(0.22, 0.06) * s]), col)
+			_burst(at + Vector2(-0.24, 0) * s, s * 0.2, s * 0.08, 6, col)
+		"grenade":
+			# A small grenade: body, cap, lever and ring.
+			var s := size
+			_ellipse(at + Vector2(0, 0.06) * s, Vector2(0.17, 0.22) * s, 0.0, col)
+			draw_rect(Rect2(at + Vector2(-0.07, -0.25) * s, Vector2(0.14, 0.1) * s), col)
+			draw_line(at + Vector2(0.07, -0.22) * s, at + Vector2(0.2, 0.02) * s, col, maxf(1.5, s * 0.06), true)
+			draw_arc(at + Vector2(-0.15, -0.24) * s, s * 0.07, 0, TAU, 10, col, maxf(1.2, s * 0.045), true)
+		"explosion":
+			_burst(at, size * 0.48, size * 0.24, 10, col)
 		_:
 			draw_circle(at, size * 0.2, col)
+
+
+## A spiky star: `points` spikes between radius r_in and r_out.
+func _burst(at: Vector2, r_out: float, r_in: float, points: int, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in points * 2:
+		var t := TAU * i / float(points * 2) - PI * 0.5
+		var r := r_out if i % 2 == 0 else r_in
+		pts.append(at + Vector2(cos(t), sin(t)) * r)
+	draw_colored_polygon(pts, col)
 
 
 func _ellipse(center: Vector2, radii: Vector2, rot: float, col: Color) -> void:

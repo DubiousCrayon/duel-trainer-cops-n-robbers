@@ -234,6 +234,9 @@ func _spawn_bullets(shooter: int, origin: Vector3, dirs: Array, weapon_id: Strin
 	var vis_off := Vector3.ZERO
 	if p and arena.audio:
 		arena.audio.gun_shot(p, w, shooter == Net.my_id())
+	if arena.sound_cues:
+		arena.sound_cues.emit("gunshot", origin, arena.sound_cues.gun_radius(str(w.get("class", "rifle"))),
+			"gun:%d" % shooter, -1.0, shooter)
 	if p:
 		var m := p.muzzle_world()
 		if m.distance_to(origin) < 1.5:
@@ -390,9 +393,9 @@ func _apply_damage(attacker: int, victim: int, amount: int, ignores_armor: bool,
 		MatchManager.report_kill(attacker, victim)
 
 
-## Host only: damage credited to a player but not from a bullet (gas).
-func damage_from(attacker: int, victim: int, amount: int, ignores_armor: bool) -> void:
-	_apply_damage(attacker, victim, amount, ignores_armor, false, "Gas")
+## Host only: damage credited to a player but not from a bullet (gas, frag).
+func damage_from(attacker: int, victim: int, amount: int, ignores_armor: bool, source := "Gas") -> void:
+	_apply_damage(attacker, victim, amount, ignores_armor, false, source)
 
 
 ## Host only: damage not from a bullet (bail-out, gas...).

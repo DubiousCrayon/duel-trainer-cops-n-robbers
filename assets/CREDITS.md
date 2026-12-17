@@ -22,7 +22,9 @@ project (the mask is baked by `tools/bake_clothing_mask.py`).
 
 `assets/audio/fx/` (hit marker, headshot, kill, bullet impacts, tyre squeal) is synthesised
 for this project by `tools/synth_fx_sounds.py`. Gunshots were trimmed to one shot and
-normalised with `tools/cut_gun_sound.py`.
+normalised with `tools/cut_gun_sound.py`. The grenade sounds in the same folder (frag and
+flash bangs, ear ringing, bounce, pin, canister hiss) are synthesised for this project by
+`tools/synth_grenade_sounds.py`.
 
 `assets/audio/car/engine_<car>.ogg` (one engine per car, plus a separate idle for the
 supercar) is synthesised for this project

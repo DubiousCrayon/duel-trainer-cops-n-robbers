@@ -28,6 +28,7 @@ func _init() -> void:
 	_test_kits()
 	_test_match_stats()
 	_test_vest_colours()
+	_test_grenades()
 	data.free()
 	print("\n%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -461,7 +462,8 @@ func _test_audio_files() -> void:
 		check(GameAudio.stream(far) != null, "%s has a distant gunshot (%s)" % [id, far])
 	for k in ["reload/rifle", "reload/pistol", "reload/shotgun", "fx/hit_marker", "fx/hit_head", "fx/kill",
 			"fx/impact_concrete", "fx/impact_metal", "fx/impact_body", "fx/tyre_squeal_loop",
-			"car/engine_loop", "car/door_open", "car/door_close", "car/crash"]:
+			"car/engine_loop", "car/door_open", "car/door_close", "car/crash",
+			"fx/frag_explode", "fx/flash_bang", "fx/ear_ring", "fx/nade_bounce", "fx/nade_pin", "fx/nade_hiss"]:
 		check(GameAudio.stream(k) != null, "sound %s exists" % k)
 	for vid in data.vehicle_ids():
 		check(GameAudio.stream("car/engine_" + str(vid)) != null, "%s has its own engine sound" % vid)
@@ -639,3 +641,33 @@ func _test_vest_colours() -> void:
 	eq(UI.vest_rarity("bastion"), "mythic", "Bastion is red")
 	check(UI.RARITY.has("mythic"), "red mythic tile colour exists")
 	eq(UI.vest_rarity("none"), "none", "no vest is grey")
+
+
+func _test_grenades() -> void:
+	var g: Dictionary = data.tables.grenades.grenades
+	for id in ["smoke", "gas", "frag", "flash"]:
+		check(g.has(id), "%s grenade exists" % id)
+		check(float(g[id].get("sound_m", 0)) > 0.0, "%s grenade is heard" % id)
+	var f: Dictionary = g.frag
+	eq(Blast.frag_damage(f, 0.5), int(f.damage), "frag: full damage close in")
+	eq(Blast.frag_damage(f, float(f.radius_m)), int(f.min_damage), "frag: least damage at the edge")
+	eq(Blast.frag_damage(f, float(f.radius_m) + 0.5), 0, "frag: nothing past its radius")
+	var mid := Blast.frag_damage(f, (float(f.inner_m) + float(f.radius_m)) * 0.5)
+	check(mid < int(f.damage) and mid > int(f.min_damage), "frag: falls off in between (%d)" % mid)
+	var fl: Dictionary = g.flash
+	check(Blast.flash_blind(fl, 3.0, 1.0) > Blast.flash_blind(fl, 3.0, -1.0), "flash: looking at it is worse than looking away")
+	check(Blast.flash_blind(fl, 3.0, 1.0) > Blast.flash_blind(fl, 12.0, 1.0), "flash: closer is worse")
+	check(Blast.flash_blind(fl, 2.0, 1.0) >= 3.0, "flash: close and looking at it blinds for seconds")
+	eq(Blast.flash_blind(fl, float(fl.radius_m) + 1.0, 1.0), 0.0, "flash: nothing past its radius")
+	eq(Blast.flash_blind(fl, 18.0, -1.0), 0.0, "flash: far and looking away does nothing")
+	# Sound indicators for every new noise have icons.
+	var kinds: Dictionary = data.tables.sounds.kinds
+	for k in ["gunshot", "grenade", "explosion", "crash", "tyres"]:
+		check(kinds.has(k), "sound kind %s has an icon" % k)
+	var cues := SoundCues.new()
+	cues._cfg = data.tables.sounds
+	check(cues.gun_radius("rifle") > cues.gun_radius("pistol"), "rifles are heard further than pistols")
+	cues.emit("gunshot", Vector3(10, 0, 0), 100.0, "gun:7", 1.0, 7)
+	eq(cues.heard(Vector3.ZERO, [], 7).size(), 0, "you don't see your own gunshot")
+	eq(cues.heard(Vector3.ZERO, [], 3).size(), 1, "the other player sees it")
+	cues.free()

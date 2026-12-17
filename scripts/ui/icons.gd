@@ -219,6 +219,21 @@ func _item_model(id: String) -> Node3D:
 		_mesh(root, _cyl(0.06, 0.08), Vector3(0, 0.21, 0), _mat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
 		_mesh(root, _box(Vector3(0.03, 0.18, 0.04)), Vector3(0.09, 0.15, 0), _mat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
 		_mesh(root, _cyl(0.124, 0.06), Vector3(0, 0.05, 0), _mat(Color(0.95, 0.95, 0.95) if id == "smoke" else Color(0.1, 0.1, 0.1)))
+	elif id == "frag":
+		var sm := SphereMesh.new()
+		sm.radius = 0.15
+		sm.height = 0.38
+		_mesh(root, sm, Vector3(0, -0.03, 0), _mat(Color(0.3, 0.36, 0.22), 0.55))
+		for y: float in [-0.12, -0.03, 0.06]:
+			_mesh(root, _cyl(0.152 - absf(y + 0.03) * 0.35, 0.012), Vector3(0, y, 0), _mat(Color(0.18, 0.22, 0.13), 0.7))
+		_mesh(root, _cyl(0.06, 0.08), Vector3(0, 0.19, 0), _mat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
+		_mesh(root, _box(Vector3(0.03, 0.2, 0.04)), Vector3(0.09, 0.12, 0), _mat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
+	elif id == "flash":
+		_mesh(root, _cyl(0.11, 0.34), Vector3.ZERO, _mat(Color(0.55, 0.57, 0.6), 0.5, 0.3))
+		for y: float in [-0.1, 0.0, 0.1]:
+			_mesh(root, _cyl(0.113, 0.025), Vector3(0, y, 0), _mat(Color(0.08, 0.08, 0.09)))
+		_mesh(root, _cyl(0.06, 0.08), Vector3(0, 0.21, 0), _mat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
+		_mesh(root, _box(Vector3(0.03, 0.18, 0.04)), Vector3(0.09, 0.15, 0), _mat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
 	else:
 		_mesh(root, _box(Vector3(0.3, 0.3, 0.3)), Vector3.ZERO, _mat(Color(0.5, 0.5, 0.5)))
 	return root

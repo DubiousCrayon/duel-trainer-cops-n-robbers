@@ -21,6 +21,7 @@ scripts/
     car_model.gd     Arcade driving model (acceleration, brakes, grip and drift), engine gears for sound.
     car_shape.gd     Each car's size, seat, door and bullet boxes (CarShape.of(vehicle_id)).
     drive_math.gd    The AI driver's maths: intercept, proportional navigation, steering, dodge reach.
+    blast.gd         Frag damage falloff and how long a flash blinds and deafens.
     weapon_state.gd  Magazine, reloads, fire rate, bloom and recoil pattern for one gun.
     hit_test.gd      Bullet vs player hit volumes (head sphere + body cylinder).
     loadout.gd       Loadout format + host-side validation against match limits.
@@ -46,7 +47,7 @@ scripts/
                      muscle car, supercar), lofted body, rimmed wheels that roll and steer,
                      mirrors, lights, textured seats/tyres; rental, model or police paint.
     combat.gd        Bullets, hits, health, healing items (host decides).
-    grenades.gd      Smoke and gas grenades.
+    grenades.gd      Smoke, gas, frag and flash grenades: flight, clouds, blasts, their sounds.
     sound_cues.gd    Sound visualisation: noise sources -> HUD direction icons (data/sounds.json).
     character_rig.gd The animated person: CC0 body, painted-on clothes, AnimationTree from the
                      CC0 animation library, arm IK for long guns.

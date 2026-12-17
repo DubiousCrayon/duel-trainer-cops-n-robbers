@@ -19,10 +19,10 @@
      "items": {"plate": 3, "painkillers": 3}, "grenades": {}},
     {"id": "lieutenant_1", "name": "Lieutenant I", "rarity": "rare",
      "primary": "rc556", "primary_mk": 2, "secondary": "lbr44", "vest": "assault", "vehicle": "royal_j",
-     "items": {"plate": 5, "injector_epic": 2, "painkillers": 2}, "grenades": {"smoke": 2}},
+     "items": {"plate": 5, "injector_epic": 3}, "grenades": {"smoke": 1, "flash": 1}},
     {"id": "captain", "name": "Captain", "rarity": "legendary",
      "primary": "cb45", "primary_mk": 3, "secondary": "vulture50", "vest": "heavy", "vehicle": "royal_j",
-     "items": {"plate_legendary": 5, "injector_legendary": 2, "afak": 1}, "grenades": {"smoke": 2}}
+     "items": {"plate_legendary": 5, "injector_legendary": 3}, "grenades": {"flash": 1, "frag": 1}}
   ],
   "robber": [
     {"id": "street_thief", "name": "Street Thief", "rarity": "common",
@@ -36,9 +36,9 @@
      "items": {"plate": 3, "afak": 1, "painkillers": 2}, "grenades": {"smoke": 1}},
     {"id": "enforcer", "name": "Enforcer", "rarity": "rare",
      "primary": "kl545", "primary_mk": 2, "secondary": "lbr44", "vest": "assault", "vehicle": "longhorn_wild",
-     "items": {"plate": 5, "painkillers_epic": 4}, "grenades": {"smoke": 1, "gas": 1}},
+     "items": {"plate": 5, "painkillers_epic": 4}, "grenades": {"smoke": 1, "frag": 1}},
     {"id": "kingpin", "name": "Kingpin", "rarity": "legendary",
      "primary": "star_h", "primary_mk": 3, "secondary": "vulture50", "vest": "heavy", "vehicle": "buletti_soltempra",
-     "items": {"plate_legendary": 5, "injector_legendary": 3}, "grenades": {"smoke": 1, "gas": 1}}
+     "items": {"plate_legendary": 5, "injector_legendary": 3}, "grenades": {"gas": 1, "frag": 1}}
   ]
 }

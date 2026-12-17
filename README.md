@@ -43,7 +43,7 @@ numbers only: no code, art, sound or branding from ROB RUN. All assets are free 
   reloads.
 - **Armor and healing:** vests are a second health bar that you refill with steel plates.
   Healing items are instant or heal over time. There's no health regeneration.
-- **Grenades:** smoke and gas.
+- **Grenades:** smoke, gas, frag and flash.
 - **Cars:**
   - Eight cars with arcade drifting, each with its own body, size and engine sound.
   - Getting out at speed hurts, and ramming people knocks them down.
@@ -136,8 +136,8 @@ Bastion (5) red.
 | Patrol Officer | AP Scalar Mk1 | DP-9 | Light | Royal E | Steel Plate ×2, AFAK ×1 |
 | Sergeant I | Harris 500 Mk1 | DP-9 | Medium | Royal E | Steel Plate ×3, Painkillers ×3 |
 | Sergeant II | JP-7 Mk3 | DP-9 | Medium | Royal E | Steel Plate ×3, Painkillers ×3 |
-| Lieutenant I | RC 5.56 Mk2 | LBR-44 | Assault | Royal J | Steel Plate ×5, Injector (Epic) ×2, Painkillers ×2, Smoke ×2 |
-| Captain | CB45 Mk3 | Vulture 50 | Heavy | Royal J | Steel Plate (Legendary) ×5, Injector (Legendary) ×2, AFAK ×1, Smoke ×2 |
+| Lieutenant I | RC 5.56 Mk2 | LBR-44 | Assault | Royal J | Steel Plate ×5, Injector (Epic) ×3, Smoke ×1, Flash ×1 |
+| Captain | CB45 Mk3 | Vulture 50 | Heavy | Royal J | Steel Plate (Legendary) ×5, Injector (Legendary) ×3, Flash ×1, Frag ×1 |
 
 ### Robber: Gear up
 Build your own loadout. Click a box on the left, then pick from the stash on the right.
@@ -161,8 +161,8 @@ Build your own loadout. Click a box on the left, then pick from the stash on the
 | Street Thief | MC-10 Mk1 | DP-9 | Light | Fukurou Spark (rental) | Steel Plate ×2, Painkillers ×2 |
 | Burglar | TAG-12K Mk1 | DP-9 | Medium | Fukurou Tensa | Steel Plate ×3, Painkillers ×3 |
 | Hustler | PDW90 Mk2 | DP-9 | Medium | Fukurou Tensa | Steel Plate ×3, AFAK ×1, Painkillers ×2, Smoke ×1 |
-| Enforcer | KL-545 Mk2 | LBR-44 | Assault | Longhorn Wild | Steel Plate ×5, Painkillers (Epic) ×4, Smoke ×1, Gas ×1 |
-| Kingpin | STAR-H Mk3 | Vulture 50 | Heavy | Buletti Soltempra | Steel Plate (Legendary) ×5, Injector (Legendary) ×3, Smoke ×1, Gas ×1 |
+| Enforcer | KL-545 Mk2 | LBR-44 | Assault | Longhorn Wild | Steel Plate ×5, Painkillers (Epic) ×4, Smoke ×1, Frag ×1 |
+| Kingpin | STAR-H Mk3 | Vulture 50 | Heavy | Buletti Soltempra | Steel Plate (Legendary) ×5, Injector (Legendary) ×3, Gas ×1, Frag ×1 |
 
 The kits and presets live in `data/kits.json`. A kit can hold at most 4 different pouch
 items.
@@ -237,6 +237,16 @@ Defaults; rebind any of them in Settings.
 - **Smoke:** a 7 m cloud for 20 s. It blocks sight and hides nameplates.
 - **Gas:** a 5 m cloud for 8 s, 10 damage/s that ignores armor. It counts as the
   thrower's damage, and you can gas yourself.
+- **Frag:** goes off 2 s after the throw. 130 damage within 1.5 m, falling to 15 at 7 m.
+  - Armor soaks it. Walls and car bodies shield you; inside a car you take half.
+  - It counts as the thrower's damage, and you can frag yourself.
+- **Flash:** goes off 1.5 s after the throw. The screen goes white, then fades back.
+  - Up to 4.5 s close up and looking at it. Less the further away; about a fifth when
+    you're facing away. Nothing at all through walls, car bodies or smoke, or past 20 m.
+  - Your ears ring and everything sounds muffled for up to 3 s (through walls too).
+  - The AI is blinded the same way: it can't see you or shoot at you until it recovers.
+- Frags, flashes, bounces and the pin being pulled all make noise; see sound indicators.
+- All grenade numbers are placeholders, in `data/grenades.json`.
 - Both go off 1.5 s after landing.
 
 ### Guns
@@ -342,8 +352,13 @@ around it with concrete medians, and a stadium wall as the boundary.
   closer they are.
   - Footsteps: within about 14 m walking, 24 m sprinting, 5 m crouch-walking and 16 m
     landing a jump.
-  - Car engines: 25 m at idle, up to 70 m at speed.
-  - Your own steps and car don't show. The distances are guesses, in `data/sounds.json`.
+  - Car engines: 25 m at idle, up to 70 m at speed. A sliding car shows screeching
+    tyres instead (at least 50 m), and a crash shows a burst (80 m).
+  - Gunshots: pistols 80 m, SMGs 95 m, shotguns 100 m, rifles 120 m, LMGs 130 m.
+  - Grenades: the pin (6 m) and each bounce (12 m) show a grenade. Smoke and gas going
+    off show one at 35 m; frags (150 m) and flashes (120 m) show an explosion.
+  - Your own steps, shots, grenades and car don't show. The distances are guesses, in
+    `data/sounds.json` and `data/grenades.json`.
 - **Cars:** "E Get in" near a driver door, and the hold-E ring when getting out.
 - **Nameplates** over the other player; bushes, smoke and walls hide them.
 
@@ -371,7 +386,7 @@ Pick **1 to 5**. They all sit on the other side, with the same difficulty and th
 | Aggro radius (knows roughly where you are) | 60 m | 90 m | 110 m | 130 m |
 | Senses you behind it within | 22 m | 30 m | 36 m | 42 m |
 | Headshots | no | some | yes | yes |
-| Grenades | none | smoke | smoke + gas | smoke + gas |
+| Grenades | none | smoke | smoke, gas, frag, flash | smoke, gas, frag, flash |
 | Drives (rams you on foot) | sloppily, only when you're not looking | yes, only when you're not looking | well, even while you watch | best, even while you watch |
 
 - **Easy:** slow to react and loose aim. It hip-fires up close and runs and guns.
@@ -382,7 +397,9 @@ Pick **1 to 5**. They all sit on the other side, with the same difficulty and th
 - **Hard:**
   - Quick reactions and flicks, tight tracking and strong recoil control.
   - Goes for headshots once its aim settles.
-  - Chases you when you run hurt and gasses you out of hiding.
+  - Chases you when you run hurt and gasses or frags you out of hiding.
+  - Flashes the spot you vanished at before pushing it.
+  - Runs from frags it sees land near it.
   - Fights from behind parked cars.
   - Gasses you when you sit still healing, plating or crouched behind low cover in its
     view.
@@ -422,9 +439,9 @@ its own camera. It only knows what its eyes and ears tell it:
   walls.
 - **Aim:** it reacts fast but never snaps. It flicks onto you, corrects, then tracks, and
   a sharp strafe change makes it miss for a moment.
-- **Grenades:** bots only throw what their kit carries. No cop kit has gas, and only
-  Lieutenant I and Captain have smoke, so pick a kit like Enforcer or Kingpin for the
-  bots to see them throw.
+- **Grenades:** bots only throw what their kit carries. Cops: Lieutenant I has smoke and
+  flash, Captain flash and frag. Robbers: Hustler has smoke, Enforcer smoke and frag,
+  Kingpin gas and frag.
 
 How it works, the research behind it, and every tuning number: [docs/AI.md](docs/AI.md)
 and `data/bots.json`.
@@ -519,6 +536,7 @@ godot --path . -- --host --name=A --auto-ready --auto-start --bot=hard --bots=3 
 | `--quit-on-match-end` | prints the summary and quits |
 | `--dev-hurt=N[:gas]` | take N damage when the fight starts |
 | `--dev-hand-log` | print what is in your hand whenever it changes |
+| `--dev-blast=kind:metres@seconds[:side],...` | host: set off a grenade that far ahead of you (side: metres to the right) that long into the fight, e.g. `flash:4@1,frag:-5@4` |
 | `--dev-front-cam[=prefix]` | a camera facing you; with a prefix, saves frames of a plate going on (slowed down) |
 | `--dev-press=action@seconds,...` | press keys, e.g. `util_1@0.5` takes out pouch box 3 |
 | `--screenshot=out.png --screenshot-delay=S [--screenshot-state=2]` | save a screenshot |

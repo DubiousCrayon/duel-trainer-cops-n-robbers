@@ -1,6 +1,6 @@
 class_name HeldItem
 ## Small hand-held models for pouch items, made from primitives: a steel plate, a first
-## aid kit, a pill bottle, an injector, a smoke or gas grenade. Built in the hand's frame
+## aid kit, a pill bottle, an injector, a grenade (smoke, gas, frag, flash). Built in the hand's frame
 ## (x right, y up, -z forward), centred on the palm.
 
 
@@ -32,17 +32,33 @@ static func build(id: String, data: Node) -> Node3D:
 					_box(root, Vector3(0.07, 0.022, 0.004), Vector3(0, 0.05, -0.067), Color(0.95, 0.95, 0.95), 0.0)
 					_box(root, Vector3(0.022, 0.07, 0.004), Vector3(0, 0.05, -0.067), Color(0.95, 0.95, 0.95), 0.0)
 		return root
-	# Grenades: a can with a lever and ring on top.
-	var col := Color(0.55, 0.62, 0.25) if id == "gas" else Color(0.38, 0.42, 0.4)
-	_cyl(root, 0.034, 0.11, Vector3(0, 0.05, -0.02), col, 0.3)
-	_cyl(root, 0.02, 0.02, Vector3(0, 0.115, -0.02), Color(0.3, 0.3, 0.32), 0.8)
-	_box(root, Vector3(0.012, 0.07, 0.008), Vector3(0.03, 0.085, -0.02), Color(0.3, 0.3, 0.32), 0.8)
+	# Grenades: a can (smoke, gas, flash) or an egg (frag) with a lever and ring on top.
+	var top := 0.115
+	if id == "frag":
+		var egg := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.034
+		sm.height = 0.085
+		egg.mesh = sm
+		egg.position = Vector3(0, 0.05, -0.02)
+		egg.material_override = _mat(Color(0.27, 0.32, 0.2), 0.2)
+		root.add_child(egg)
+		top = 0.1
+		_cyl(root, 0.016, 0.02, Vector3(0, 0.095, -0.02), Color(0.3, 0.3, 0.32), 0.8)
+	else:
+		var col: Color = {"gas": Color(0.55, 0.62, 0.25), "flash": Color(0.5, 0.52, 0.55)}.get(id, Color(0.38, 0.42, 0.4))
+		_cyl(root, 0.034, 0.11, Vector3(0, 0.05, -0.02), col, 0.3)
+		if id == "flash":
+			for y: float in [0.02, 0.05, 0.08]:
+				_cyl(root, 0.0345, 0.008, Vector3(0, y, -0.02), Color(0.08, 0.08, 0.09), 0.3)
+		_cyl(root, 0.02, 0.02, Vector3(0, top, -0.02), Color(0.3, 0.3, 0.32), 0.8)
+	_box(root, Vector3(0.012, 0.07, 0.008), Vector3(0.03, top - 0.03, -0.02), Color(0.3, 0.3, 0.32), 0.8)
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.008
 	tm.outer_radius = 0.014
 	ring.mesh = tm
-	ring.position = Vector3(-0.022, 0.125, -0.02)
+	ring.position = Vector3(-0.022, top + 0.01, -0.02)
 	ring.rotation = Vector3(0, 0, PI * 0.5)
 	ring.material_override = _mat(Color(0.7, 0.7, 0.72), 0.9)
 	root.add_child(ring)

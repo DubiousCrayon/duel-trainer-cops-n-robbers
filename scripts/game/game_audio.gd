@@ -21,6 +21,10 @@ var _next := 0
 var _ui: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
 var _last_step := 0
+var _deaf_left := 0.0
+var _deaf_total := 0.0
+var _muffle: AudioEffectLowPassFilter
+var _ring: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -112,6 +116,54 @@ static func make_loop(key: String, parent: Node3D, max_m: float) -> AudioStreamP
 	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	parent.add_child(p)
 	return p
+
+
+# ---------------------------------------------------------------- flashbang ears
+
+## Ears ringing: everything goes muffled under a high whine for `seconds`, then clears.
+func deafen(seconds: float) -> void:
+	if seconds <= _deaf_left:
+		return
+	_deaf_left = seconds
+	_deaf_total = seconds
+	if _muffle == null:
+		_muffle = AudioEffectLowPassFilter.new()
+		_muffle.cutoff_hz = 20000.0
+		AudioServer.add_bus_effect(0, _muffle, 0)
+	if _ring == null:
+		_ring = AudioStreamPlayer.new()
+		_ring.stream = stream("fx/ear_ring")
+		add_child(_ring)
+	_ring.volume_db = -8.0
+	_ring.play()
+
+
+func _process(delta: float) -> void:
+	if _muffle == null:
+		return
+	_deaf_left = maxf(0.0, _deaf_left - delta)
+	var k := clampf(_deaf_left / maxf(0.01, minf(_deaf_total, 1.5)), 0.0, 1.0)   # 1 deaf .. 0 clear
+	_muffle.cutoff_hz = lerpf(20000.0, 450.0, k)
+	if _ring and _ring.playing:
+		_ring.volume_db = lerpf(-40.0, -8.0, k)
+		if _deaf_left <= 0.0:
+			_ring.stop()
+	if _deaf_left <= 0.0:
+		_remove_muffle()
+
+
+func _remove_muffle() -> void:
+	if _muffle == null:
+		return
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) == _muffle:
+			AudioServer.remove_bus_effect(0, i)
+			break
+	_muffle = null
+
+
+func _exit_tree() -> void:
+	_remove_muffle()
 
 
 func _cfg(section: String) -> Dictionary:

@@ -98,9 +98,15 @@ there are short commitments, so it doesn't dither.
 - **Behind cars (Hard+, `car_cover_bonus`).** Parked cars nearby add spots on their far
   side (middle, by the nose, by the tail) and those score +15/+18 when they hide it. It
   crouches behind the car and stands or leans round the end to shoot.
-- **Gas.** It always walks out of gas clouds. With `grenades` 2 it also gases you when it
-  can see you sitting still healing, plating or crouched behind low cover for over a
-  second (8–26 m, 7–11 s cooldown).
+- **Gas and frags.** It always walks out of gas clouds, and runs from a frag that lands
+  within 90 % of its blast radius once a reaction time has passed since the throw. With
+  `grenades` 2 it also gases (or frags, if it carries one; frag first) you when it can see
+  you sitting still healing, plating or crouched behind low cover for over a second
+  (8–26 m, 7–11 s cooldown).
+- **Flashes.** With `grenades` 2 and a flash, when it starts pushing a spot you vanished
+  at (8–24 m), it flashes just short of it first (6–9 s cooldown).
+- **Being flashed.** While blinded it sees nothing (`Player.is_blind()`), so it can't
+  notice, track or shoot you; it keeps moving on what it last knew.
 
 ## Searching (`bot_search.gd`)
 An occupancy map (Damián Isla's technique) on 2.5 m cells:
@@ -111,7 +117,7 @@ An occupancy map (Damián Isla's technique) on 2.5 m cells:
 - It walks to the likeliest cell, weighed by distance. Arriving, or finding it can't reach a
   cell, empties that area.
 - `tactics` ≥ 2 (`sneak`): near where it expects you, it walks (quieter) with sights up.
-- `grenades` 2: it gases a spot you vanished into 0.8–8 s ago if it's sure you're still
+- `grenades` 2: it gases (or frags) a spot you vanished into 0.8–8 s ago if it's sure you're still
   there (≥ 40 % of the map's chance within 5 m), at 8–26 m, with a 7–11 s cooldown.
 
 ## Driving (every level, `bot_driver.gd`, `drive_math.gd`)
@@ -233,7 +239,7 @@ CS bot profiles.
 | recoil pulled down | 30 % | 70 % | 85 % | 90 % |
 | tactics | run and gun | cover, peeks, search map, sneaks | + chases | + chases |
 | drives | yes, sloppily | yes | yes, well | yes, best (see Driving) |
-| grenades | none | smoke | smoke + gas | smoke + gas |
+| grenades | none | smoke | smoke, gas, frag, flash | smoke, gas, frag, flash |
 
 AI-vs-AI results (rounds to win 3, both sides and many kits, each setup played twice with
 the brains swapped):

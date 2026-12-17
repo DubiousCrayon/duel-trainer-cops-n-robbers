@@ -90,13 +90,19 @@ func is_sim() -> bool:
 	return is_multiplayer_authority()
 
 
-## Engine noise while someone is in the driver's seat (see SoundCues).
+## Engine noise while someone is in the driver's seat, and tyres squealing in a slide
+## (see SoundCues).
 func sound_cues(out: Array) -> void:
 	if driver == 0:
 		return
-	var cfg: Dictionary = Data.tables.get("sounds", {}).get("sources", {}).get("car_engine", {})
+	var src: Dictionary = Data.tables.get("sounds", {}).get("sources", {})
+	var cfg: Dictionary = src.get("car_engine", {})
 	var r := minf(float(cfg.get("idle_m", 25.0)) + speed_kmh() * float(cfg.get("per_kmh_m", 0.3)), float(cfg.get("max_m", 70.0)))
-	out.append({"kind": "car_engine", "pos": global_position + Vector3(0, 0.6, 0), "radius": r, "key": sound_key()})
+	var kind := "car_engine"
+	if _slide > float(src.get("tyres", {}).get("min_slide", 0.35)):
+		kind = "tyres"            # same place, same key: the icon shows the screech instead
+		r = maxf(r, float(src.get("tyres", {}).get("radius_m", 50.0)))
+	out.append({"kind": kind, "pos": global_position + Vector3(0, 0.6, 0), "radius": r, "key": sound_key()})
 
 
 func sound_key() -> String:
@@ -363,6 +369,9 @@ func _crash_check() -> void:
 		me.cam.shake(clampf(dv / 20.0, 0.15, 1.0))
 	if arena.audio:
 		arena.audio.crash(global_position, dv / 15.0)
+	if arena.sound_cues:
+		var r := float(Data.tables.get("sounds", {}).get("sources", {}).get("crash", {}).get("radius_m", 80.0))
+		arena.sound_cues.emit("crash", global_position + Vector3(0, 0.6, 0), r, "crash:%d" % owner_id, -1.0, driver)
 
 
 # ---------------------------------------------------------------- pushing

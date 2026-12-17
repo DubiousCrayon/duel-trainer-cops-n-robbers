@@ -79,6 +79,8 @@ func _on_match_state(s: int) -> void:
 #         --dev-kit=<kit id> --dev-pick-lag=S  (pick at the last moment / send the pick late)
 #         --dev-hurt=N[:gas]  take N damage when the fight starts (gas ignores armor)
 #         --dev-press=action@seconds[~hold],... (press actions that long into the fight)
+#         --dev-blast=kind:metres@seconds[:side],...  (host: set off a frag/flash/smoke/gas that far
+#             ahead of you (side: metres to the right) that long into the fight)
 #         --dev-hand-log  (print what the local player holds whenever it changes)
 #         --dev-front-cam[=prefix]  (a camera facing you; with a prefix, frames of a plate going on, slowed down)
 #         --bot=easy|normal|hard|expert  (host: add the AI opponent)  --bots=N  (1-5 of them)
@@ -152,7 +154,7 @@ func _parse_dev_args() -> void:
 			if s == MatchManager.State.ACTIVE:
 				for a in str(_dev["dev-move"]).split("+"):
 					Input.action_press(a))
-	if _dev.has("dev-hurt") or _dev.has("dev-press"):
+	if _dev.has("dev-hurt") or _dev.has("dev-press") or _dev.has("dev-blast"):
 		MatchManager.state_changed.connect(_dev_script)
 	if _dev.has("dev-cam"):
 		MatchManager.state_changed.connect(func(st):
@@ -251,6 +253,8 @@ func _dev_script(s: int) -> void:
 		for part in str(_dev["dev-hurt"]).split("+"):
 			var p := part.split(":")
 			combat.request_self_damage(int(p[0]), p.size() > 1 and p[1] == "gas")
+	if _dev.has("dev-blast"):
+		_dev_blasts()
 	if not _dev.has("dev-press"):
 		return
 	var t0 := Time.get_ticks_msec() / 1000.0
@@ -279,6 +283,22 @@ func _dev_script(s: int) -> void:
 		else:
 			await get_tree().process_frame
 			release.call()
+
+
+func _dev_blasts() -> void:
+	for e in str(_dev["dev-blast"]).split(","):
+		var p := e.split("@")
+		var what := p[0].split(":")
+		var when := p[1].split(":")
+		get_tree().create_timer(float(when[0])).timeout.connect(func():
+			var me: Player = _current.players.get(Net.my_id()) if _current is Node3D else null
+			if me == null or not Net.is_host():
+				return
+			var fwd: Vector3 = me.cam.forward_flat()
+			var right := fwd.cross(Vector3.UP)
+			var at := me.global_position + fwd * float(what[1]) + right * (float(when[1]) if when.size() > 1 else 0.0)
+			print("DEV: %s at %.1f m" % [what[0], float(what[1])])
+			_current.grenades._detonate.rpc(0, what[0], Net.my_id(), at))
 
 
 func _dev_ready_again() -> void:

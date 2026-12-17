@@ -400,6 +400,10 @@ func _gas_center(at: Vector3) -> Vector3:
 	for c in arena.grenades.clouds:
 		if str(c.kind) == "gas" and Vector2(at.x - c.center.x, at.z - c.center.z).length() < float(c.radius) * 1.1:
 			return c.center
+	# A live frag it has had time to notice (a reaction time after it was thrown).
+	var f: Vector3 = arena.grenades.live_frag_near(at, player.peer_id, cfg_f("reaction_s", 0.3))
+	if f != Vector3.INF:
+		return f
 	return Vector3.INF
 
 
@@ -427,7 +431,8 @@ func _perceive(delta: float, opp: Player) -> void:
 	var in_view := dist < cfg_f("feel_m", 8.0) or player.in_vehicle or their_car != null \
 		or view.dot(flat) > cos(deg_to_rad(cfg_f("view_deg", 280.0) * 0.5))
 	var raw := false
-	if in_view and not opp.dead:
+	# Flashed: blind until the picture comes back.
+	if in_view and not opp.dead and not player.is_blind():
 		if their_car:
 			# You're in a car: seeing the car (roof, nose, tail) is seeing you.
 			var cb := their_car.global_transform.basis
@@ -739,6 +744,7 @@ func _act(delta: float, opp: Player) -> void:
 		_press("weapon_primary")
 	_manage_weapons(opp)
 	_maybe_gas_seen(delta, opp)
+	_maybe_flash()
 	if not _nade.is_empty():
 		_throwing(delta)
 		return
@@ -1115,7 +1121,7 @@ func _search(delta: float, opp: Player) -> void:
 # ---------------------------------------------------------------- grenades
 
 func _nade_level() -> int:
-	return int(_cfg.get("grenades", 0))   # 0 none, 1 smoke to cover, 2 + gas to flush
+	return int(_cfg.get("grenades", 0))   # 0 none, 1 smoke to cover, 2 + gas/frag to flush, flash to push
 
 
 func _has_nade(kind: String) -> bool:
@@ -1142,12 +1148,12 @@ func _maybe_gas_seen(delta: float, opp: Player) -> void:
 		_still_t += delta
 	else:
 		_still_t = maxf(0.0, _still_t - delta * 2.0)
-	if _nade_level() < 2 or _nade_cd > 0.0 or not _has_nade("gas") or not _nade.is_empty() or player.items_busy():
+	if _nade_level() < 2 or _nade_cd > 0.0 or _flush_kind() == "" or not _nade.is_empty() or player.items_busy():
 		return
 	var d := player.global_position.distance_to(opp.global_position)
 	if _still_t < 1.2 or d < 8.0 or d > 26.0:
 		return
-	_start_throw("gas", _last_known)
+	_start_throw(_flush_kind(), _last_known)
 	_nade_cd = rng.randf_range(7.0, 11.0)
 	_still_t = 0.0
 
@@ -1155,7 +1161,7 @@ func _maybe_gas_seen(delta: float, opp: Player) -> void:
 ## Gas the spot you're hiding in: you vanished there a moment ago, it's sure you're
 ## still there (search map), and it's in throwing range.
 func _maybe_gas(_opp: Player) -> void:
-	if _nade_level() < 2 or _nade_cd > 0.0 or not _has_nade("gas") or not _nade.is_empty() or _sees:
+	if _nade_level() < 2 or _nade_cd > 0.0 or _flush_kind() == "" or not _nade.is_empty() or _sees:
 		return
 	if not _known or _unseen_t < 0.8 or _unseen_t > 8.0 or player.items_busy():
 		return
@@ -1164,8 +1170,28 @@ func _maybe_gas(_opp: Player) -> void:
 		return
 	if search.ready() and search.chance_near(_last_known, 5.0) < 0.4:
 		return
-	_start_throw("gas", _last_known)
+	_start_throw(_flush_kind(), _last_known)
 	_nade_cd = rng.randf_range(7.0, 11.0)
+
+
+## What it throws to get you out of a spot: a frag if it has one, else gas.
+func _flush_kind() -> String:
+	if _has_nade("frag"):
+		return "frag"
+	return "gas" if _has_nade("gas") else ""
+
+
+## Pushing the spot you vanished at: flash it first (Hard and up, if it has one).
+func _maybe_flash() -> void:
+	if _nade_level() < 2 or _nade_cd > 0.0 or not _has_nade("flash") or not _nade.is_empty() or _sees:
+		return
+	if _state != "push" or _state_t > 0.4 or not _known or player.items_busy() or player.in_vehicle:
+		return
+	var d := player.global_position.distance_to(_last_known)
+	if d < 8.0 or d > 24.0:
+		return
+	_start_throw("flash", _last_known.lerp(player.global_position, 2.0 / d))
+	_nade_cd = rng.randf_range(6.0, 9.0)
 
 
 func _start_throw(kind: String, target: Vector3) -> void:

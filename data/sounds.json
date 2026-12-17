@@ -1,7 +1,7 @@
 {
   "_notes": [
     "Sound visualisation (the icons around the crosshair that show where a noise is coming from).",
-    "kinds: one entry per kind of sound. icon = which symbol the HUD draws (footsteps, car, or anything else = a dot). hold_s = how long a cue lingers after the last report.",
+    "kinds: one entry per kind of sound. icon = which symbol the HUD draws (footsteps, car, tyres, crash, gunshot, grenade, explosion; anything else = a dot). hold_s = how long a cue lingers after the last report.",
     "sources: how far each built-in noise carries, in metres. Anyone within that distance sees the icon; it fades with distance.",
     "UNVERIFIED: all distances are guesses until we measure them in the game.",
     "audio: what you actually hear. Footsteps and engines use the distances in sources, so the sound and the indicator agree. Volumes in dB."
@@ -22,6 +22,26 @@
     "car_engine": {
       "icon": "car",
       "hold_s": 0.5
+    },
+    "tyres": {
+      "icon": "tyres",
+      "hold_s": 0.5
+    },
+    "crash": {
+      "icon": "crash",
+      "hold_s": 1.2
+    },
+    "gunshot": {
+      "icon": "gunshot",
+      "hold_s": 0.8
+    },
+    "grenade": {
+      "icon": "grenade",
+      "hold_s": 0.9
+    },
+    "explosion": {
+      "icon": "explosion",
+      "hold_s": 1.5
     }
   },
   "sources": {
@@ -35,6 +55,23 @@
       "idle_m": 25.0,
       "per_kmh_m": 0.3,
       "max_m": 70.0
+    },
+    "tyres": {
+      "_note": "Sliding at least min_slide (0..1): the engine icon becomes a screech, heard at least radius_m away.",
+      "min_slide": 0.35,
+      "radius_m": 50.0
+    },
+    "crash": {
+      "radius_m": 80.0
+    },
+    "gunshot": {
+      "_note": "How far each class of gun is heard (any class not listed: default_m). Grenade distances are in grenades.json (sound_m).",
+      "default_m": 110.0,
+      "pistol_m": 80.0,
+      "smg_m": 95.0,
+      "shotgun_m": 100.0,
+      "rifle_m": 120.0,
+      "lmg_m": 130.0
     }
   },
   "audio": {

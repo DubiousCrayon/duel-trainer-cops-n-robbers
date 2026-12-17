@@ -41,6 +41,8 @@ var arena: Node
 var exit_hold := 0.0               # 0..1 hold-E ring while driving
 var _exit_after := -1.0
 var _knock_left := 0.0
+var blind_left := 0.0              # flashed: seconds of white-out left (players this game runs)
+var blind_total := 0.0
 
 # weapons (local player only)
 var weapons: Dictionary = {}       # "primary"/"secondary" -> WeaponState
@@ -217,6 +219,7 @@ func place(xform: Transform3D) -> void:
 		_leave_car(false)
 	knocked = false
 	_knock_left = 0.0
+	blind_left = 0.0
 	global_position = xform.origin
 	velocity = Vector3.ZERO
 	var fwd := -xform.basis.z
@@ -454,6 +457,22 @@ func _sounds() -> void:
 
 
 ## Grenade thrown (both games call this).
+## Caught by a flash: blinded for blind_s, ears ringing for deafen_s.
+func flash(blind_s: float, deafen_s: float) -> void:
+	if blind_s > blind_left:
+		blind_left = blind_s
+		blind_total = blind_s
+	if OS.get_cmdline_user_args().size() > 0:
+		print("Flash: %s blinded %.1f s, deaf %.1f s" % [display_name, blind_s, deafen_s])
+	if not is_bot and arena and arena.audio and deafen_s > 0.0:
+		arena.audio.deafen(deafen_s)
+
+
+## Too flashed to see anything (the last half second the picture is coming back).
+func is_blind() -> bool:
+	return blind_left > 0.5
+
+
 func on_throw() -> void:
 	if rig:
 		rig.play_action("throw")
@@ -729,6 +748,7 @@ func _equip(slot: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	blind_left = maxf(0.0, blind_left - delta)
 	if is_local:
 		# The heal slot follows what you carry (it changes when a new kit arrives).
 		if not heal_ids().has(selected_heal) and not items_busy():
